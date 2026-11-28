@@ -140,12 +140,12 @@ void main() {
     });
   });
 
-  /// A second Confirm for a ticket that already has an AI-authored Bozza must land in that report,
-  /// not mint a second one. The confirm path binds the session to the report it writes, so the
-  /// existing session guard at the top of `applyConfirmedDraft` finds it on the retry; and the
-  /// ticket guard (`editableDraftsForTicket`) still sees the row, which is what the copilot asks
-  /// about before a fresh conversation writes a new draft.
-  testWidgets('two AI confirms for the same ticket reuse the existing draft', (tester) async {
+  /// Confirming the same session twice must land in the report the first confirm wrote, not mint a
+  /// second one. `applyConfirmedDraft` binds the session to the report it creates, so the existing
+  /// linked-report lookup at the top of the function finds it on the retry and applies into it.
+  /// (The ticket-level guard the manual entries use is deliberately not part of the confirm path —
+  /// commit 8449df43 — so this pins session reuse, not a new dedupe mechanism.)
+  testWidgets('re-confirming the same session reuses the draft it already wrote', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final container = ProviderContainer(
       retry: (_, _) => null,
@@ -191,11 +191,11 @@ void main() {
 
     expect(second, first, reason: 'the second confirm resolves into the report it already wrote');
     final rows = await db.select(db.draftReports).get();
-    expect(rows, hasLength(1), reason: 'one Bozza per ticket, not two');
+    expect(rows, hasLength(1), reason: 'one Bozza for the session, not two');
     expect(
       (await editableDraftsForTicket(db, 'tk1')).map((d) => d.id),
       [first],
-      reason: 'the existing-draft guard must see the AI-authored Bozza',
+      reason: 'the AI-authored Bozza is an ordinary editable draft the manual guard can see',
     );
   });
 }

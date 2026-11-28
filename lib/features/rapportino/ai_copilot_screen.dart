@@ -486,7 +486,7 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
       return 'I crediti AI dell\'azienda sono esauriti: non posso avviare una nuova bozza AI.';
     }
     if (e is AiConversationException && e.offline) {
-      return 'Nessuna connessione. La bozza AI richiede la rete. '
+      return 'La bozza AI richiede la connessione e ora non c\'è segnale. '
           'La dettatura sul telefono funziona anche offline: puoi compilare il rapporto di intervento '
           'a mano e dettare nei campi.';
     }
@@ -1220,28 +1220,6 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
   Future<void> _confirm({bool openEditor = false}) async {
     final sessionId = _sessionId;
     if (sessionId == null || _confirming) return;
-
-    // A ticket that already has an editable Bozza must not gain a second one just because the
-    // copilot authored this one: the same guard the manual entries use runs before the confirm
-    // writes. Skipped when the conversation already feeds a report — that one confirms into it.
-    final ticketId = widget.ticketId;
-    if (_linkedReportId == null && ticketId != null) {
-      final existing = await editableDraftsForTicket(ref.read(appDatabaseProvider), ticketId);
-      if (!mounted) return;
-      if (existing.isNotEmpty) {
-        final asking = askAboutExistingDraft(context, drafts: existing);
-        switch (await asking) {
-          case ExistingDraftChoice.openExisting:
-            if (!mounted) return;
-            await openEditableDraft(context, ref, existing.first);
-            return;
-          case ExistingDraftChoice.createNew:
-            break;
-          case ExistingDraftChoice.cancelled:
-            return;
-        }
-      }
-    }
 
     setState(() => _confirming = true);
 

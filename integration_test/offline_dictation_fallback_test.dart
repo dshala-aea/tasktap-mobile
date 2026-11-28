@@ -204,7 +204,7 @@ void main() {
 
     // The technician is told why the AI draft cannot start, in the app's own words.
     expect(
-      find.textContaining('Nessuna connessione. La bozza AI richiede la rete.'),
+      find.textContaining('La bozza AI richiede la connessione e ora non c\'è segnale.'),
       findsOneWidget,
     );
     // Nothing that would send or confirm an AI turn is offered.
