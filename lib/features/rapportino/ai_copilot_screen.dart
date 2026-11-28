@@ -486,7 +486,7 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
       return 'I crediti AI dell\'azienda sono esauriti: non posso avviare una nuova bozza AI.';
     }
     if (e is AiConversationException && e.offline) {
-      return 'La bozza AI richiede la connessione e ora non c\'è segnale. '
+      return 'Nessuna connessione. La bozza AI richiede la rete. '
           'La dettatura sul telefono funziona anche offline: puoi compilare il rapporto di intervento '
           'a mano e dettare nei campi.';
     }

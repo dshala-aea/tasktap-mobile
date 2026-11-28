@@ -1092,7 +1092,10 @@ void main() {
         await tester.pumpWidget(_wrap(ai, _FakeVoice()));
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('richiede la connessione'), findsOneWidget);
+        expect(
+          find.textContaining('Nessuna connessione. La bozza AI richiede la rete.'),
+          findsOneWidget,
+        );
         expect(find.textContaining('dettatura'), findsOneWidget);
         expect(find.text('Continua senza AI'), findsOneWidget);
         await _unmount(tester);
