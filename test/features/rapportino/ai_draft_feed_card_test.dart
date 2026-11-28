@@ -81,4 +81,49 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump(const Duration(seconds: 1));
   });
+
+  testWidgets('a confirmed session hides the card: there is no live draft to sync', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    await tester.runAsync(() async {
+      await db
+          .into(db.draftReports)
+          .insert(
+            DraftReportsCompanion.insert(
+              id: 'rep-1',
+              tenantId: 't',
+              createdAt: DateTime.utc(2026, 10, 20),
+              title: 'R',
+              insertedUserId: 'u',
+              locationId: 'l',
+            ),
+          );
+      final store = AiDraftFeedStore();
+      await store.link(sessionId: 'sess-1', reportId: 'rep-1');
+      await store.markConfirmed('sess-1');
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          aiApiClientProvider.overrideWithValue(_OfflineAi()),
+        ],
+        child: const MaterialApp(home: Scaffold(body: AiDraftFeedCard(reportId: 'rep-1'))),
+      ),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+
+    expect(find.text('Collegato alla bozza AI'), findsNothing);
+    expect(find.text('Sincronizza modifiche'), findsNothing);
+    expect(find.text('Aggiorna dalla bozza'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump(const Duration(seconds: 1));
+  });
 }

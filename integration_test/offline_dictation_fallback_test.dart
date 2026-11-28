@@ -339,4 +339,102 @@ void main() {
       ),
     ).called(2);
   });
+
+  testWidgets('offline journey: copilot -> manual editor -> dictate -> one submit', (
+    tester,
+  ) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final service = _FakeDictationService();
+
+    final router = GoRouter(
+      initialLocation: '/copilot',
+      routes: [
+        GoRoute(
+          path: '/copilot',
+          builder: (context, state) => const AiCopilotScreen(ticketId: 'tk-offline'),
+        ),
+        // The real Dettagli step, so the mic the technician taps in the journey is the editor's.
+        GoRoute(
+          path: '/altro/rapportini/editor/:reportId',
+          builder: (context, state) =>
+              Scaffold(body: StepDettagli(reportId: state.pathParameters['reportId']!)),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          aiApiClientProvider.overrideWithValue(_OfflineAiApiClient()),
+          appDatabaseProvider.overrideWithValue(db),
+          syncProvider.overrideWith((ref) => _NoopSync(db)),
+          gpsPreferenceProvider.overrideWithValue(false),
+          internalUserIdProvider.overrideWith((ref) async => _internalUserId),
+          dictationServiceProvider.overrideWithValue(service),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. The AI is unreachable; the technician leaves for the manual editor.
+    expect(find.textContaining('richiede la connessione'), findsOneWidget);
+    await tester.tap(find.widgetWithText(AppButton, 'Continua senza AI'));
+    await tester.pumpAndSettle();
+
+    // 2. The real Dettagli step is on screen and its mic dictates on-device.
+    final mic = find.descendant(
+      of: find.byType(DictateButton).first,
+      matching: find.byType(IconButton),
+    );
+    expect(mic, findsOneWidget);
+    await tester.tap(mic);
+    await tester.pumpAndSettle();
+    expect(service.started, isTrue);
+
+    final draft = await db.select(db.draftReports).getSingle();
+
+    // 3. The rapportino queues and is submitted exactly once, under the persisted key.
+    final repo = DraftReportRepository(db);
+    final api = MockReportSubmitApiClient();
+    final queue = SubmissionQueue(repo: repo, apiClient: api);
+    String? submittedKey;
+    when(
+      () => api.submitReport(
+        request: any(named: 'request'),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    ).thenAnswer((invocation) async {
+      submittedKey = invocation.namedArguments[#idempotencyKey] as String;
+      return SubmitReportResponse(
+        id: draft.id,
+        title: draft.title,
+        stato: '1',
+        inviatoAt: null,
+        replayed: false,
+      );
+    });
+
+    await queue.enqueue(draft.id);
+    final originalKey = (await repo.getDraft(draft.id))!.idempotencyKey;
+    await queue.processAll();
+
+    final submitted = await repo.getDraft(draft.id);
+    expect(submitted!.submissionState, DraftSubmissionState.submitted.name);
+    expect(submittedKey, originalKey);
+    verify(
+      () => api.submitReport(
+        request: any(named: 'request'),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    ).called(1);
+    expect(await db.select(db.draftReports).get(), hasLength(1));
+
+    // Let the editor's debounced write and any staged timers fire before teardown.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+  });
 }

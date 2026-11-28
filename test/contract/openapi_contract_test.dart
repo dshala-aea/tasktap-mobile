@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasktap_mobile/data/ai/ai_api_client.dart';
 import 'package:tasktap_mobile/data/reports/submit_report_request.dart';
@@ -294,10 +295,12 @@ void main() {
     });
   });
 
-  /// The confirm response is read, never written, so the gate runs client -> schema: a key the
-  /// client parses that the server does not emit is null at runtime and the technician sees a
-  /// silently emptied report. Additive server fields are fine; `diagnosi`/`soluzione` are the two
-  /// the 2026-11-16 reversal put back and the server now always emits.
+  /// The confirm response is read, never written. This is the DIRECTED client -> server read gate:
+  /// every key the client parses must exist on the schema, with the same nullability. The repo's
+  /// strict policy is that a schema change reaches this client through the snapshot, so the
+  /// bidirectional exact-equality pin lives in `sync_inbound_contract_test.dart` (additive server
+  /// fields fail there by name, not pass silently here). `diagnosi`/`soluzione` are the two the
+  /// 2026-11-16 reversal put back and the server now always emits.
   group('AI confirm response matches the API schema', () {
     test('every field the client parses exists in the confirm schema', () {
       final schema = confirmResponseSchema();
@@ -307,30 +310,77 @@ void main() {
       expect(properties, containsAll(['diagnosi', 'soluzione']));
     });
 
-    test('required and nullable are consistent with the client', () {
+    test('required and nullability are consistent with the client', () {
       final schema = confirmResponseSchema();
       final required = (schema['required'] as List?)?.cast<String>().toSet() ?? {};
       final properties = schema['properties'] as Map;
 
+      // The brief's required direction: nothing the server requires may be a key the client drops.
       for (final name in required) {
         expect(AiConversationConfirmResponse.wireKeys, contains(name));
       }
-      // The snapshot expresses optionality as `type: ["null", ...]`, not as `nullable: true`, so
-      // this half currently iterates zero entries. Kept because it is the brief's check and would
-      // catch a schema that reintroduces the `nullable` keyword with a conflicting `required`.
-      for (final entry in properties.entries) {
-        final isNullable = (entry.value as Map)['nullable'] == true;
-        if (isNullable) expect(required, isNot(contains(entry.key)));
+
+      // The snapshot expresses nullability as `type: [..., "null"]` (OpenAPI 3.1 / .NET's type
+      // array), not the old `nullable: true` keyword. Read the type itself so this check runs.
+      Set<String> kindsOf(String name) {
+        final prop = properties[name] as Map?;
+        expect(prop, isNotNull, reason: 'no property "$name" in the confirm schema');
+        final type = prop!['type'];
+        if (type is String) return {type};
+        if (type is List) return type.whereType<String>().toSet();
+        return {};
+      }
+
+      const nonNullable = {
+        'title',
+        'materialiNotRequired',
+        'staff',
+        'materials',
+        'controlli',
+        'strumenti',
+        'warnings',
+      };
+      const nullable = {
+        'details',
+        'diagnosi',
+        'soluzione',
+        'customerSignoffText',
+        'ticketId',
+        'cantiereId',
+        'locationId',
+      };
+
+      for (final name in nonNullable) {
+        expect(
+          kindsOf(name),
+          isNot(contains('null')),
+          reason: '$name is non-nullable in AiConversationConfirmResponse',
+        );
+      }
+      for (final name in nullable) {
+        final nullableType = kindsOf(name).contains('null');
+        expect(
+          nullableType || !required.contains(name),
+          isTrue,
+          reason: '$name must accept null on the wire (or stay optional)',
+        );
       }
     });
 
-    test('the snapshot names the backend revision it came from', () {
+    test('the snapshot names and binds the backend revision it came from', () {
       final meta = jsonDecode(File('test/contract/openapi.snapshot.meta.json').readAsStringSync())
           as Map<String, dynamic>;
       expect(meta['backendCommit'], matches(RegExp(r'^[0-9a-f]{40}$')));
       expect(meta['backendBranch'], isA<String>());
       expect((meta['backendBranch'] as String?)?.trim(), isNotEmpty);
       expect(DateTime.tryParse(meta['generatedAtUtc'] as String? ?? ''), isNotNull);
+      // The metadata alone could drift from the file it describes: the hash binds the two.
+      final bytes = File('test/contract/openapi.snapshot.json').readAsBytesSync();
+      expect(
+        meta['snapshotSha256'],
+        sha256.convert(bytes).toString(),
+        reason: 'snapshotSha256 must be the SHA-256 of this exact snapshot file',
+      );
     });
   });
 }

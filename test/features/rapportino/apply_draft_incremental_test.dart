@@ -1091,6 +1091,27 @@ void main() {
     expect(written.ticketId, 'tkt-1', reason: 'a field already set is never overwritten');
   });
 
+  test('Confirm that omits diagnosi/soluzione keeps what the technician wrote', () async {
+    // A confirm response built before the 2026-11-16 reversal carries neither field. The linked
+    // apply leaves the local values alone instead of wiping them with the response's nulls.
+    await (h.db.update(h.db.draftReports)..where((r) => r.id.equals(_report))).write(
+      const DraftReportsCompanion(
+        diagnosi: Value('Guasto al quadro'),
+        soluzione: Value('Sostituito interruttore'),
+      ),
+    );
+
+    final applied = await h.feed.applyConfirmResponse(
+      _session,
+      const AiConversationConfirmResponse(title: 'Rapportino'),
+    );
+
+    expect(applied, isTrue);
+    final written = await h.header();
+    expect(written.diagnosi, 'Guasto al quadro');
+    expect(written.soluzione, 'Sostituito interruttore');
+  });
+
   test('Confirm takes the customer the confirm wire does not carry from the ticket mirror', () async {
     await h.db
         .into(h.db.tickets)

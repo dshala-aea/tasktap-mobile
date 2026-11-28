@@ -30,6 +30,7 @@ import 'package:tasktap_mobile/data/sync/sync_service.dart'
     show SyncNotifier, SyncService, appDatabaseProvider, syncProvider;
 import 'package:tasktap_mobile/features/rapportino/ai_copilot_screen.dart';
 import 'package:tasktap_mobile/features/rapportino/ai_draft_feed.dart' show AiDraftFeedStore;
+import 'package:tasktap_mobile/features/rapportino/ai_draft_feed_card.dart';
 import 'package:tasktap_mobile/features/rapportino/apply_confirmed_draft.dart';
 import 'package:tasktap_mobile/presentation/providers/auth_providers.dart';
 import 'package:tasktap_mobile/core/location/location_service.dart' show gpsPreferenceProvider;
@@ -584,6 +585,29 @@ void main() {
       row.id,
       reason: 'the confirm path must pass the real session id, not only a pre-linked one',
     );
+    expect(linked?.confirmed, isTrue, reason: 'the conversation became the report');
+
+    // The editor card must not offer to sync/refresh against the session the confirm released.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          aiApiClientProvider.overrideWithValue(client),
+        ],
+        child: MaterialApp(
+          home: Scaffold(body: AiDraftFeedCard(reportId: row.id)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Collegato alla bozza AI'), findsNothing);
+    expect(find.text('Sincronizza modifiche'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
 
     // Resume/retry of the same session: the existing lookup finds the link and writes into the
     // report instead of minting a second Bozza.

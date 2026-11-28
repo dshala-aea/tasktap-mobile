@@ -44,6 +44,38 @@ Future<void> _seedDraft(
       ),
     );
 
+/// Applies one confirm for [sessionId] and returns the created/reused report id.
+Future<String?> _applyConfirm(
+  WidgetTester tester,
+  ProviderContainer container, {
+  required String sessionId,
+  String ticketId = 'tk1',
+}) async {
+  String? result;
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        home: Consumer(
+          builder: (context, ref, _) => ElevatedButton(
+            onPressed: () async {
+              result = await applyConfirmedDraft(
+                ref,
+                response: AiConversationConfirmResponse(title: 'Bozza AI', ticketId: ticketId),
+                sessionId: sessionId,
+              );
+            },
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('go'));
+  await tester.pumpAndSettle();
+  return result;
+}
+
 void main() {
   setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
@@ -156,38 +188,9 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    Future<String?> applyConfirm() async {
-      String? result;
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            home: Consumer(
-              builder: (context, ref, _) => ElevatedButton(
-                onPressed: () async {
-                  result = await applyConfirmedDraft(
-                    ref,
-                    response: const AiConversationConfirmResponse(
-                      title: 'Bozza AI',
-                      ticketId: 'tk1',
-                    ),
-                    sessionId: 'sess-dupe',
-                  );
-                },
-                child: const Text('go'),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('go'));
-      await tester.pumpAndSettle();
-      return result;
-    }
-
-    final first = await applyConfirm();
+    final first = await _applyConfirm(tester, container, sessionId: 'sess-dupe');
     expect(first, isNotNull);
-    final second = await applyConfirm();
+    final second = await _applyConfirm(tester, container, sessionId: 'sess-dupe');
 
     expect(second, first, reason: 'the second confirm resolves into the report it already wrote');
     final rows = await db.select(db.draftReports).get();
@@ -195,8 +198,33 @@ void main() {
     expect(
       (await editableDraftsForTicket(db, 'tk1')).map((d) => d.id),
       [first],
-      reason: 'the AI-authored Bozza is an ordinary editable draft the manual guard can see',
+      reason:
+          'the manual-entry guard can see the AI-authored Bozza; the confirm path itself does not '
+          'consult it (8449df43)',
     );
+  });
+
+  /// The deliberate counterpart: a NEW session for the same ticket is a new intent, so it mints a
+  /// new Bozza. This pins `8449df43`'s decision that confirm never runs the manual-entry guard —
+  /// dedupe is session-scoped, not ticket-scoped.
+  testWidgets('a new session for the same ticket creates a second draft', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        internalUserIdProvider.overrideWith((ref) async => 'internal-guid-2'),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final first = await _applyConfirm(tester, container, sessionId: 'sess-a');
+    final second = await _applyConfirm(tester, container, sessionId: 'sess-b');
+
+    expect(first, isNotNull);
+    expect(second, isNotNull);
+    expect(second, isNot(first));
+    expect(await db.select(db.draftReports).get(), hasLength(2));
   });
 }
 
