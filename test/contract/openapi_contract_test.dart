@@ -373,8 +373,9 @@ void main() {
       expect(meta['backendCommit'], matches(RegExp(r'^[0-9a-f]{40}$')));
       expect(meta['backendBranch'], isA<String>());
       expect((meta['backendBranch'] as String?)?.trim(), isNotEmpty);
+      // Informative: when the snapshot was generated. It cannot be verified against the bytes, so
+      // the hash below is what actually binds this metadata to the file it describes.
       expect(DateTime.tryParse(meta['generatedAtUtc'] as String? ?? ''), isNotNull);
-      // The metadata alone could drift from the file it describes: the hash binds the two.
       final bytes = File('test/contract/openapi.snapshot.json').readAsBytesSync();
       expect(
         meta['snapshotSha256'],

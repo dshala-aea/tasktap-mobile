@@ -1298,10 +1298,13 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
       _sessionId = null;
       unawaited(ref.read(aiApiClientProvider).abandonConversation(sessionId));
       // The conversation has become the report: mark it so the editor's AI card does not offer to
-      // sync/refresh against a released session. The link itself stays — a retried confirm still
-      // resolves into the report it already wrote. Best effort: the report is already on disk.
+      // sync/refresh against a released session. Best effort: the report is already on disk.
+      //
+      // The link survives only on the FRESH path. A session that was already feeding a report is
+      // released entirely below (the state, link and flag all go), so there is nothing left to
+      // mark or sync; a fresh confirm keeps its link + flag so a retried confirm resolves into the
+      // report it already wrote instead of minting a second one.
       unawaited(_quiet(ref.read(aiDraftFeedStoreProvider).markConfirmed(sessionId)));
-      // The report no longer has a live draft behind it.
       if (_linkedReportId != null) {
         unawaited(_quiet(ref.read(aiDraftFeedStoreProvider).unlink(sessionId)));
       }
