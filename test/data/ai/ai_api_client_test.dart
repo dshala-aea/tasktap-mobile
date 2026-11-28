@@ -508,7 +508,11 @@ void main() {
       }
     });
 
-    test('the copilot draft wire keys are exactly the fields the backend emits', () {
+    // DTO-consistency check, not a server gate: the OpenAPI snapshot types the draft as an inline
+    // `object`, so there is no named `AiCopilotDraftDto` schema to compare against. The real
+    // server gate is the confirm response, in openapi_contract_test.dart. This pin only keeps the
+    // published key set in step with the class's own constructor/fromJson.
+    test('the copilot draft keys are exactly the fields the DTO reads', () {
       expect(AiCopilotDraftDto.wireKeys, {
         'diagnosi',
         'soluzione',

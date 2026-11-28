@@ -1,5 +1,6 @@
 // dart format width=100
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -216,8 +217,16 @@ Future<String?> applyConfirmedDraft(
   // finds it at the top of this function and applies into it through the existing incremental
   // path, instead of minting a second Bozza for the same conversation. Same store the editor
   // already uses; no second identity scheme.
+  //
+  // Best effort: the report is already written. A prefs failure here must not turn a successful
+  // confirm into a reported failure — a retry would then create the duplicate this link exists to
+  // prevent. The only cost of a lost link is that a later confirm has to create again.
   if (sessionId != null) {
-    await ref.read(aiDraftFeedProvider).store.link(sessionId: sessionId, reportId: id);
+    try {
+      await ref.read(aiDraftFeedProvider).store.link(sessionId: sessionId, reportId: id);
+    } catch (e) {
+      debugPrint('applyConfirmedDraft: linking $sessionId to $id failed ($e)');
+    }
   }
 
   return id;

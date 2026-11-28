@@ -315,6 +315,9 @@ void main() {
       for (final name in required) {
         expect(AiConversationConfirmResponse.wireKeys, contains(name));
       }
+      // The snapshot expresses optionality as `type: ["null", ...]`, not as `nullable: true`, so
+      // this half currently iterates zero entries. Kept because it is the brief's check and would
+      // catch a schema that reintroduces the `nullable` keyword with a conflicting `required`.
       for (final entry in properties.entries) {
         final isNullable = (entry.value as Map)['nullable'] == true;
         if (isNullable) expect(required, isNot(contains(entry.key)));
@@ -325,6 +328,8 @@ void main() {
       final meta = jsonDecode(File('test/contract/openapi.snapshot.meta.json').readAsStringSync())
           as Map<String, dynamic>;
       expect(meta['backendCommit'], matches(RegExp(r'^[0-9a-f]{40}$')));
+      expect(meta['backendBranch'], isA<String>());
+      expect((meta['backendBranch'] as String?)?.trim(), isNotEmpty);
       expect(DateTime.tryParse(meta['generatedAtUtc'] as String? ?? ''), isNotNull);
     });
   });

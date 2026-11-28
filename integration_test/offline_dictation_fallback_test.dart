@@ -39,7 +39,10 @@ import 'package:tasktap_mobile/data/sync/submission_queue.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart'
     show SyncNotifier, SyncService, appDatabaseProvider, syncProvider;
 import 'package:tasktap_mobile/features/rapportino/ai_copilot_screen.dart';
+import 'package:tasktap_mobile/features/rapportino/steps/step_dettagli.dart';
 import 'package:tasktap_mobile/presentation/providers/auth_providers.dart';
+import 'package:tasktap_mobile/presentation/providers/report_editor_providers.dart'
+    show reportEditorProvider;
 
 // ── Fakes ─────────────────────────────────────────────────────────────────────
 
@@ -222,31 +225,65 @@ void main() {
     expect(rows.single.submissionState, 'draft');
   });
 
-  testWidgets('on-device dictation stays available with no AI client in reach', (tester) async {
-    final controller = TextEditingController();
-    addTearDown(controller.dispose);
+  testWidgets('the real Dettagli step dictates offline: no AI client involved', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    const reportId = 'draft-dictation-1';
+    await db
+        .into(db.draftReports)
+        .insert(
+          DraftReportsCompanion.insert(
+            id: reportId,
+            tenantId: _tenantId,
+            createdAt: DateTime.utc(2026, 11, 28, 8),
+            title: 'Rapporto di intervento',
+            insertedUserId: _userId,
+            locationId: _locationId,
+          ),
+        );
+
     final service = _FakeDictationService();
+    final container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        gpsPreferenceProvider.overrideWithValue(false),
+        dictationServiceProvider.overrideWithValue(service),
+      ],
+    );
+    addTearDown(container.dispose);
+    final sub = container.listen(reportEditorProvider(reportId), (_, _) {});
+    addTearDown(sub.close);
+    await container.read(reportEditorProvider(reportId).notifier).ready;
 
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [dictationServiceProvider.overrideWithValue(service)],
+      UncontrolledProviderScope(
+        container: container,
         child: MaterialApp(
-          home: Scaffold(
-            body: DictateButton(controller: controller, onChanged: (_) {}),
-          ),
+          home: Scaffold(body: StepDettagli(reportId: reportId)),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    final mic = tester.widget<IconButton>(find.byType(IconButton));
-    expect(mic.onPressed, isNotNull, reason: 'dictation is local: an AI outage must not disable it');
+    // The mic the technician actually sees is the one inside the Dettagli step's fields.
+    final mic = find.descendant(
+      of: find.byType(DictateButton).first,
+      matching: find.byType(IconButton),
+    );
+    expect(mic, findsOneWidget);
+    expect(
+      tester.widget<IconButton>(mic).onPressed,
+      isNotNull,
+      reason: 'dictation is local: an AI outage must not disable the editor mic',
+    );
 
-    await tester.tap(find.byType(IconButton));
+    await tester.tap(mic);
     await tester.pumpAndSettle();
 
     expect(service.started, isTrue);
-    expect(controller.text, 'Sostituita la valvola');
+    final title = container.read(reportEditorProvider(reportId)).title;
+    expect(title, contains('Sostituita la valvola'));
   });
 
   testWidgets('the queued rapportino submits once and a retry reuses the Idempotency-Key', (
