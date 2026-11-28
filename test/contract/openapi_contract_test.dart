@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tasktap_mobile/data/ai/ai_api_client.dart';
 import 'package:tasktap_mobile/data/reports/submit_report_request.dart';
 import 'package:tasktap_mobile/domain/reports/customer_signature_absence_reason.dart';
 
@@ -60,6 +61,21 @@ void main() {
     );
     return ((schema!['properties'] as Map<String, dynamic>?) ?? {}).keys
         .toSet();
+  }
+
+  /// The confirm response's own schema, not just the property names: the gate below reads
+  /// `required` and `nullable` off the same object the server publishes.
+  Map<String, dynamic> confirmResponseSchema() {
+    final schema =
+        schemas['AiConversationConfirmResponse'] as Map<String, dynamic>?;
+    expect(
+      schema,
+      isNotNull,
+      reason:
+          'no schema "AiConversationConfirmResponse" in the snapshot — renamed on the server, '
+          'or the snapshot is stale',
+    );
+    return schema!;
   }
 
   /// Every key the app sends must exist on the server's schema.
@@ -275,6 +291,41 @@ void main() {
       );
       expect(propertiesOf('DecideSmartWorkingRequestBody'), contains('reason'));
       expect(schemas, contains('AbsenceRequestStatusEnum'));
+    });
+  });
+
+  /// The confirm response is read, never written, so the gate runs client -> schema: a key the
+  /// client parses that the server does not emit is null at runtime and the technician sees a
+  /// silently emptied report. Additive server fields are fine; `diagnosi`/`soluzione` are the two
+  /// the 2026-11-16 reversal put back and the server now always emits.
+  group('AI confirm response matches the API schema', () {
+    test('every field the client parses exists in the confirm schema', () {
+      final schema = confirmResponseSchema();
+      final properties = (schema['properties'] as Map).keys.cast<String>().toSet();
+
+      expect(properties, containsAll(AiConversationConfirmResponse.wireKeys));
+      expect(properties, containsAll(['diagnosi', 'soluzione']));
+    });
+
+    test('required and nullable are consistent with the client', () {
+      final schema = confirmResponseSchema();
+      final required = (schema['required'] as List?)?.cast<String>().toSet() ?? {};
+      final properties = schema['properties'] as Map;
+
+      for (final name in required) {
+        expect(AiConversationConfirmResponse.wireKeys, contains(name));
+      }
+      for (final entry in properties.entries) {
+        final isNullable = (entry.value as Map)['nullable'] == true;
+        if (isNullable) expect(required, isNot(contains(entry.key)));
+      }
+    });
+
+    test('the snapshot names the backend revision it came from', () {
+      final meta = jsonDecode(File('test/contract/openapi.snapshot.meta.json').readAsStringSync())
+          as Map<String, dynamic>;
+      expect(meta['backendCommit'], matches(RegExp(r'^[0-9a-f]{40}$')));
+      expect(DateTime.tryParse(meta['generatedAtUtc'] as String? ?? ''), isNotNull);
     });
   });
 }

@@ -297,6 +297,342 @@
         }
       }
     },
+    "/api/access-requests": {
+      "post": {
+        "tags": [
+          "AccessRequests"
+        ],
+        "summary": "Records a request for access and notifies both the requester and the activation inbox.\nReturns 202 once the internal notification is accepted by the mail provider; a rejected\nnotification is a 503, because without it nobody can follow up.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AccessRequestRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AccessRequestRequest"
+                  }
+                ]
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AccessRequestRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/admin/import/tickets": {
+      "post": {
+        "tags": [
+          "AdminImport"
+        ],
+        "summary": "Upserts one finished ticket by (tenant, externalId). 201 when inserted, 200 when it updated the\nexisting row.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportTicketRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportTicketRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportTicketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/import/reports": {
+      "post": {
+        "tags": [
+          "AdminImport"
+        ],
+        "summary": "Upserts one finished report (rapportino) by (tenant, externalId), landing in the stato it had\n(Bozza, Inviato or Controllato) with its original timestamps and signatures. 201 when inserted,\n200 when it updated the existing row.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportReportRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportReportRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/Agents": {
       "get": {
         "tags": [
@@ -1186,6 +1522,160 @@
         }
       }
     },
+    "/api/ai/credits": {
+      "get": {
+        "tags": [
+          "AiCredits"
+        ],
+        "summary": "What the tenant needs on one screen: may it request, the packs on offer, its own history.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditOverviewDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditOverviewDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditOverviewDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/credits/requests": {
+      "post": {
+        "tags": [
+          "AiCredits"
+        ],
+        "summary": "Asks for a pack. Waits for a SuperUser\u0027s answer; the credits count only once it is approved.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestAiCreditsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestAiCreditsRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestAiCreditsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditPurchaseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditPurchaseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditPurchaseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/credits/requests/{id}/cancel": {
+      "post": {
+        "tags": [
+          "AiCredits"
+        ],
+        "summary": "Withdraws a request that has not been answered yet.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditPurchaseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditPurchaseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditPurchaseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/speech": {
+      "post": {
+        "tags": [
+          "AiSpeech"
+        ],
+        "summary": "Speaks \u0060text\u0060. 200 streams the audio (\u0060Content-Type\u0060 says the format); 400 empty or too long; 403 AI switched off;\n429 no credits (speech has no grace); 503 not enabled or refused by the gateway policy; 502 the provider failed.\nCredits are booked once audio starts: about one per 1000 characters (owner-set, G-17).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeakRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeakRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeakRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/approval-history": {
       "get": {
         "tags": [
@@ -1307,6 +1797,44 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/app/version-policy": {
+      "get": {
+        "tags": [
+          "AppVersionPolicy"
+        ],
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppVersionPolicyResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppVersionPolicyResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppVersionPolicyResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -5929,6 +6457,7 @@
         "tags": [
           "Gdpr"
         ],
+        "summary": "Erases the caller\u0027s own account (GDPR right to erasure, anonymisation approach). Delegates to the\nsame routine as the admin delete, in self-service mode, so the login identity is removed at the\nidentity provider, the row is anonymised, and the caller\u0027s cached claims are dropped.\nResponses: 200 on success (also when already erased), 400 unconfirmed, 409 \u0060last_admin\u0060 /\n\u0060last_superuser\u0060 (contact support to hand the tenant/platform over first) or\n\u0060shared_identity\u0060, 502 \u0060identity_provider_unavailable\u0060 (nothing changed, retry),\n503 \u0060deletions_temporarily_disabled\u0060.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -5952,6 +6481,86 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -8558,6 +9167,39 @@
         }
       }
     },
+    "/api/MobileAuth/methods": {
+      "post": {
+        "tags": [
+          "MobileAuth"
+        ],
+        "summary": "Anonymous discovery of a user\u0027s login methods, so the mobile client can mimic ZITADEL\u0027s\nown post-email step (offer passkey vs. password). Read-only: it creates no session or\nchallenge. An unknown user reports both methods as false, indistinguishable from a known\nuser with neither, and provider error text is never echoed to the caller.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginMethodsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginMethodsRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginMethodsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/MobileAuth/login": {
       "post": {
         "tags": [
@@ -8759,6 +9401,104 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/notification-policy": {
+      "get": {
+        "tags": [
+          "NotificationPolicy"
+        ],
+        "summary": "Every notification type with its locked flag and the rules currently silencing it.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPolicyResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPolicyResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPolicyResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "NotificationPolicy"
+        ],
+        "summary": "Replaces the rules of every type listed in the body (a type listed with no rules is cleared);\ntypes not listed are left alone. All-or-nothing: any invalid entry rejects the whole request.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNotificationPolicyRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNotificationPolicyRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNotificationPolicyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPolicyResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPolicyResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPolicyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -10099,6 +10839,86 @@
         }
       }
     },
+    "/api/worklog/punches": {
+      "post": {
+        "tags": [
+          "Punches"
+        ],
+        "summary": "Applies the events in order. Every event has its own outcome \u2014 \u0060Applied\u0060, \u0060NoOp\u0060 (the requested state\nalready holds) or \u0060Rejected\u0060 with a stable \u0060reason\u0060 \u2014 and a rejection never stops the others. The\nresponse carries the resulting \u0060state\u0060; clients show it, they do not infer it. Re-sending a\n\u0060clientEventId\u0060 returns the first answer without touching any row.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PunchBatchRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PunchBatchRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PunchBatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchBatchResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchBatchResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchBatchResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/worklog/state": {
+      "get": {
+        "tags": [
+          "Punches"
+        ],
+        "summary": "The caller\u0027s current state: Idle, Working or OnBreak, with the shift and break start instants.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchStateDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchStateDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchStateDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/reports/{reportId}/observations": {
       "get": {
         "tags": [
@@ -11007,6 +11827,258 @@
         }
       }
     },
+    "/api/Reports/{id}/customer-deliveries": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "The sends of the customer\u0027s copy of this rapportino, newest first (ClickUp 12493t4wxvm): what went to\nwhom, when, the hash of the exact PDF, and how it ended. Append-only history \u2014 a resend is a new row.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReportCustomerDeliveryDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReportCustomerDeliveryDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReportCustomerDeliveryDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Sends the customer a copy of this rapportino again \u2014 to a corrected address, or after the office edited\nthe report. A NEW delivery (the history is append-only) rendered from the report as it stands now; when an\nearlier copy was already sent, the mail says it is an updated version that replaces it.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendCustomerCopyRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendCustomerCopyRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendCustomerCopyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCustomerDeliveryDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCustomerDeliveryDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCustomerDeliveryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Reports/{id}/history": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Storico del rapportino (EPIC 23): gli eventi di audit che lo riguardano, dal pi\u00F9 recente.\nLetto dall\u0027audit log, non da una tabella dedicata: la stessa riga che rende tracciabili\nfirma, modifiche e tentativi bloccati \u00E8 quella che l\u0027ufficio rilegge qui.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReportHistoryEntryDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReportHistoryEntryDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReportHistoryEntryDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/Reports/{id}/firma-cliente": {
       "post": {
         "tags": [
@@ -11122,6 +12194,90 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReportAttachmentResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Reports/{id}/firma-cliente/revoca": {
+      "post": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Rimuove la firma del cliente da una bozza \u2014 l\u0027unico modo per rendere di nuovo modificabile un\nrapportino firmato (EPIC 23) \u2014 e registra l\u0027evento nell\u0027audit log con il motivo dichiarato.\nL\u0027Allegato della firma resta: si toglie solo il collegamento al rapportino.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevocaFirmaClienteRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevocaFirmaClienteRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/RevocaFirmaClienteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -15879,6 +17035,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "notifyCustomerEmails",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         ],
         "responses": {
@@ -17586,6 +18752,239 @@
         }
       }
     },
+    "/api/Strumenti/{id}/attachments": {
+      "post": {
+        "tags": [
+          "Strumenti"
+        ],
+        "summary": "Uploads a certificate or conformity document (PDF or image, up to 10 MB).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Strumenti"
+        ],
+        "summary": "Lists an instrument\u0027s documents, newest first. Deleted ones are excluded.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Strumenti/{id}/attachments/{allegatoId}/content": {
+      "get": {
+        "tags": [
+          "Strumenti"
+        ],
+        "summary": "Redirects to a freshly minted, short-lived link to the document\u0027s bytes.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "allegatoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Found"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Strumenti/{id}/attachments/{allegatoId}": {
+      "delete": {
+        "tags": [
+          "Strumenti"
+        ],
+        "summary": "Removes a document. Soft delete: the row stays as the record of what was uploaded (a\ncalibration certificate is evidence), the stored object is reclaimed by retention.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "allegatoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/admin/SuperUser/email-status": {
+      "get": {
+        "tags": [
+          "SuperUser"
+        ],
+        "summary": "Is system mail actually going out? Active provider, whether it is configured, where operator\nmail lands, and the outcome of the last send since the process started.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailStatusDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailStatusDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailStatusDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/SuperUser/app-versions": {
+      "get": {
+        "tags": [
+          "SuperUser"
+        ],
+        "summary": "Mobile app versions seen since the process started, per route (punches, mobile/sessions, other).\nUsed to decide when a legacy endpoint can be retired. Resets on restart.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppVersionUsageDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppVersionUsageDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppVersionUsageDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/SuperUser/tenants": {
       "get": {
         "tags": [
@@ -17993,6 +19392,90 @@
         }
       }
     },
+    "/api/admin/SuperUser/tenants/{id}/punch-pipeline": {
+      "put": {
+        "tags": [
+          "SuperUser"
+        ],
+        "summary": "Moves the tenant\u0027s phones onto the unified punch pipeline (\u0060POST /api/worklog/punches\u0060) or back to the legacy\nbatch. Takes effect at the phone\u0027s next \u0060/api/auth/me\u0060. Audited.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPunchPipelineRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPunchPipelineRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPunchPipelineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/SuperUser/tenants/{id}/activate": {
       "post": {
         "tags": [
@@ -18287,6 +19770,493 @@
         }
       }
     },
+    "/api/admin/SuperUser/ai-credit-requests": {
+      "get": {
+        "tags": [
+          "SuperUser"
+        ],
+        "summary": "The credit requests of every tenant (all statuses, newest first), optionally one status. Pending ones come first.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/AiCreditPurchaseStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AiCreditRequestDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AiCreditRequestDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AiCreditRequestDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/SuperUser/ai-credit-requests/{id}/decision": {
+      "post": {
+        "tags": [
+          "SuperUser"
+        ],
+        "summary": "Approves or refuses a request. Approved credits count for the current month. A refusal needs a note.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideAiCreditRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideAiCreditRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideAiCreditRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditRequestDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditRequestDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/SuperUser/ai-credit-report": {
+      "get": {
+        "tags": [
+          "SuperUser"
+        ],
+        "summary": "The month\u0027s credit invoice lines (approved packs) and each tenant\u0027s usage in credits. \u0060period\u0060 is yyyyMM; default the current month.",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditReport"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditReport"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/SuperUser/ai-credit-report.csv": {
+      "get": {
+        "tags": [
+          "SuperUser"
+        ],
+        "summary": "The same invoice lines as a CSV file (semicolon-separated, UTF-8 with BOM) for the invoice prepared outside the app.",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/SuperUser/ai-credit-requests/{id}/invoice": {
+      "post": {
+        "tags": [
+          "SuperUser"
+        ],
+        "summary": "Marks an approved pack as put on an invoice, with the invoice\u0027s reference (set once).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkAiCreditInvoicedRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkAiCreditInvoicedRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkAiCreditInvoicedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditRequestDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditRequestDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditRequestDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "SuperUser"
+        ],
+        "summary": "Takes the invoiced mark off a pack (the invoice was cancelled or it went on the wrong one). Audited with the old reference.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditRequestDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditRequestDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/SuperUser/ai-credit-packages": {
+      "get": {
+        "tags": [
+          "SuperUser"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AiCreditPackageAdminDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AiCreditPackageAdminDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AiCreditPackageAdminDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "SuperUser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAiCreditPackageRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAiCreditPackageRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAiCreditPackageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditPackageAdminDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditPackageAdminDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditPackageAdminDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/SuperUser/ai-credit-packages/{id}": {
+      "put": {
+        "tags": [
+          "SuperUser"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAiCreditPackageRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAiCreditPackageRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAiCreditPackageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditPackageAdminDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditPackageAdminDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCreditPackageAdminDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/SuperUser/ai-model-check": {
+      "get": {
+        "tags": [
+          "SuperUser"
+        ],
+        "summary": "Whether OpenRouter lists a zero-retention endpoint for model among the allowed providers\n(\u0060Ai:AllowedProviders\u0060). The gateway never sends a request without zero retention, so a model that says\n\u0060usable: false\u0060 would fail at the first call. \u0060listAvailable: false\u0060 means OpenRouter\u0027s list could not be read.",
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiModelZdrCheck"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiModelZdrCheck"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiModelZdrCheck"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/SuperUser/ai-gateway-health": {
+      "get": {
+        "tags": [
+          "SuperUser"
+        ],
+        "summary": "Read-only health of the AI gateway over the last hour on this instance: calls, failures, calls the\ngateway policy refused, latency p50/p95 per role, and the alerts they raise. No prompt, audio or tenant\ndata is held (EPIC 26, G-8).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiGatewayHealth"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiGatewayHealth"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiGatewayHealth"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/SuperUser/ai-model-settings": {
       "get": {
         "tags": [
@@ -18339,6 +20309,145 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/admin/SuperUser/app-version-policies": {
+      "get": {
+        "tags": [
+          "SuperUser"
+        ],
+        "summary": "The mobile version policy rows (\u0060ios\u0060, \u0060android\u0060, \u0060default\u0060), straight from the table.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AppVersionPolicyAdminDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AppVersionPolicyAdminDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AppVersionPolicyAdminDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/SuperUser/app-version-policies/{platform}": {
+      "put": {
+        "tags": [
+          "SuperUser"
+        ],
+        "summary": "Sets the minimum / recommended build, store link and message for one platform. Blank clears a field. The\npolicy cache is dropped on success, so the policy endpoint and the 426 gate use the new values at once.",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAppVersionPolicyRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAppVersionPolicyRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAppVersionPolicyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppVersionPolicyAdminDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppVersionPolicyAdminDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppVersionPolicyAdminDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -20786,6 +22895,565 @@
         }
       }
     },
+    "/api/trasferta-requests": {
+      "post": {
+        "tags": [
+          "TrasfertaRequests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTrasfertaBody"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTrasfertaBody"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTrasfertaBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrasfertaRequestDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrasfertaRequestDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrasfertaRequestDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "TrasfertaRequests"
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "description": "Null means \u0022self\u0022 for a non-Approve caller, \u0022everyone\u0022 for an Approve-holder.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/AbsenceRequestStatusEnum"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First day of the window, inclusive; null means unbounded.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Last day of the window, inclusive; null means unbounded.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrasfertaRequestDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrasfertaRequestDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrasfertaRequestDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trasferta-requests/{id}": {
+      "get": {
+        "tags": [
+          "TrasfertaRequests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrasfertaRequestDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrasfertaRequestDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrasfertaRequestDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "TrasfertaRequests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTrasfertaBody"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTrasfertaBody"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTrasfertaBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrasfertaRequestDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrasfertaRequestDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrasfertaRequestDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trasferta-requests/{id}/cancel": {
+      "post": {
+        "tags": [
+          "TrasfertaRequests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrasfertaRequestDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrasfertaRequestDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrasfertaRequestDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/Users": {
       "get": {
         "tags": [
@@ -21074,7 +23742,7 @@
         "tags": [
           "Users"
         ],
-        "summary": "Soft delete a user.",
+        "summary": "Deletes a user: the identity-provider account is removed, the row is anonymised (never hard-deleted)\nand the seat and email are freed. Already-deleted targets answer 204 as well (idempotent).",
         "parameters": [
           {
             "name": "id",
@@ -21088,8 +23756,108 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success message."
+          "204": {
+            "description": "Deleted (or already deleted)."
+          },
+          "403": {
+            "description": "\u0060cannot_modify_superuser\u0060: only a SuperUser may delete a SuperUser.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "\u0060cannot_delete_self\u0060, \u0060last_admin\u0060, \u0060last_superuser\u0060 or \u0060shared_identity\u0060.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "\u0060identity_provider_unavailable\u0060: nothing was changed.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "\u0060deletions_temporarily_disabled\u0060: deletions are frozen by configuration.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -21100,7 +23868,7 @@
           "Users"
         ],
         "summary": "Invites someone to this tenant: creates their identity-provider account and the local\nuser record, and lets the provider send the initialisation mail.",
-        "description": "The only way to add a person who can actually sign in. Task\u0026lt;IActionResult\u0026gt; UsersController.Create(CreateUserRequest request, CancellationToken ct) takes a\ncaller-supplied \u0060ExternalUserId\u0060 and creates no identity at all, so a user added\nthrough it cannot log in \u2014 that path is for importing people who already exist in the\nidentity provider, not for onboarding.\n\nInvitations are authoritative (ADR-0014 \u00A7B.3): joining a tenant happens because somebody\nalready inside it invited you. A verified email domain may suggest a tenant; it never\ngrants access to one.\n\nOrdering is deliberate. The identity is created first and the local row second, because\nthe reverse leaves a user in the product who can never authenticate \u2014 invisible until they\ntry to log in weeks later. This way a failure leaves an orphaned provider account, which\nis recoverable: re-inviting the same address finds it. Neither order is free; this is the\none whose failure a person can act on. Same sequence the customer-portal invite already\nuses.\n\nSeat caps are checked before anything is created, so a tenant at its limit is told so\nrather than discovering it after an invitation mail has gone out.",
+        "description": "The only way to add a person who can actually sign in. Task\u0026lt;IActionResult\u0026gt; UsersController.Create(CreateUserRequest request, CancellationToken ct) creates no identity\nat all, so a user added through it cannot log in until a self-registration/callback login relinks\nthem by verified email (\u0060TenantProvisioningService.ProvisionFromAuth\u0060). It ignores a\ncaller-supplied \u0060ExternalUserId\u0060 unless it is a \u0060legacy:\u0060 placeholder or the caller is a\nSuperUser and the provider confirms that account for the same email \u2014 importing is not onboarding.\n\nInvitations are authoritative (ADR-0014 \u00A7B.3): joining a tenant happens because somebody\nalready inside it invited you. A verified email domain may suggest a tenant; it never\ngrants access to one.\n\nOrdering is deliberate. The identity is created first and the local row second, because\nthe reverse leaves a user in the product who can never authenticate \u2014 invisible until they\ntry to log in weeks later. This way a failure leaves an orphaned provider account, which\nis recoverable: re-inviting the same address finds it. Neither order is free; this is the\none whose failure a person can act on. Same sequence the customer-portal invite already\nuses.\n\nSeat caps are checked before anything is created, so a tenant at its limit is told so\nrather than discovering it after an invitation mail has gone out.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -22865,6 +25633,19 @@
         }
       }
     },
+    "/api/WorkLog/kiosk/provision": {
+      "get": {
+        "tags": [
+          "WorkLog"
+        ],
+        "summary": "Provisions the kiosk device\u0027s per-device v3 QR signing key and the current server time.\nThe key is returned over the device\u0027s authenticated API-key channel and stored in the\nplatform keystore; with it the kiosk can mint fresh QR tokens while the office network is\ndown. The key is not returned by the recurring v2 QR poll.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/WorkLog/kiosk/scan": {
       "post": {
         "tags": [
@@ -23953,6 +26734,14 @@
             }
           },
           {
+            "name": "materialeId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "sottoScorta",
             "in": "query",
             "schema": {
@@ -24269,565 +27058,6 @@
           }
         }
       }
-    },
-    "/api/trasferta-requests": {
-      "post": {
-        "tags": [
-          "TrasfertaRequests"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateTrasfertaBody"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateTrasfertaBody"
-              }
-            },
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateTrasfertaBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrasfertaRequestDto"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrasfertaRequestDto"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrasfertaRequestDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "tags": [
-          "TrasfertaRequests"
-        ],
-        "parameters": [
-          {
-            "name": "userId",
-            "in": "query",
-            "description": "Null means \u0022self\u0022 for a non-Approve caller, \u0022everyone\u0022 for an Approve-holder.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/AbsenceRequestStatusEnum"
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "description": "First day of the window, inclusive; null means unbounded.",
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "description": "Last day of the window, inclusive; null means unbounded.",
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TrasfertaRequestDto"
-                  }
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TrasfertaRequestDto"
-                  }
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TrasfertaRequestDto"
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/trasferta-requests/{id}": {
-      "get": {
-        "tags": [
-          "TrasfertaRequests"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrasfertaRequestDto"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrasfertaRequestDto"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrasfertaRequestDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "TrasfertaRequests"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateTrasfertaBody"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateTrasfertaBody"
-              }
-            },
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateTrasfertaBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrasfertaRequestDto"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrasfertaRequestDto"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrasfertaRequestDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/trasferta-requests/{id}/cancel": {
-      "post": {
-        "tags": [
-          "TrasfertaRequests"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrasfertaRequestDto"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrasfertaRequestDto"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrasfertaRequestDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
@@ -24838,6 +27068,55 @@
       "AbsenceTypeEnum": {
         "type": "integer",
         "description": "The category of an AbsenceRequest. Client requirement (2026-09):\nthe create form must offer exactly 9 types \u2014 Ferie, ROL, Ex festivit\u00E0, Permesso retribuito,\nPermesso non retribuito, Legge 104, Malattia, Congedo parentale, Altri congedi/permessi.\nNew members are appended after the original 3 (never renumbered \u2014 this is a plain-int wire\nenum with no \u0060JsonStringEnumConverter\u0060, and existing rows/API callers depend on the\nnumeric values staying stable)."
+      },
+      "AccessRequestRequest": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "company": {
+            "maxLength": 160,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "maxLength": 40,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
+            "maxLength": 2000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "website": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Honeypot: hidden in the form, so a real visitor never fills it. Any value means a bot."
+          }
+        },
+        "description": "Request body for the public \u0022Richiedi accesso\u0022 form."
       },
       "AcroFormAssetUploadResponse": {
         "required": [
@@ -25638,6 +27917,457 @@
         },
         "description": "Response for a successful \u0060POST /api/ai/conversations/{id}/turns\u0060. \u0060Draft\u0060 is\n\u0060ReportDraftDto\u0060 serialized as-is (declared as \u0060object\u0060 here so this DTO file has no\ncompile-time dependency on the Orchestration namespace\u0027s internal shape beyond the record\nitself \u2014 mirrors how \u0060AiTurnResult\u0060 already exposes it)."
       },
+      "AiCreditOverviewDto": {
+        "required": [
+          "canRequest",
+          "packages",
+          "history"
+        ],
+        "type": "object",
+        "properties": {
+          "canRequest": {
+            "type": "boolean"
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiCreditPackageDto"
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiCreditPurchaseDto"
+            }
+          }
+        }
+      },
+      "AiCreditPackageAdminDto": {
+        "required": [
+          "id",
+          "name",
+          "credits",
+          "isActive",
+          "sortOrder"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "credits": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "AiCreditPackageDto": {
+        "required": [
+          "id",
+          "name",
+          "credits"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "credits": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "AiCreditPurchaseDto": {
+        "required": [
+          "id",
+          "packageName",
+          "creditsPerPackage",
+          "quantity",
+          "totalCredits",
+          "status",
+          "requestedAt",
+          "requestNote",
+          "decidedAt",
+          "decisionNote",
+          "period"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "packageName": {
+            "type": "string"
+          },
+          "creditsPerPackage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "totalCredits": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "requestNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "decisionNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "period": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "One request as the tenant sees it: credits and status, never a price, never who decided."
+      },
+      "AiCreditPurchaseStatus": {
+        "type": "integer"
+      },
+      "AiCreditReport": {
+        "required": [
+          "period",
+          "lines",
+          "usage",
+          "approvedCredits",
+          "toInvoiceCredits"
+        ],
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiCreditReportLine"
+            }
+          },
+          "usage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiCreditUsageRow"
+            }
+          },
+          "approvedCredits": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "toInvoiceCredits": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "AiCreditReportLine": {
+        "required": [
+          "purchaseId",
+          "tenantId",
+          "tenantName",
+          "packageName",
+          "quantity",
+          "totalCredits",
+          "requestedAt",
+          "decidedAt",
+          "decidedByUserId",
+          "requestNote",
+          "decisionNote",
+          "invoicedAt",
+          "invoiceReference"
+        ],
+        "type": "object",
+        "properties": {
+          "purchaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantName": {
+            "type": "string"
+          },
+          "packageName": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "totalCredits": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "decidedByUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "requestNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decisionNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "invoicedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "invoiceReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "One approved pack, as a line to invoice."
+      },
+      "AiCreditRequestDto": {
+        "required": [
+          "id",
+          "tenantId",
+          "tenantName",
+          "packageName",
+          "quantity",
+          "totalCredits",
+          "status",
+          "requestedAt",
+          "requestNote",
+          "decidedAt",
+          "decisionNote",
+          "period",
+          "invoicedAt",
+          "invoiceReference"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantName": {
+            "type": "string"
+          },
+          "packageName": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "totalCredits": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "requestNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "decisionNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "period": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "invoicedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "invoiceReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A credit request in the SuperUser queue (credits only; the tenant\u0027s name is for the operator)."
+      },
+      "AiCreditUsageRow": {
+        "required": [
+          "tenantId",
+          "tenantName",
+          "chargedCredits",
+          "graceCredits",
+          "calls"
+        ],
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantName": {
+            "type": "string"
+          },
+          "chargedCredits": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "graceCredits": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "calls": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "What one tenant used of AI in a month, in credits (\u0060ChargedCredits\u0060 is what was counted against the allowance,\n            \u0060GraceCredits\u0060 what a live session finished past it without being billable). Never a cost."
+      },
       "AiErrorDto": {
         "required": [
           "error",
@@ -25653,6 +28383,162 @@
           }
         },
         "description": "A 400 from the audio path or a voice turn: a stable machine-readable \u0060error\u0060 code (e.g. \u0060audio_type_mismatch\u0060) and a human \u0060message\u0060."
+      },
+      "AiGatewayAlert": {
+        "required": [
+          "code",
+          "severity",
+          "role",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "role": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "AiGatewayHealth": {
+        "required": [
+          "generatedAt",
+          "windowMinutes",
+          "roles",
+          "alerts",
+          "scope"
+        ],
+        "type": "object",
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "windowMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiGatewayRoleHealth"
+            }
+          },
+          "alerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiGatewayAlert"
+            }
+          },
+          "scope": {
+            "type": "string"
+          }
+        }
+      },
+      "AiGatewayRoleHealth": {
+        "required": [
+          "role",
+          "lastModel",
+          "calls",
+          "failures",
+          "policyBlocks",
+          "fallbacks",
+          "errorRate",
+          "p50Ms",
+          "p95Ms",
+          "lastPolicyBlockAt"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "lastModel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "calls": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "failures": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "policyBlocks": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "fallbacks": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "errorRate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "p50Ms": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "p95Ms": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "lastPolicyBlockAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
       },
       "AiGenerateReportRequest": {
         "type": "object",
@@ -25703,6 +28589,44 @@
           }
         },
         "description": "Response for \u0060GET /api/ai/conversations?ticketId=\u0060: the caller\u0027s live session for that ticket."
+      },
+      "AiModelZdrCheck": {
+        "required": [
+          "model",
+          "listAvailable",
+          "zdrProviders",
+          "allowedProviders",
+          "usable"
+        ],
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "listAvailable": {
+            "type": "boolean",
+            "description": "False when OpenRouter\u0027s list could not be read: then nothing can be said and no warning should be shown."
+          },
+          "zdrProviders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Provider slugs (e.g. \u0060google-vertex\u0060, \u0060groq\u0060) with a zero-retention endpoint for the model."
+          },
+          "allowedProviders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The configured allowlist (\u0060Ai:AllowedProviders\u0060); empty = any provider."
+          },
+          "usable": {
+            "type": "boolean",
+            "description": "True when at least one zero-retention provider is allowed: the call can be routed. False = it would fail, fail-closed."
+          }
+        },
+        "description": "What OpenRouter lists as zero-retention for one model, and whether a call could still be routed."
       },
       "AiQuotaInfo": {
         "required": [
@@ -26091,6 +29015,165 @@
           }
         },
         "description": "How many users the announcement addressed and how many actually received it."
+      },
+      "AppAuthConfigResponse": {
+        "required": [
+          "issuer",
+          "clientId",
+          "redirectUri"
+        ],
+        "type": "object",
+        "properties": {
+          "issuer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "redirectUri": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Public (non-secret) OIDC client configuration for the mobile app."
+      },
+      "AppVersionPolicyAdminDto": {
+        "required": [
+          "platform",
+          "minimumVersion",
+          "recommendedVersion",
+          "storeUrl",
+          "message",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string"
+          },
+          "minimumVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recommendedVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "storeUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "AppVersionPolicyResponse": {
+        "required": [
+          "minimumVersion",
+          "recommendedVersion",
+          "storeUrl",
+          "message",
+          "auth"
+        ],
+        "type": "object",
+        "properties": {
+          "minimumVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recommendedVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "storeUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "auth": {
+            "$ref": "#/components/schemas/AppAuthConfigResponse"
+          }
+        },
+        "description": "Minimum/recommended mobile build for a platform plus the app\u0027s public auth config."
+      },
+      "AppVersionUsageDto": {
+        "required": [
+          "since",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppVersionUsageRow"
+            }
+          }
+        }
+      },
+      "AppVersionUsageRow": {
+        "required": [
+          "version",
+          "route",
+          "requests"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "route": {
+            "type": "string"
+          },
+          "requests": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
       },
       "AssignStrumentoHolderRequest": {
         "required": [
@@ -29331,6 +32414,24 @@
             ],
             "description": "Acceptance text chosen/typed by the customer at signing time. Mobile-only before\nentity-coverage audit finding #1."
           },
+          "customerSignatureAbsenceReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why the customer did not sign (\u0022Il cliente non pu\u00F2 firmare\u0022: assente / rifiuta / altro).\nA report carries either a signature or this reason, never both (see the update-path\nvalidator, \u0060ReportSignatureAbsenceRequestValidators\u0060). Create previously could not\ncarry it, so a web-created report with no customer present could only record the reason\non a second request.",
+                "$ref": "#/components/schemas/CustomerSignatureAbsenceReason"
+              }
+            ]
+          },
+          "customerSignatureAbsenceNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free-text detail accompanying CustomerSignatureAbsenceReason? CreateReportRequest.CustomerSignatureAbsenceReason."
+          },
           "isAiAssisted": {
             "type": "boolean",
             "description": "Whether an AI-generated draft was used anywhere in this report (ADR-0016). Web-only\nbefore this: mobile\u0027s offline submit path (bool SubmitReportRequest.AiAssisted)\nwas the sole writer of bool Report.IsAiAssisted, so a report drafted-and-kept in\nthe office editor left no durable record AI touched it. Defaults to false \u2014 the honest\nanswer for a report that never used the feature."
@@ -29570,6 +32671,16 @@
               "string"
             ],
             "description": "The customer\u0027s email address, as the client sends it: one mailbox, at most 254 characters.\nMalformed or more than one address is a 400 (\u0060notify_customer_email_invalid\u0060) before\nanything is written. Blank with \u0060notifyCustomer\u0060 set sends nothing (outcome\n\u0060skipped_no_recipient\u0060); the schedule is still saved. The server never substitutes an\naddress on file."
+          },
+          "notifyCustomerEmails": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The customers\u0027 email addresses, one separate message each (recipients never see each\nother): at most 5 distinct, case-insensitively de-duplicated, blanks dropped. Any malformed\nentry is a 400 (\u0060notify_customer_email_invalid\u0060); more than 5 is a 400\n(\u0060notify_customer_emails_too_many\u0060), both before anything is written. Unioned with the\ndeprecated \u0060notifyCustomerEmail\u0060. Empty with \u0060notifyCustomer\u0060 set sends nothing\n(outcome \u0060skipped_no_recipient\u0060)."
           }
         }
       },
@@ -29932,11 +33043,50 @@
           }
         }
       },
+      "CreateTrasfertaBody": {
+        "type": "object",
+        "properties": {
+          "requestedByUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Null means \u0022myself\u0022 \u2014 resolved server-side.",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "time"
+          },
+          "hours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Capped at the column width (varchar(1000))."
+          }
+        }
+      },
       "CreateUserRequest": {
         "type": "object",
         "properties": {
           "externalUserId": {
-            "type": "string"
+            "type": "string",
+            "description": "A \u0060legacy:\u0060-prefixed placeholder (legacy importer) is accepted from any caller without a provider lookup. Any other value is honoured only for a SuperUser caller and only when the default-org identity provider confirms an account with this id and email; ignored for everyone else."
           },
           "email": {
             "type": "string",
@@ -30311,7 +33461,17 @@
               "null",
               "string"
             ],
-            "description": "The masked address (\u0060m***@domain\u0060) when one was resolved; else null."
+            "description": "The first masked address (\u0060m***@domain\u0060) when one was resolved; else null."
+          },
+          "recipients": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Every masked address queued, in order; only set when the request used the list field (a legacy\nsingle-address request keeps the old shape). Omitted from the wire when null."
           }
         },
         "description": "What became of a requested customer email. Present on a response only when requested."
@@ -30427,6 +33587,20 @@
           }
         }
       },
+      "DecideAiCreditRequest": {
+        "type": "object",
+        "properties": {
+          "approve": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "DecideSmartWorkingRequestBody": {
         "type": "object",
         "properties": {
@@ -30489,6 +33663,77 @@
           }
         },
         "description": "One material in a technician\u0027s personal kit, resolved against the material catalogue. Shared\nshape between Task\u0026lt;IActionResult\u0026gt; UsersController.GetDotazione(Guid id, CancellationToken ct) (the admin picker) and\nTask\u0026lt;IActionResult\u0026gt; TicketsController.GetMaterialiDotazione(Guid id, CancellationToken ct) (the ticket materials/collaudi section)."
+      },
+      "EmailLastSendDto": {
+        "required": [
+          "at",
+          "success",
+          "provider",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "EmailStatusDto": {
+        "required": [
+          "systemProvider",
+          "systemConfigured",
+          "notificationSmtpConfigured",
+          "operatorAddress",
+          "operatorAddressIsDefault",
+          "last"
+        ],
+        "type": "object",
+        "properties": {
+          "systemProvider": {
+            "type": "string"
+          },
+          "systemConfigured": {
+            "type": "boolean"
+          },
+          "notificationSmtpConfigured": {
+            "type": "boolean"
+          },
+          "operatorAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "operatorAddressIsDefault": {
+            "type": "boolean"
+          },
+          "last": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EmailLastSendDto"
+              }
+            ]
+          }
+        }
       },
       "EndCantiereWorkLogRequest": {
         "type": "object",
@@ -31296,6 +34541,465 @@
         },
         "description": "Sizing/fit/alignment for one uploaded image, as exposed over the wire. \u0060Fit\u0060/\n    \u0060Align\u0060 are nullable so a partial payload (e.g. just \u0060width\u0060) degrades to the model\u0027s\n    own defaults (Contain/Center) instead of throwing \u2014 see \u0060FromImageStyleDto\u0060."
       },
+      "ImportMaterialeRequest": {
+        "required": [
+          "freeTextName"
+        ],
+        "type": "object",
+        "properties": {
+          "freeTextName": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string"
+          },
+          "quantity": {
+            "maximum": 9999999.999,
+            "minimum": 0,
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Column precision is (10,3).",
+            "format": "double"
+          },
+          "unitOfMeasure": {
+            "maxLength": 20,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "One free-text material line. Never a catalogue link: a catalogue material depletes stock."
+      },
+      "ImportReportRequest": {
+        "required": [
+          "externalId",
+          "locationId",
+          "stato",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "externalId": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string"
+          },
+          "ticketId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "scheduleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "cantiereId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "details": {
+            "maxLength": 4000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "technicianNotes": {
+            "maxLength": 2000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "diagnosi": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "soluzione": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "escludiManodopera": {
+            "type": "boolean"
+          },
+          "dirittoIntervento": {
+            "type": "boolean"
+          },
+          "extra": {
+            "type": "boolean"
+          },
+          "materialiNotRequired": {
+            "type": "boolean"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "stato": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "\u0060Bozza\u0060, \u0060Inviato\u0060 or \u0060Controllato\u0060 (case-insensitive). Later states (Fatturato,\n        Respinto, ...) are not history this endpoint writes. A string, not \u0060ReportStatoEnum\u0060:\n        a string-converted enum property would re-type the shared enum schema as strings for every\n        other endpoint that uses it."
+          },
+          "createdAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "inviatoAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Defaults to DateTime? ImportReportRequest.CreatedAt for an Inviato/Controllato report.",
+            "format": "date-time"
+          },
+          "controllatoAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Defaults to DateTime? ImportReportRequest.InviatoAt for a Controllato report.",
+            "format": "date-time"
+          },
+          "insertedByUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The report\u0027s author. Null falls back to the importing user (the column is not nullable).",
+            "format": "uuid"
+          },
+          "controllatoByUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "staff": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ImportReportStaffRequest"
+            }
+          },
+          "materiali": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ImportMaterialeRequest"
+            }
+          },
+          "customerSignatureBase64": {
+            "maxLength": 4000000,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Base64 PNG (a \u0060data:\u0060 prefix is tolerated). Stored as the normal signature attachment, but\nWITHOUT the \u0022technician signature required to send\u0022 gate: a legacy report that has no\ntechnician signature must still land in the stato it had."
+          },
+          "technicianSignatureBase64": {
+            "maxLength": 4000000,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A finished report (rapportino) from the legacy system, landing directly in the stato it had.\nUpserted by (tenant, string ImportReportRequest.ExternalId), full state, like ImportTicketRequest."
+      },
+      "ImportReportStaffRequest": {
+        "required": [
+          "userId"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hoursWorked": {
+            "maximum": 999.99,
+            "minimum": 0,
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Column precision is (5,2).",
+            "format": "double"
+          },
+          "kmTraveled": {
+            "maximum": 999999.99,
+            "minimum": 0,
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Column precision is (8,2).",
+            "format": "double"
+          },
+          "notes": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "One technician\u0027s hours on an imported report."
+      },
+      "ImportResult": {
+        "required": [
+          "id",
+          "created"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The ticket/report id, new or existing.",
+            "format": "uuid"
+          },
+          "created": {
+            "type": "boolean",
+            "description": "True when this call inserted the row; false when it updated the existing one."
+          }
+        }
+      },
+      "ImportTicketRequest": {
+        "required": [
+          "externalId",
+          "title",
+          "customerId",
+          "locationId",
+          "statusId",
+          "typeId",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "externalId": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 4000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assignedUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "statusId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Target stato \u2014 any of the tenant\u0027s, including a closed one.",
+            "format": "int32"
+          },
+          "typeId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "agentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "contractId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "commessaId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "cantiereId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "technicianNotes": {
+            "maxLength": 2000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "internalNotes": {
+            "maxLength": 2000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priorita": {
+            "description": "Accepted on the wire as \u0060priorita\u0060, like the ordinary ticket DTOs.",
+            "$ref": "#/components/schemas/TicketPriorityEnum"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "prodottoAssistenzaIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "materiali": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ImportMaterialeRequest"
+            },
+            "description": "Free-text planned materials. Null leaves an existing ticket\u0027s materials alone; a list replaces them."
+          },
+          "createdAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the ticket was really created (UTC).",
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was really closed (UTC). Only valid with a closed int? ImportTicketRequest.StatusId; a closed\nstato with no value here falls back to DateTime? ImportTicketRequest.CreatedAt rather than \u0022now\u0022.",
+            "format": "date-time"
+          },
+          "createdByUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The legacy author, when it maps to a user. Null stores no author.",
+            "format": "uuid"
+          }
+        },
+        "description": "A finished ticket from the legacy system. Upserted by (tenant, string ImportTicketRequest.ExternalId): a second\ncall with the same id updates the same row. Full state, not a patch \u2014 every field is written, so\nnull on an optional Guid clears it."
+      },
       "InterventoDettaglioDto": {
         "required": [
           "id",
@@ -31903,6 +35607,14 @@
               "string"
             ],
             "description": "Which transition the technician chose: \u0060ClockIn\u0060, \u0060ClockOut\u0060, \u0060StartBreak\u0060 or\n\u0060EndBreak\u0060 \u2014 the same names \u0060GET /worklog/today\u0060 projects. Null is the legacy contract\nand still means \u0022toggle\u0022: the app offers a prompt only once it can name an action, so an older\nbuild keeps clocking in and out exactly as it always did."
+          },
+          "clientEventId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Generated once per scan by the phone and reused on a retry of the same scan. The server answers a known id with the\nfirst answer and never toggles the day twice; absent (older builds) keeps today\u0027s behaviour.",
+            "format": "uuid"
           }
         },
         "description": "A kiosk scan from a technician\u0027s own phone."
@@ -32173,6 +35885,15 @@
         },
         "description": "Represents a customer location/site (Sedi)."
       },
+      "LoginMethodsRequest": {
+        "type": "object",
+        "properties": {
+          "loginName": {
+            "type": "string"
+          }
+        },
+        "description": "Request body for the anonymous login-method discovery step."
+      },
       "MagazzinoGiacenzeDto": {
         "required": [
           "elementi",
@@ -32288,6 +36009,14 @@
           "Tenant"
         ],
         "description": "Who authored a maintenance template, and therefore who may edit it."
+      },
+      "MarkAiCreditInvoicedRequest": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          }
+        }
       },
       "Materiale": {
         "type": "object",
@@ -33353,7 +37082,10 @@
           "oreStraordinario",
           "weeklyHours",
           "isPartTime",
-          "oreTotal"
+          "oreTotal",
+          "oreFestive",
+          "incompleteRecords",
+          "oreSupplementare"
         ],
         "type": "object",
         "properties": {
@@ -33424,6 +37156,30 @@
             "type": "boolean"
           },
           "oreTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "oreFestive": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "incompleteRecords": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "oreSupplementare": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
             "type": [
               "number",
@@ -33747,6 +37503,53 @@
           }
         },
         "description": "The notification list page, plus the unread total the badge reads."
+      },
+      "NotificationPolicyResponse": {
+        "type": "object",
+        "properties": {
+          "types": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationPolicyTypeDto"
+            }
+          }
+        }
+      },
+      "NotificationPolicyRuleDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Role name (User, Technician, Office, Admin); null or empty = every role."
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Silenced channels: \u0022inApp\u0022, \u0022push\u0022, \u0022email\u0022."
+          }
+        }
+      },
+      "NotificationPolicyTypeDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationPolicyRuleDto"
+            }
+          }
+        }
       },
       "NotificationPreferenceChangeDto": {
         "required": [
@@ -35032,6 +38835,35 @@
         },
         "description": "Distinct Modello values in use across the tenant\u0027s active prodotti, sorted."
       },
+      "PunchBatchRequest": {
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PunchEventRequest"
+            }
+          }
+        }
+      },
+      "PunchBatchResponse": {
+        "required": [
+          "results",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PunchEventResult"
+            }
+          },
+          "state": {
+            "$ref": "#/components/schemas/PunchStateDto"
+          }
+        }
+      },
       "PunchCloseEchoResponse": {
         "required": [
           "message"
@@ -35076,6 +38908,210 @@
           }
         },
         "description": "The answer to an online punch write: the row it created, plus the clock disagreement the server\nmeasured on that request when the two clocks disagreed by more than\n\u0060WorkLogClocks.DisagreementThresholdSeconds\u0060."
+      },
+      "PunchEventRequest": {
+        "type": "object",
+        "properties": {
+          "clientEventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "$ref": "#/components/schemas/PunchType"
+          },
+          "occurredAtUtc": {
+            "type": "string",
+            "description": "When the tap happened, UTC. Offline taps carry their own instant; max three days old, max a minute ahead.",
+            "format": "date-time"
+          },
+          "deviceUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The device clock at send time, for the clock-disagreement measurement only.",
+            "format": "date-time"
+          },
+          "source": {
+            "$ref": "#/components/schemas/PunchSource"
+          },
+          "locationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "customerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "ticketId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "commessaId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "longitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "gpsAccuracyMeters": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "One punch event on the wire."
+      },
+      "PunchEventResult": {
+        "required": [
+          "clientEventId",
+          "outcome",
+          "reason",
+          "workLogId"
+        ],
+        "type": "object",
+        "properties": {
+          "clientEventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/PunchOutcome"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "workLogId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        },
+        "description": "What the server did with one event. string? PunchEventResult.Reason is a stable code, set when rejected."
+      },
+      "PunchOutcome": {
+        "enum": [
+          "Applied",
+          "NoOp",
+          "Rejected"
+        ]
+      },
+      "PunchSource": {
+        "enum": [
+          "Button",
+          "Qr",
+          "Kiosk",
+          "Office"
+        ],
+        "description": "Where a punch came from. Stored on the ledger; the pipeline gates on it (method policy)."
+      },
+      "PunchStateDto": {
+        "required": [
+          "status",
+          "shiftStartedAtUtc",
+          "breakStartedAtUtc",
+          "headAtUtc",
+          "openWorkLogId",
+          "serverNowUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/PunchStatus"
+          },
+          "shiftStartedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "breakStartedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "headAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "openWorkLogId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "serverNowUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "The state after the batch: what every client shows, never inferred locally."
+      },
+      "PunchStatus": {
+        "enum": [
+          "Idle",
+          "Working",
+          "OnBreak"
+        ],
+        "description": "Where a user\u0027s timeline stands: no open row, an open Ordinary row, or an open Break row."
+      },
+      "PunchType": {
+        "enum": [
+          "ClockIn",
+          "BreakStart",
+          "BreakEnd",
+          "ClockOut"
+        ],
+        "description": "The four things a person can do to their attendance, whatever device or method sends them."
       },
       "QueueSummaryDto": {
         "required": [
@@ -35383,6 +39419,28 @@
               "$ref": "#/components/schemas/ReportStrumentoDto"
             },
             "description": "The instruments recorded on the report (snapshot values), from the same projection."
+          },
+          "descrizione": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "customerSignatureAbsenceReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CustomerSignatureAbsenceReason"
+              }
+            ]
+          },
+          "customerSignatureAbsenceNote": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "Ready-to-render payload for the Rapportino detail/review screen\n(\u0060GET /api/app/rapportini/{id}\u0060). Application-tier contract\n(\u0060docs/patterns/application-api.md\u0060): Italian property names, no \u0060[JsonPropertyName]\u0060,\nowned by the web app, no external compatibility promise. Replaces the previous mocked detail\nwith a composed read: report header \u002B staff \u002B materiali \u002B control values \u002B signature state.\nWrites stay on canonical \u0060/api/reports/*\u0060 \u2014 the app tier is read-only."
@@ -36198,6 +40256,74 @@
         },
         "description": "What one technician recorded, on one visit, against one item of the ticket\u0027s checklist\n(ADR-0012 \u00A7B.4)."
       },
+      "ReportCustomerDeliveryDto": {
+        "required": [
+          "id",
+          "recipient",
+          "status",
+          "requestedAt",
+          "sentAt",
+          "pdfSha256",
+          "channel",
+          "attempts",
+          "lastError"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recipient": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReportCustomerDeliveryStatusEnum"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "pdfSha256": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "channel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attempts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Request model for sending report email."
+      },
+      "ReportCustomerDeliveryStatusEnum": {
+        "type": "integer",
+        "description": "Outcome of one attempt to send the customer their copy of a signed rapportino."
+      },
       "ReportDetailDto": {
         "required": [
           "header",
@@ -36334,6 +40460,57 @@
             "type": "boolean"
           }
         }
+      },
+      "ReportHistoryEntryDto": {
+        "required": [
+          "id",
+          "action",
+          "userId",
+          "userName",
+          "timestamp",
+          "oldValue",
+          "newValue"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string"
+          },
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "userName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "oldValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "newValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "One audit entry on a rapportino\u0027s history (EPIC 23). Old/New are the stored JSON payloads \u2014\nalready redacted at write time \u2014 so the client renders them, never re-derives them."
       },
       "ReportMateriale": {
         "type": "object",
@@ -37008,6 +41185,40 @@
         },
         "description": "One instrument used on a report (live selection while Bozza, frozen snapshot once finalised)."
       },
+      "RequestAiCreditsRequest": {
+        "type": "object",
+        "properties": {
+          "packageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ResendCustomerCopyRequest": {
+        "required": [
+          "recipient"
+        ],
+        "type": "object",
+        "properties": {
+          "recipient": {
+            "type": "string"
+          }
+        }
+      },
       "ReverseScanRequest": {
         "required": [
           "scannedUserQrToken",
@@ -37035,8 +41246,25 @@
           },
           "type": {
             "type": "string"
+          },
+          "clientEventId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
+      },
+      "RevocaFirmaClienteRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the signature is being removed. Required and audited: every revoke leaves an\n\u0060report.customer_signature_removed\u0060 entry carrying this text."
+          }
+        },
+        "description": "Request for removing the customer\u0027s signature from a Bozza (EPIC 23)."
       },
       "RolePermissionDto": {
         "required": [
@@ -37088,9 +41316,45 @@
           "timeFormat": {
             "type": "string",
             "default": "Decimal"
+          },
+          "dailyOvertimeAfterHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         },
         "description": "Mode is one of \u0022Nearest\u0022/\u0022Floor\u0022/\u0022Ceil\u0022 \u2014 RoundingMode\u0027s names, as a string so the\n    JSON contract doesn\u0027t depend on the enum\u0027s underlying int values. \u0060TimeFormat\u0060 likewise\n    carries \u0022Decimal\u0022 or \u0022HoursMinutes\u0022."
+      },
+      "SaveAiCreditPackageRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "credits": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
       },
       "ScheduleBlockAssigneeDto": {
         "required": [
@@ -37748,28 +42012,6 @@
         },
         "description": "One existing schedule that overlaps a proposed create/update window for the same technician\nor squadra.\n\nShared by every caller of the conflict rule: \u0060IScheduleCommandService.CheckConflictsAsync\u0060\n(the create/edit UI\u0027s preflight probe) and \u0060CreateAsync\u0060/\u0060UpdateAsync\u0060 themselves\n(via ScheduleConflictException when the caller didn\u0027t\npass force=true) \u2014 one shape, so a client sees the same fields whichever path produced them."
       },
-      "ScheduleMessageResponse": {
-        "required": [
-          "message"
-        ],
-        "type": "object",
-        "properties": {
-          "message": {
-            "type": "string"
-          },
-          "customerEmail": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/CustomerEmailOutcome"
-              }
-            ]
-          }
-        },
-        "description": "The answer to updating or deleting a schedule: the confirmation message, plus the\ncustomer-email outcome when (and only when) the caller asked for one."
-      },
       "ScheduleCreatedResponse": {
         "required": [
           "id"
@@ -37792,6 +42034,28 @@
           }
         },
         "description": "The answer to creating a schedule: the new id, plus the customer-email outcome when (and only\nwhen) the caller asked for one \u2014 absent otherwise, so the legacy body is unchanged."
+      },
+      "ScheduleMessageResponse": {
+        "required": [
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "customerEmail": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CustomerEmailOutcome"
+              }
+            ]
+          }
+        },
+        "description": "The answer to updating or deleting a schedule: the confirmation message, plus the\ncustomer-email outcome when (and only when) the caller asked for one."
       },
       "ScheduleOggiDto": {
         "required": [
@@ -38331,8 +42595,7 @@
             ],
             "description": "Additional message (max 5,000 characters, 50 non-blank lines; sent as escaped paragraphs)."
           }
-        },
-        "description": "Request model for sending report email."
+        }
       },
       "SetAssetTemplateRequest": {
         "required": [
@@ -38440,6 +42703,18 @@
         },
         "description": "Body of PUT /api/notifications/preferences."
       },
+      "SetPunchPipelineRequest": {
+        "required": [
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "description": "Body of \u0060PUT /api/superuser/tenants/{id}/punch-pipeline\u0060."
+      },
       "SetStockMinimoRequest": {
         "required": [
           "stockMinimo"
@@ -38517,6 +42792,25 @@
           }
         },
         "description": "Request body for Task\u0026lt;IActionResult\u0026gt; SmtpController.Test(SmtpTestRequest request, SmtpTestMailBuilder testMail, CancellationToken ct) \u2014 the address to send the test\n    email to."
+      },
+      "SpeakRequest": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What to say: the assistant\u0027s reply, a few sentences."
+          },
+          "voice": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A voice name the configured provider understands; omit for the default."
+          }
+        }
       },
       "Squadra": {
         "type": "object",
@@ -39163,6 +43457,13 @@
               "type": "string"
             },
             "description": "Tenant-defined \u0022Altri campi\u0022 values (key \u2192 text) typed in the wizard. A rapportino drafted on\nthe phone has no server row until this submit, so there is nowhere to \u0060PUT\u0060 them\nbeforehand \u2014 they ride with the submit instead.\nnull = \u0022this client does not own the field\u0022: stored values are left untouched\nand required fields are not enforced (an older build cannot know they exist). When present\nthe values are merged per key into the stored ones; keys that are not an active\nreport definition are dropped, exactly as PUT /extension-fields/report/{id}/values\ndoes."
+          },
+          "customerCopyRecipient": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The address the technician confirmed (and may have edited) for the customer\u0027s copy of the signed\nrapportino. \u0060null\u0060 or blank = \u0022no copy requested\u0022 \u2014 an older client, or the technician chose\nnot to send. When present AND the customer has signed, the server stages the send with this submit\n(\u0060ReportCustomerDelivery\u0060 \u002B outbox), so it works offline and goes out at the sync.\nAn address that is not a valid mail address does NOT fail the submit (a 400 would be retried\nby the device forever): it is recorded as a Failed delivery the office can see and fix."
           },
           "scheduleId": {
             "type": [
@@ -42345,6 +46646,10 @@
           },
           "clockInMethod": {
             "type": "string"
+          },
+          "punchPipelineEnabled": {
+            "type": "boolean",
+            "default": false
           }
         },
         "description": "Tenant fields the operator detail view exposes (company, fiscal, billing contact, locale, brand)."
@@ -43146,6 +47451,14 @@
             ],
             "description": "Optional technician or office notes about this requirement."
           },
+          "magazzinoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional source Magazzino this requirement is planned to be taken from.\nFabbisogno is planning only: setting this does \u003Cb\u003Enot\u003C/b\u003E consume stock and creates no\nMovimentoMagazzino. Null means \u0022no source\u0022 \u2014 the line records what is\nneeded without committing to a warehouse, and no stock movement is ever inferred.",
+            "format": "uuid"
+          },
           "isAvailable": {
             "type": "boolean",
             "description": "Warehouse has confirmed the material is available for this ticket."
@@ -43435,6 +47748,10 @@
           "officeOnly": {
             "type": "boolean",
             "description": "Marks this status as manageable from the office only (\u0022Solo ufficio\u0022): a technician can\nneither move a ticket INTO this status nor move a ticket OUT of it."
+          },
+          "adminOnly": {
+            "type": "boolean",
+            "description": "\u0022Solo amministratori\u0022: stricter than bool TicketStatus.OfficeOnly. Moving a ticket into or out\nof the status needs \u0060interventi.adminstatus.use\u0060, which the Office role does not hold\nby default, so an office user with \u0060interventi.ticket.configure\u0060 is refused too."
           }
         },
         "description": "Represents a ticket status (StatoIntervento)."
@@ -43473,6 +47790,13 @@
               "boolean"
             ],
             "description": "Marks this status as \u0022Solo ufficio\u0022: a technician can neither move a ticket into it nor\nmove a ticket out of it. Any number of statuses may carry it."
+          },
+          "adminOnly": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "\u0022Solo amministratori\u0022: only holders of \u0060interventi.adminstatus.use\u0060 may move a ticket\ninto or out of this status. Implies bool? TicketStatusRequest.OfficeOnly. Same \u0022absent means\nunchanged\u0022 rule on Update. Setting it, clearing it, or editing a status that carries it\nneeds that same permission."
           }
         }
       },
@@ -43599,6 +47923,79 @@
           }
         }
       },
+      "TrasfertaRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedByUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedByUserName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdByUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "time"
+          },
+          "hours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/AbsenceRequestStatusEnum"
+          },
+          "decidedByUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "workLogId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "TurnSource": {
         "enum": [
           "Typed",
@@ -43710,6 +48107,16 @@
           },
           "model": {
             "type": "string"
+          },
+          "fallbackModels": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Ordered fallback models, at most 2, each a full model id; null leaves the current list unchanged, an\n    empty list clears it. Not accepted for the Transcription role."
           }
         },
         "description": "Free-text model identifier, deliberately not validated against a known-model whitelist \u2014 the\nOpenRouter catalogue changes too fast for this codebase to hardcode one. See\nstring AiModelSetting.Model\u0027s doc comment."
@@ -43730,6 +48137,42 @@
           }
         },
         "description": "Request to replace a tenant\u0027s AI settings. Both fields are required \u2014 the settings form\nalways submits the full current state, so there is no partial-update semantics to model here\n(compare \u0060UpdateSettingsRequest\u0060 for notification preferences, which has nullable\nper-field patches because that form saves one toggle at a time)."
+      },
+      "UpdateAppVersionPolicyRequest": {
+        "required": [
+          "minimumVersion",
+          "recommendedVersion",
+          "storeUrl",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "minimumVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recommendedVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "storeUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "SuperUser edit of one platform row. Null / blank clears the field."
       },
       "UpdateAssetProgressRequest": {
         "type": "object",
@@ -44523,6 +48966,37 @@
           }
         }
       },
+      "UpdateNotificationPolicyRequest": {
+        "type": "object",
+        "properties": {
+          "types": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/UpdateNotificationPolicyTypeDto"
+            }
+          }
+        }
+      },
+      "UpdateNotificationPolicyTypeDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "rules": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/NotificationPolicyRuleDto"
+            }
+          }
+        }
+      },
       "UpdatePreferencesRequest": {
         "type": "object",
         "properties": {
@@ -44884,6 +49358,13 @@
               "boolean"
             ],
             "description": "Whether an AI-generated draft was used anywhere in this report (ADR-0016). Only ever\nturns the flag ON, never off \u2014 same OR-only semantic\nReportSubmitService\u0027s mobile path already applies\n(\u0060report.IsAiAssisted = report.IsAiAssisted || request.AiAssisted\u0060): once true, a\nlater edit that never touched the AI feature must not silently erase the record that an\nearlier one did. \u0060null\u0060/\u0060false\u0060 both leave the existing\nvalue untouched."
+          },
+          "expectedVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The row version the client read (Report \u0060xmin\u0060, as returned by the canonical read).\nWhen supplied, the update is refused with 409 \u0060concurrency_conflict\u0060 if the report moved\nsince \u2014 the office-edit mirror of the mobile submit guard. Null/empty = \u0022do not check\u0022\n(older clients); an unparseable value fails closed."
           }
         },
         "description": "Request model for updating a report. Only non-null properties are applied.\nRelocated from \u0060ReportsController\u0060 (W3 Task 2 thinning)."
@@ -44926,6 +49407,15 @@
               "null",
               "string"
             ]
+          },
+          "dailyOvertimeAfterHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         },
         "description": "\u0060ShortBreakMaxMinutes\u0060/\u0060ShortBreakPaid\u0060/\u0060TimeFormat\u0060 are optional on the wire so a\nclient that has not been taught about break classification or the hours format yet (an older\nweb build, a mobile release) can keep PUTting only Mode\u002BMinutes without silently resetting a\ntenant\u0027s break policy and display format to the defaults. Absent means \u0022leave as configured\u0022.\n\u0060DailyOvertimeAfterHours\u0060 is deprecated and ignored by every calculation (overtime is\ndecided per day from the contracted day); it is still accepted (0.5-24, 0 clears it, absent\nleaves it) and returned (null when unset) so clients keep round-tripping."
@@ -45165,6 +49655,16 @@
               "string"
             ],
             "description": "The customer\u0027s email address, as the client sends it: one mailbox, at most 254 characters.\nMalformed or more than one address is a 400 (\u0060notify_customer_email_invalid\u0060) before\nanything is written. Blank with \u0060notifyCustomer\u0060 set sends nothing (outcome\n\u0060skipped_no_recipient\u0060); the schedule is still saved. The server never substitutes an\naddress on file."
+          },
+          "notifyCustomerEmails": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The customers\u0027 email addresses, one separate message each (recipients never see each\nother): at most 5 distinct, case-insensitively de-duplicated, blanks dropped. Any malformed\nentry is a 400 (\u0060notify_customer_email_invalid\u0060); more than 5 is a 400\n(\u0060notify_customer_emails_too_many\u0060), both before anything is written. Unioned with the\ndeprecated \u0060notifyCustomerEmail\u0060. Empty with \u0060notifyCustomer\u0060 set sends nothing\n(outcome \u0060skipped_no_recipient\u0060)."
           }
         }
       },
@@ -45476,6 +49976,13 @@
             ],
             "description": "Tenant-wide clock-in method default: \u0022Both\u0022 (default)/\u0022QrOnly\u0022/\u0022ButtonOnly\u0022, case-insensitive.\nNull/absent leaves the current value unchanged. An unrecognized value is a 400."
           },
+          "nextDayVisibleFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "\u0022HH:mm\u0022 local time from which technicians see the next planned day\u0027s schedules; empty clears\nthe restriction; absent leaves it unchanged."
+          },
           "billingCountry": {
             "type": [
               "null",
@@ -45702,6 +50209,36 @@
             ],
             "description": "The stato to move the ticket to. Required \u2014 that is the whole request.",
             "format": "int32"
+          }
+        }
+      },
+      "UpdateTrasfertaBody": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "time"
+          },
+          "hours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Capped at the column width (varchar(1000))."
           }
         }
       },
@@ -46341,6 +50878,26 @@
             "description": "UTC timestamp of this user\u0027s most recent authenticated request \u2014 a persisted column,\nunlike Guid? User.SquadraId. Written best-effort (fire-and-forget, logged not thrown)\nby \u0060DatabaseClaimsTransformation.LoadAsync\u0060 on identity-cache miss, i.e. at most once\nper \u003Csee cref=\u0022!:TaskTapAPI.Api.Authorization.DatabaseClaimsTransformation.CacheTtl\u0022 /\u003E\n(60s) per user \u2014 same best-effort-update pattern as\nDateTime? CustomerPortalUser.LastLoginAt in \u0060CustomerPortalController\u0060. Null\nmeans the user has never made an authenticated request since this column was added.",
             "format": "date-time"
           },
+          "deletedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "UTC instant the account was deleted (anonymised); null for every live user. A tombstone row is\nkept, never hard-deleted, so audit trails and report authorship still resolve to a row.",
+            "format": "date-time"
+          },
+          "deletedByUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The user who deleted this account; null for self-deletion via GDPR erasure and for system actions. Plain column, no foreign key.",
+            "format": "uuid"
+          },
+          "isDeleted": {
+            "type": "boolean",
+            "description": "True once the account has been deleted (anonymised). Not mapped."
+          },
           "roles": {
             "type": "array",
             "items": {
@@ -46487,6 +51044,53 @@
           }
         },
         "description": "The caller\u0027s saved signature, as returned by the upload endpoint."
+      },
+      "ValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
       },
       "ValueFormatDto": {
         "type": "object",
@@ -47205,147 +51809,6 @@
           }
         },
         "description": "Body of \u0060PUT /api/presenze/worklogs/{kind}/{id}\u0060. Same time rules as WorklogCreateRequest\n(local times without offset in the row\u0027s zone; \u0060ambiguityChoice\u0060 applies to both endpoints and the\nreversed-order both-in-repeated-hour case is not expressible; \u0060endLocal\u0060 must not be \u0022now\u0022).\n\u0060version\u0060 is the value the client last read; a stale one is a 409 \u0060concurrent_modification\u0060.\n\u0060type\u0060 and \u0060description\u0060 are optional: omitted (null) = unchanged, an empty description clears it.\nOnly closed rows can be edited (\u0060open_row_not_correctable\u0060); a cantiere row already copied into a rapportino\ncannot (\u0060cantiere_worklog_in_report\u0060)."
-      },
-      "CreateTrasfertaBody": {
-        "type": "object",
-        "properties": {
-          "requestedByUserId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Null means \u0022myself\u0022 \u2014 resolved server-side.",
-            "format": "uuid"
-          },
-          "date": {
-            "type": "string",
-            "format": "date"
-          },
-          "startTime": {
-            "type": "string",
-            "format": "time"
-          },
-          "hours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "reason": {
-            "maxLength": 1000,
-            "minLength": 0,
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Capped at the column width (varchar(1000))."
-          }
-        }
-      },
-      "UpdateTrasfertaBody": {
-        "type": "object",
-        "properties": {
-          "date": {
-            "type": "string",
-            "format": "date"
-          },
-          "startTime": {
-            "type": "string",
-            "format": "time"
-          },
-          "hours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "reason": {
-            "maxLength": 1000,
-            "minLength": 0,
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Capped at the column width (varchar(1000))."
-          }
-        }
-      },
-      "TrasfertaRequestDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "requestedByUserId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "requestedByUserName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "createdByUserId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "date": {
-            "type": "string",
-            "format": "date"
-          },
-          "startTime": {
-            "type": "string",
-            "format": "time"
-          },
-          "hours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "reason": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "status": {
-            "$ref": "#/components/schemas/AbsenceRequestStatusEnum"
-          },
-          "decidedByUserId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "decidedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "workLogId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
       }
     }
   },
@@ -47357,6 +51820,12 @@
       "name": "AbsenceRequests"
     },
     {
+      "name": "AccessRequests"
+    },
+    {
+      "name": "AdminImport"
+    },
+    {
       "name": "Agents"
     },
     {
@@ -47366,7 +51835,16 @@
       "name": "AiConversations"
     },
     {
+      "name": "AiCredits"
+    },
+    {
+      "name": "AiSpeech"
+    },
+    {
       "name": "ApprovalHistory"
+    },
+    {
+      "name": "AppVersionPolicy"
     },
     {
       "name": "AuditLog"
@@ -47444,6 +51922,9 @@
       "name": "MobileAuth"
     },
     {
+      "name": "NotificationPolicy"
+    },
+    {
       "name": "Notifications"
     },
     {
@@ -47457,6 +51938,9 @@
     },
     {
       "name": "PublicBranding"
+    },
+    {
+      "name": "Punches"
     },
     {
       "name": "ReportControlObservations"
@@ -47538,6 +52022,9 @@
     },
     {
       "name": "TicketWorkLogMobile"
+    },
+    {
+      "name": "TrasfertaRequests"
     },
     {
       "name": "Users"

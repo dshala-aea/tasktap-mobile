@@ -7,10 +7,16 @@
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:tasktap_mobile/data/ai/ai_api_client.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
+import 'package:tasktap_mobile/data/sync/sync_service.dart' show appDatabaseProvider;
+import 'package:tasktap_mobile/features/rapportino/apply_confirmed_draft.dart';
 import 'package:tasktap_mobile/features/rapportino/draft_for_ticket.dart';
+import 'package:tasktap_mobile/presentation/providers/auth_providers.dart';
 
 Future<void> _seedDraft(
   AppDatabase db, {
@@ -132,6 +138,65 @@ void main() {
       await tester.pumpAndSettle();
       expect(result, ExistingDraftChoice.cancelled);
     });
+  });
+
+  /// A second Confirm for a ticket that already has an AI-authored Bozza must land in that report,
+  /// not mint a second one. The confirm path binds the session to the report it writes, so the
+  /// existing session guard at the top of `applyConfirmedDraft` finds it on the retry; and the
+  /// ticket guard (`editableDraftsForTicket`) still sees the row, which is what the copilot asks
+  /// about before a fresh conversation writes a new draft.
+  testWidgets('two AI confirms for the same ticket reuse the existing draft', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        internalUserIdProvider.overrideWith((ref) async => 'internal-guid-2'),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    Future<String?> applyConfirm() async {
+      String? result;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Consumer(
+              builder: (context, ref, _) => ElevatedButton(
+                onPressed: () async {
+                  result = await applyConfirmedDraft(
+                    ref,
+                    response: const AiConversationConfirmResponse(
+                      title: 'Bozza AI',
+                      ticketId: 'tk1',
+                    ),
+                    sessionId: 'sess-dupe',
+                  );
+                },
+                child: const Text('go'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('go'));
+      await tester.pumpAndSettle();
+      return result;
+    }
+
+    final first = await applyConfirm();
+    expect(first, isNotNull);
+    final second = await applyConfirm();
+
+    expect(second, first, reason: 'the second confirm resolves into the report it already wrote');
+    final rows = await db.select(db.draftReports).get();
+    expect(rows, hasLength(1), reason: 'one Bozza per ticket, not two');
+    expect(
+      (await editableDraftsForTicket(db, 'tk1')).map((d) => d.id),
+      [first],
+      reason: 'the existing-draft guard must see the AI-authored Bozza',
+    );
   });
 }
 

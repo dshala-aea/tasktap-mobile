@@ -508,6 +508,21 @@ void main() {
       }
     });
 
+    test('the copilot draft wire keys are exactly the fields the backend emits', () {
+      expect(AiCopilotDraftDto.wireKeys, {
+        'diagnosi',
+        'soluzione',
+        'customerSignoffText',
+        'materialiNotRequired',
+        'workers',
+        'materials',
+        'controlli',
+        'strumenti',
+        'activities',
+        'openItems',
+      });
+    });
+
     test('draft entries carry km, vehicle, unit, isFreeText and a control date; unknown '
         'strings never throw', () {
       final d = AiCopilotDraftDto.fromJson({

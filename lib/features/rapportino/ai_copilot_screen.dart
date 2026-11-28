@@ -1221,6 +1221,28 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
     final sessionId = _sessionId;
     if (sessionId == null || _confirming) return;
 
+    // A ticket that already has an editable Bozza must not gain a second one just because the
+    // copilot authored this one: the same guard the manual entries use runs before the confirm
+    // writes. Skipped when the conversation already feeds a report — that one confirms into it.
+    final ticketId = widget.ticketId;
+    if (_linkedReportId == null && ticketId != null) {
+      final existing = await editableDraftsForTicket(ref.read(appDatabaseProvider), ticketId);
+      if (!mounted) return;
+      if (existing.isNotEmpty) {
+        final asking = askAboutExistingDraft(context, drafts: existing);
+        switch (await asking) {
+          case ExistingDraftChoice.openExisting:
+            if (!mounted) return;
+            await openEditableDraft(context, ref, existing.first);
+            return;
+          case ExistingDraftChoice.createNew:
+            break;
+          case ExistingDraftChoice.cancelled:
+            return;
+        }
+      }
+    }
+
     setState(() => _confirming = true);
 
     // Hand edits made in the editor reach the server before it resolves the draft, so Confirm

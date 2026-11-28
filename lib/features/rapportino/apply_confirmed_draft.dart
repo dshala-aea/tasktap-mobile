@@ -212,6 +212,14 @@ Future<String?> applyConfirmedDraft(
     ),
   );
 
+  // Bind the session to the report it just created. A repeated Confirm for the same session then
+  // finds it at the top of this function and applies into it through the existing incremental
+  // path, instead of minting a second Bozza for the same conversation. Same store the editor
+  // already uses; no second identity scheme.
+  if (sessionId != null) {
+    await ref.read(aiDraftFeedProvider).store.link(sessionId: sessionId, reportId: id);
+  }
+
   return id;
 }
 

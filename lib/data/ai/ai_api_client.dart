@@ -470,6 +470,19 @@ class AiCopilotDraftDto {
   final List<AiDraftActivity> activities;
   final List<AiCandidateFact> openItems;
 
+  static const Set<String> wireKeys = {
+    'diagnosi',
+    'soluzione',
+    'customerSignoffText',
+    'materialiNotRequired',
+    'workers',
+    'materials',
+    'controlli',
+    'strumenti',
+    'activities',
+    'openItems',
+  };
+
   static const empty = AiCopilotDraftDto(
     workers: [],
     materials: [],
