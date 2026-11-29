@@ -81,6 +81,7 @@ class AiDraftFeedState {
     Map<String, String>? rejected,
     Set<String>? editsOnlyRefused,
     this.applying = false,
+    this.confirmed = false,
   }) : applied = applied ?? {},
        synced = synced ?? {},
        batches = batches ?? [],
@@ -123,6 +124,14 @@ class AiDraftFeedState {
   /// The server refused further edit syncs for this session (409 `draft_too_large`).
   bool blocked;
 
+  /// The conversation was confirmed and became the local report. The session is released server
+  /// side, so the editor's AI card must stop offering to sync/refresh against it.
+  ///
+  /// On a FRESH confirm the state survives with [reportId] intact, which is what lets a retried
+  /// confirm resolve into the report it already wrote. Confirm of an already-linked report unlinks
+  /// the session instead, taking the link and this flag with it.
+  bool confirmed;
+
   /// The checklist controls the server draft holds (its ticket's own controls). A Drift answer
   /// for any other control (an asset checklist) is not the draft's business, and the server would
   /// refuse the whole request for it (`edit_reference_not_found`): it is never sent.
@@ -139,6 +148,7 @@ class AiDraftFeedState {
     'rejected': rejected,
     'editsOnlyRefused': editsOnlyRefused.toList(),
     'applying': applying,
+    'confirmed': confirmed,
   };
 
   static Map<String, Map<String, Object?>> _lines(Object? raw) => {
@@ -160,6 +170,7 @@ class AiDraftFeedState {
     ],
     blocked: json['blocked'] == true,
     applying: json['applying'] == true,
+    confirmed: json['confirmed'] == true,
     rejected: {
       if (json['rejected'] is Map)
         for (final e in (json['rejected'] as Map).entries) e.key.toString(): e.value.toString(),
@@ -247,6 +258,23 @@ class AiDraftFeedStore {
     await save(state);
     await (await _prefs()).setString(_reportKey(reportId), sessionId);
   }
+
+  /// Marks [sessionId] as confirmed: the local report is the truth from here and the editor's AI
+  /// card must stop offering to sync against the released session.
+  ///
+  /// The state (and its [AiDraftFeedState.reportId] link) is left in place, which is what lets a
+  /// retried confirm resolve into the report it already wrote. Callers that release the whole
+  /// session (an already-linked confirm) delete the state afterwards via [unlink].
+  ///
+  /// Locked on the session like every other read-modify-write of its state document, so it cannot
+  /// race an in-flight apply or acknowledgement. A missing state is not an error: there is nothing
+  /// to flag, and the caller treats it as best effort.
+  Future<void> markConfirmed(String sessionId) => _locked(sessionId, () async {
+    final state = await load(sessionId);
+    if (state == null) return;
+    state.confirmed = true;
+    await save(state);
+  });
 
   /// Forgets the session (Confirm released it, or it was abandoned).
   Future<void> unlink(String sessionId) async {

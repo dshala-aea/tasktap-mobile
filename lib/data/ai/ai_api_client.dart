@@ -470,6 +470,22 @@ class AiCopilotDraftDto {
   final List<AiDraftActivity> activities;
   final List<AiCandidateFact> openItems;
 
+  /// The keys [fromJson] reads. A DTO-consistency pin, not a server gate: the OpenAPI snapshot
+  /// types the draft as an inline `object`, so there is no named schema to compare it with. The
+  /// server contract is gated on `AiConversationConfirmResponse` instead.
+  static const Set<String> wireKeys = {
+    'diagnosi',
+    'soluzione',
+    'customerSignoffText',
+    'materialiNotRequired',
+    'workers',
+    'materials',
+    'controlli',
+    'strumenti',
+    'activities',
+    'openItems',
+  };
+
   static const empty = AiCopilotDraftDto(
     workers: [],
     materials: [],

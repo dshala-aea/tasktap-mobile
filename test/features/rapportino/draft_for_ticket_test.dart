@@ -7,10 +7,16 @@
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:tasktap_mobile/data/ai/ai_api_client.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
+import 'package:tasktap_mobile/data/sync/sync_service.dart' show appDatabaseProvider;
+import 'package:tasktap_mobile/features/rapportino/apply_confirmed_draft.dart';
 import 'package:tasktap_mobile/features/rapportino/draft_for_ticket.dart';
+import 'package:tasktap_mobile/presentation/providers/auth_providers.dart';
 
 Future<void> _seedDraft(
   AppDatabase db, {
@@ -37,6 +43,38 @@ Future<void> _seedDraft(
         isLocalOnly: Value(isLocalOnly),
       ),
     );
+
+/// Applies one confirm for [sessionId] and returns the created/reused report id.
+Future<String?> _applyConfirm(
+  WidgetTester tester,
+  ProviderContainer container, {
+  required String sessionId,
+  String ticketId = 'tk1',
+}) async {
+  String? result;
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        home: Consumer(
+          builder: (context, ref, _) => ElevatedButton(
+            onPressed: () async {
+              result = await applyConfirmedDraft(
+                ref,
+                response: AiConversationConfirmResponse(title: 'Bozza AI', ticketId: ticketId),
+                sessionId: sessionId,
+              );
+            },
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('go'));
+  await tester.pumpAndSettle();
+  return result;
+}
 
 void main() {
   setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
@@ -132,6 +170,61 @@ void main() {
       await tester.pumpAndSettle();
       expect(result, ExistingDraftChoice.cancelled);
     });
+  });
+
+  /// Confirming the same session twice must land in the report the first confirm wrote, not mint a
+  /// second one. `applyConfirmedDraft` binds the session to the report it creates, so the existing
+  /// linked-report lookup at the top of the function finds it on the retry and applies into it.
+  /// (The ticket-level guard the manual entries use is deliberately not part of the confirm path —
+  /// commit 8449df43 — so this pins session reuse, not a new dedupe mechanism.)
+  testWidgets('re-confirming the same session reuses the draft it already wrote', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        internalUserIdProvider.overrideWith((ref) async => 'internal-guid-2'),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final first = await _applyConfirm(tester, container, sessionId: 'sess-dupe');
+    expect(first, isNotNull);
+    final second = await _applyConfirm(tester, container, sessionId: 'sess-dupe');
+
+    expect(second, first, reason: 'the second confirm resolves into the report it already wrote');
+    final rows = await db.select(db.draftReports).get();
+    expect(rows, hasLength(1), reason: 'one Bozza for the session, not two');
+    expect(
+      (await editableDraftsForTicket(db, 'tk1')).map((d) => d.id),
+      [first],
+      reason:
+          'the manual-entry guard can see the AI-authored Bozza; the confirm path itself does not '
+          'consult it (8449df43)',
+    );
+  });
+
+  /// The deliberate counterpart: a NEW session for the same ticket is a new intent, so it mints a
+  /// new Bozza. This pins `8449df43`'s decision that confirm never runs the manual-entry guard —
+  /// dedupe is session-scoped, not ticket-scoped.
+  testWidgets('a new session for the same ticket creates a second draft', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        internalUserIdProvider.overrideWith((ref) async => 'internal-guid-2'),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final first = await _applyConfirm(tester, container, sessionId: 'sess-a');
+    final second = await _applyConfirm(tester, container, sessionId: 'sess-b');
+
+    expect(first, isNotNull);
+    expect(second, isNotNull);
+    expect(second, isNot(first));
+    expect(await db.select(db.draftReports).get(), hasLength(2));
   });
 }
 

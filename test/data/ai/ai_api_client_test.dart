@@ -508,6 +508,52 @@ void main() {
       }
     });
 
+    // DTO-consistency check, not a server gate: the OpenAPI snapshot types the draft as an inline
+    // `object`, so there is no named `AiCopilotDraftDto` schema to compare against. The real
+    // server gate is the confirm response, in openapi_contract_test.dart. This drives a full
+    // fixture through `fromJson` so the published key set is tied to the fields actually read,
+    // not asserted against itself.
+    test('the copilot draft reads exactly the keys it publishes', () {
+      final json = <String, dynamic>{
+        'diagnosi': 'Valvola bloccata',
+        'soluzione': 'Valvola sostituita',
+        'customerSignoffText': 'accettato',
+        'materialiNotRequired': true,
+        'workers': [
+          {'userId': 'u-1', 'fullName': 'Tecnico', 'hours': 3.5, 'state': 'OperatorConfirmed'},
+        ],
+        'materials': [
+          {'materialId': 'm-1', 'name': 'Guarnizione', 'quantity': 2, 'state': 'OperatorConfirmed'},
+        ],
+        'controlli': [
+          {'ticketControlId': 'tc-1', 'boolValue': true, 'state': 'OperatorConfirmed'},
+        ],
+        'strumenti': [
+          {'strumentoId': 'st-1', 'name': 'Calibro', 'state': 'OperatorConfirmed'},
+        ],
+        'activities': [
+          {'description': 'Sostituzione', 'hours': 2, 'state': 'OperatorConfirmed'},
+        ],
+        'openItems': [
+          {'field': 'workers', 'state': 'NeedsConfirmation'},
+        ],
+      };
+
+      expect(AiCopilotDraftDto.wireKeys, json.keys.toSet());
+
+      final dto = AiCopilotDraftDto.fromJson(json);
+      expect(dto.diagnosi, 'Valvola bloccata');
+      expect(dto.soluzione, 'Valvola sostituita');
+      expect(dto.customerSignoffText, 'accettato');
+      expect(dto.materialiNotRequired, isTrue);
+      expect(dto.workers.single.userId, 'u-1');
+      expect(dto.materials.single.quantity, 2);
+      expect(dto.controlli.single.boolValue, isTrue);
+      expect(dto.strumenti.single.name, 'Calibro');
+      expect(dto.activities.single.description, 'Sostituzione');
+      expect(dto.openItems.single.field, 'workers');
+    });
+
     test('draft entries carry km, vehicle, unit, isFreeText and a control date; unknown '
         'strings never throw', () {
       final d = AiCopilotDraftDto.fromJson({

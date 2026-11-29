@@ -52,11 +52,17 @@ class _AiDraftFeedCardState extends ConsumerState<AiDraftFeedCard> {
 
   Future<void> _load() async {
     String? id;
+    AiDraftFeedState? state;
     try {
       id = await _feed.store.sessionForReport(widget.reportId);
+      // Confirm released the session server-side: the report is the truth now and "Sincronizza" /
+      // "Aggiorna" against that dead session could only fail. Stay hidden (and leave `_sessionId`
+      // null so dispose() does not run a sync either).
+      if (id != null) state = await _feed.store.load(id);
     } catch (_) {
       id = null; // no readable feed state: not an AI-fed rapportino
     }
+    if (state?.confirmed == true) return;
     if (mounted && id != null) setState(() => _sessionId = id);
     await _loadStatus();
   }

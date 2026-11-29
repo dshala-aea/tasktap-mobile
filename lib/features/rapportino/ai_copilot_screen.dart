@@ -1245,7 +1245,9 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
       // (§5.4) — so there is no server object to download, no import to retry, and no state that
       // can move on underneath us between the two calls.
       // A session already feeding a report confirms INTO it (matched by identity: no duplicate
-      // lines); otherwise a new local report is created, as before.
+      // lines); otherwise a new local report is created, as before. The session id always travels:
+      // on the create path `applyConfirmedDraft` binds the new report to it, so a retry or a
+      // resume of the same session finds that report instead of minting a second Bozza.
       final String? localId;
       try {
         localId = await applyConfirmedDraft(
@@ -1253,7 +1255,7 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
           response: response,
           ticketId: widget.ticketId,
           cantiereId: widget.cantiereId,
-          sessionId: _linkedReportId != null ? sessionId : null,
+          sessionId: sessionId,
         );
       } on AiFeedReportLockedException catch (e) {
         // The linked report was signed, queued or sent: Confirm never writes into it.
@@ -1295,7 +1297,14 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
       // See the markAiAssisted constraint in the plan's Global Constraints; the flag is already set.
       _sessionId = null;
       unawaited(ref.read(aiApiClientProvider).abandonConversation(sessionId));
-      // The report no longer has a live draft behind it.
+      // The conversation has become the report: mark it so the editor's AI card does not offer to
+      // sync/refresh against a released session. Best effort: the report is already on disk.
+      //
+      // The link survives only on the FRESH path. A session that was already feeding a report is
+      // released entirely below (the state, link and flag all go), so there is nothing left to
+      // mark or sync; a fresh confirm keeps its link + flag so a retried confirm resolves into the
+      // report it already wrote instead of minting a second one.
+      unawaited(_quiet(ref.read(aiDraftFeedStoreProvider).markConfirmed(sessionId)));
       if (_linkedReportId != null) {
         unawaited(_quiet(ref.read(aiDraftFeedStoreProvider).unlink(sessionId)));
       }

@@ -21,6 +21,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:tasktap_mobile/core/widgets/widgets.dart';
 import 'package:tasktap_mobile/data/ai/ai_api_client.dart';
@@ -28,6 +29,9 @@ import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart'
     show SyncNotifier, SyncService, appDatabaseProvider, syncProvider;
 import 'package:tasktap_mobile/features/rapportino/ai_copilot_screen.dart';
+import 'package:tasktap_mobile/features/rapportino/ai_draft_feed.dart' show AiDraftFeedStore;
+import 'package:tasktap_mobile/features/rapportino/ai_draft_feed_card.dart';
+import 'package:tasktap_mobile/features/rapportino/apply_confirmed_draft.dart';
 import 'package:tasktap_mobile/presentation/providers/auth_providers.dart';
 import 'package:tasktap_mobile/core/location/location_service.dart' show gpsPreferenceProvider;
 
@@ -324,6 +328,11 @@ Future<void> _describeAndGenerate(
 }
 
 void main() {
+  // Confirm now always hands its session id to `applyConfirmedDraft`, which persists the
+  // session→report link with SharedPreferences. Mock it here so the confirm tests do not stall on
+  // the plugin channel; each test starts with an empty store.
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('starts a conversation on mount and asks for a description', (tester) async {
     await tester.pumpWidget(_wrap(_FakeAiApiClient(), ticketId: 'tkt-1'));
     await tester.pumpAndSettle();
@@ -550,5 +559,90 @@ void main() {
           'assertion here is vacuous',
     );
     await _unmount(tester);
+  });
+
+  /// The production confirm path must hand the real session id to `applyConfirmedDraft` on a
+  /// fresh conversation too (not only when an editor is already linked). The link it writes is
+  /// what makes a retry/resume land in the report the first confirm created.
+  testWidgets('a fresh confirm links its session, so a retry reuses the same report', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final client = _FakeAiApiClient(confirmResult: _resolvedDraft());
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await tester.pumpWidget(_wrap(client, ticketId: 'tkt-1', db: db));
+    await tester.pumpAndSettle();
+    await _describeAndGenerate(tester);
+    await tester.tap(find.widgetWithText(AppButton, _confirmLabel));
+    await tester.pumpAndSettle();
+
+    final row = await db.select(db.draftReports).getSingle();
+    final linked = await AiDraftFeedStore().load('sess-1');
+    expect(
+      linked?.reportId,
+      row.id,
+      reason: 'the confirm path must pass the real session id, not only a pre-linked one',
+    );
+    expect(linked?.confirmed, isTrue, reason: 'the conversation became the report');
+
+    // The editor card must not offer to sync/refresh against the session the confirm released.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          aiApiClientProvider.overrideWithValue(client),
+        ],
+        child: MaterialApp(
+          home: Scaffold(body: AiDraftFeedCard(reportId: row.id)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Collegato alla bozza AI'), findsNothing);
+    expect(find.text('Sincronizza modifiche'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+
+    // Resume/retry of the same session: the existing lookup finds the link and writes into the
+    // report instead of minting a second Bozza.
+    final container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        internalUserIdProvider.overrideWith((ref) async => 'internal-guid-2'),
+      ],
+    );
+    addTearDown(container.dispose);
+    String? retriedId;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Consumer(
+            builder: (context, ref, _) => ElevatedButton(
+              onPressed: () async {
+                retriedId = await applyConfirmedDraft(
+                  ref,
+                  response: _resolvedDraft(),
+                  sessionId: 'sess-1',
+                );
+              },
+              child: const Text('retry'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('retry'));
+    await tester.pumpAndSettle();
+
+    expect(retriedId, row.id);
+    expect(await db.select(db.draftReports).get(), hasLength(1));
   });
 }
