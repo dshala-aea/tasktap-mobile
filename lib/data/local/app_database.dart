@@ -810,6 +810,16 @@ class DraftReports extends Table {
   /// AI-assisted would be filed as hand-written.
   BoolColumn get isAiAssisted => boolean().withDefault(const Constant(false))();
 
+  /// The opaque, server-issued confirmation receipt for this AI-assisted draft (ADR-0025).
+  ///
+  /// Minted by `POST /api/ai/conversations/{id}/confirm` and persisted here, then carried on the
+  /// submit as `SubmitReportRequest.confirmReceipt`. It is the server's evidence that this exact
+  /// draft was confirmed, so it must survive every editor autosave — `_buildHeaderCompanion` never
+  /// names this column, and Drift's `Value.absent()` leaves it untouched on update. Null means
+  /// "no receipt" (an ordinary non-AI report, or a draft whose server issued none). The client
+  /// never authors or mutates it. Device-only state, never written by sync.
+  TextColumn get confirmReceipt => text().nullable()();
+
   /// ReportStatoEnum string: Bozza, Inviato, Controllato, Fatturato
   TextColumn get stato => text().withDefault(const Constant('Bozza'))();
   DateTimeColumn get inviatoAt => dateTime().nullable()();
@@ -1768,7 +1778,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 63;
+  int get schemaVersion => 64;
 
   @override
   MigrationStrategy get migration {
@@ -2575,6 +2585,19 @@ class AppDatabase extends _$AppDatabase {
           // `duplicate column name` before the app opened.
           if (!await _columnExists(m.database, 'ticket_materiali', 'magazzino_id')) {
             await m.addColumn(ticketMateriali, ticketMateriali.magazzinoId);
+          }
+        }
+        if (from < 64) {
+          // The server-issued confirmation receipt for an AI-assisted draft (ADR-0025). It is
+          // written by `applyConfirmedDraft` from Confirm's response and read by the submission
+          // queue; a draft created before this schema simply has none, which is the ordinary
+          // non-AI submit path.
+          //
+          // Guarded like 59-63: the older-schema fixtures rewind `user_version` on the CURRENT
+          // schema, which already declares the column, and an unconditional add would die on
+          // `duplicate column name` before the app opened.
+          if (!await _columnExists(m.database, 'draft_reports', 'confirm_receipt')) {
+            await m.addColumn(draftReports, draftReports.confirmReceipt);
           }
         }
       },

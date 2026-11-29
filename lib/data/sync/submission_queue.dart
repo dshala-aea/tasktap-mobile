@@ -553,6 +553,9 @@ class SubmissionQueue {
       customerSignoffText: draft.customerSignoffText,
       materialiNotRequired: draft.materialiNotRequired,
       aiAssisted: draft.isAiAssisted,
+      // ADR-0025: the receipt persisted on the draft rides the submit. Null for an ordinary
+      // report; the request then omits the field, exactly as an older build would.
+      confirmReceipt: draft.confirmReceipt,
       richiedeSecondoIntervento: draft.richiedeSecondoIntervento,
       photoAllegatoIds: photoIds,
       strumenti: strumenti,

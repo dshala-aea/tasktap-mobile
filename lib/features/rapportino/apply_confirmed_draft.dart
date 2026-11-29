@@ -209,6 +209,10 @@ Future<String?> applyConfirmedDraft(
       diagnosi: Value(response.diagnosi),
       soluzione: Value(response.soluzione),
       isAiAssisted: const Value(true),
+      // ADR-0025: the server-issued receipt travels with the draft, never with the editor state.
+      // Written in this same companion as the data so the offline submit can carry it; the
+      // editor's autosave never names the column, so a later save leaves it untouched.
+      confirmReceipt: Value(response.confirmReceipt),
       updatedAt: Value(now),
     ),
   );

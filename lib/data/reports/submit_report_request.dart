@@ -36,6 +36,7 @@ class SubmitReportRequest {
     this.customerSignoffText,
     this.materialiNotRequired = false,
     this.aiAssisted = false,
+    this.confirmReceipt,
     this.richiedeSecondoIntervento = false,
     this.photoAllegatoIds = const [],
     this.staff = const [],
@@ -147,6 +148,13 @@ class SubmitReportRequest {
   /// Whether text produced by an AI draft is still in this rapportino.
   final bool aiAssisted;
 
+  /// Opaque server-issued confirmation receipt (ADR-0025), minted by
+  /// `POST /api/ai/conversations/{id}/confirm` and persisted with the local draft. Present only
+  /// for a report built from a confirmed AI draft; the server verifies it, sets AI provenance
+  /// from it, and binds it to this report id. Omitted from the JSON when null — the ordinary
+  /// non-AI submit path, byte-identical to a pre-receipt client.
+  final String? confirmReceipt;
+
   /// CSC requirement: the technician finished this visit but flags that a second one is needed
   /// ("Da tornare" / "Serve un secondo intervento"), set from the Riepilogo step alongside submit
   /// rather than through a separate status-change call. Applied atomically with the rest of this
@@ -207,6 +215,7 @@ class SubmitReportRequest {
     if (customerSignoffText != null) 'customerSignoffText': customerSignoffText,
     'materialiNotRequired': materialiNotRequired,
     'aiAssisted': aiAssisted,
+    if (confirmReceipt != null) 'confirmReceipt': confirmReceipt,
     'richiedeSecondoIntervento': richiedeSecondoIntervento,
     'photoAllegatoIds': photoAllegatoIds,
     'staff': staff.map((s) => s.toJson()).toList(),

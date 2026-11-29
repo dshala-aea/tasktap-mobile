@@ -543,6 +543,7 @@ class AiDraftFeed {
     String? locationId,
     String? ticketId,
     String? cantiereId,
+    String? confirmReceipt,
     required bool materialiNotRequired,
   }) async {
     final header = await (_db.select(
@@ -583,6 +584,9 @@ class AiDraftFeed {
         customerId: customerValue ?? const Value.absent(),
         materialiNotRequired: Value(materialiNotRequired && !hasMaterials),
         isAiAssisted: const Value(true),
+        // The receipt is overwritten only when this response carries one; a Compila/Modifica
+        // apply (no receipt) leaves an earlier Confirm's receipt in place.
+        confirmReceipt: confirmReceipt != null ? Value(confirmReceipt) : const Value.absent(),
         updatedAt: Value(DateTime.now().toUtc()),
       ),
     );
@@ -696,6 +700,7 @@ class AiDraftFeed {
           ticketId: r.ticketId,
           cantiereId: r.cantiereId,
           materialiNotRequired: r.materialiNotRequired,
+          confirmReceipt: r.confirmReceipt,
         );
         await _store.save(state);
         return true;
