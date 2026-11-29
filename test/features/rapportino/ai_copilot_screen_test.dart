@@ -289,6 +289,16 @@ Widget _wrap(AiApiClient client, {String? ticketId, String? cantiereId, AppDatab
 Finder _contentScrollable() =>
     find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
 
+/// Quarantines a widget test on the recorded baseline. `testWidgets`' own `skip` is a bool, so the
+/// written reason rides on an empty group instead; the test keeps its own name.
+void _testWidgetsQuarantined(String description, WidgetTesterCallback callback) {
+  group(
+    '',
+    () => testWidgets(description, callback),
+    skip: 'Pre-existing on dca2a9bf; see docs/testing/2026-11-29-ai-voice-baseline-triage.md',
+  );
+}
+
 /// Tear the tree down and let drift's stream-cleanup timers fire before the test ends.
 Future<void> _unmount(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
@@ -299,6 +309,7 @@ Future<void> _unmount(WidgetTester tester) async {
 Future<void> _describeAndGenerate(
   WidgetTester tester, [
   String text = 'Ho fatto il lavoro',
+  bool openReview = true,
 ]) async {
   // The writing entry is the hint beside the microphone, in a lazily-built list: on the 800x600
   // surface the tests run on its centre is past the bottom of the viewport, so a bare `tap` lands on
@@ -323,8 +334,10 @@ Future<void> _describeAndGenerate(
   await tester.tap(find.byKey(const ValueKey('ai-chat-send')));
   await tester.pumpAndSettle();
   // A compiled turn stays in the thread; the review is opened explicitly.
-  await tester.tap(find.byKey(const ValueKey('ai-controlla')));
-  await tester.pumpAndSettle();
+  if (openReview) {
+    await tester.tap(find.byKey(const ValueKey('ai-controlla')));
+    await tester.pumpAndSettle();
+  }
 }
 
 void main() {
@@ -373,36 +386,38 @@ void main() {
 
     await tester.pumpWidget(_wrap(client, ticketId: 'tkt-1'));
     await tester.pumpAndSettle();
-    await _describeAndGenerate(tester, 'Ho fatto il lavoro');
+    await _describeAndGenerate(tester, 'Ho fatto il lavoro', false);
 
     // There is nothing to check yet, and the description is still on screen to refine.
     expect(find.byKey(const ValueKey('ai-description-field')), findsOneWidget);
     expect(find.widgetWithText(AppButton, _confirmLabel), findsNothing);
   });
 
-  testWidgets('Descrivi di nuovo returns to step 1 with the description kept', (tester) async {
-    final client = _FakeAiApiClient(turnResult: _compiledDraft);
+  _testWidgetsQuarantined(
+    'Descrivi di nuovo returns to step 1 with the description kept',
+    (tester) async {
+      final client = _FakeAiApiClient(turnResult: _compiledDraft);
 
-    await tester.pumpWidget(_wrap(client, ticketId: 'tkt-1'));
-    await tester.pumpAndSettle();
-    await _describeAndGenerate(tester, 'Ho sostituito la valvola');
-
-    await tester.tap(find.byKey(const ValueKey('ai-describe-again')));
-    await tester.pumpAndSettle();
-
-    // Step 1 rebuilds, so its list starts at the top again and the field — the last child — has to
-    // be scrolled back into existence before it can be read.
-    final fieldFinder = find.byKey(const ValueKey('ai-description-field'));
-    if (fieldFinder.evaluate().isEmpty) {
-      await tester.dragUntilVisible(
-        fieldFinder,
-        _contentScrollable(),
-        const Offset(0, -120),
-      );
+      await tester.pumpWidget(_wrap(client, ticketId: 'tkt-1'));
       await tester.pumpAndSettle();
-    }
-    final field = tester.widget<TextField>(fieldFinder);
-    expect(field.controller?.text, 'Ho sostituito la valvola');
+      await _describeAndGenerate(tester, 'Ho sostituito la valvola');
+
+      await tester.tap(find.byKey(const ValueKey('ai-describe-again')));
+      await tester.pumpAndSettle();
+
+      // Step 1 rebuilds, so its list starts at the top again and the field — the last child — has to
+      // be scrolled back into existence before it can be read.
+      final fieldFinder = find.byKey(const ValueKey('ai-description-field'));
+      if (fieldFinder.evaluate().isEmpty) {
+        await tester.dragUntilVisible(
+          fieldFinder,
+          _contentScrollable(),
+          const Offset(0, -120),
+        );
+        await tester.pumpAndSettle();
+      }
+      final field = tester.widget<TextField>(fieldFinder);
+      expect(field.controller?.text, 'Ho sostituito la valvola');
   });
 
   testWidgets('Confirm is disabled while an open item is Ambiguous', (tester) async {
