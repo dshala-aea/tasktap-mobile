@@ -1,6 +1,6 @@
 {
-  "backendCommit": "e59c23a657d05fb17bb94a86a2c58454a752ae13",
-  "backendBranch": "feat/a2ui-backend-hardening",
-  "generatedAtUtc": "2026-11-29T11:36:54Z",
-  "snapshotSha256": "b6b7d1032d8c275b9412c202aea1201eab4ac8059763a09954236ccbb17e249c"
+  "backendCommit": "59539eb7b173fe70c87118fcad3c12a0087b4982",
+  "backendBranch": "feat/ai-confirm-receipt",
+  "generatedAtUtc": "2026-11-29T15:57:38Z",
+  "snapshotSha256": "a5ffb11d4d38afdbd59d38b19199af8edc1c1459d6a3ca7ecc5de5ba538b0c12"
 }

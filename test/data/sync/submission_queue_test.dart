@@ -43,6 +43,7 @@ Future<void> _insertDraft(
   bool richiedeSecondoIntervento = false,
   String? expectedVersion,
   String? cantiereId,
+  String? confirmReceipt,
   // unique suffix for child rows when inserting multiple drafts in same test
   String? suffix,
 }) async {
@@ -66,6 +67,7 @@ Future<void> _insertDraft(
           richiedeSecondoIntervento: Value(richiedeSecondoIntervento),
           expectedVersion: Value(expectedVersion),
           cantiereId: Value(cantiereId),
+          confirmReceipt: Value(confirmReceipt),
         ),
       );
 
@@ -422,6 +424,54 @@ void main() {
         reason:
             'consumption bookkeeping is corrective, not a precondition: a local read failure '
             'must not strand a finished rapportino',
+      );
+    });
+  });
+
+  group('SubmissionQueue._buildRequest — confirmation receipt (ADR-0025)', () {
+    Future<SubmitReportRequest> sentFor({String? receipt}) async {
+      await _insertDraft(
+        db,
+        submissionState: 'readyToSubmit',
+        idempotencyKey: 'key-1',
+        confirmReceipt: receipt,
+      );
+
+      SubmitReportRequest? captured;
+      when(
+        () => mockApiClient.submitReport(
+          request: any(named: 'request'),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer((inv) async {
+        captured = inv.namedArguments[#request] as SubmitReportRequest?;
+        return const SubmitReportResponse(
+          id: 'report-1',
+          title: 'Test',
+          stato: '1',
+          inviatoAt: null,
+        );
+      });
+
+      await queue.processAll();
+      return captured!;
+    }
+
+    test('a receipt stored on the draft rides the submit under its wire name', () async {
+      final request = await sentFor(receipt: 'signed-receipt-token');
+
+      expect(request.confirmReceipt, 'signed-receipt-token');
+      expect(request.toJson()['confirmReceipt'], 'signed-receipt-token');
+    });
+
+    test('a draft with no receipt omits the field entirely', () async {
+      final request = await sentFor();
+
+      expect(request.confirmReceipt, isNull);
+      expect(
+        request.toJson().containsKey('confirmReceipt'),
+        isFalse,
+        reason: 'absent means the ordinary non-AI submit path, byte-identical to older builds',
       );
     });
   });

@@ -917,6 +917,12 @@ class AiResolvedStrumento {
 ///
 /// [warnings] is operator-facing and empty when everything resolved; it replaces the per-item
 /// `AiResolutionState` the draft summary uses, because resolution is what produced this response.
+///
+/// [confirmReceipt] is the server-issued, verifiable evidence that this draft was confirmed
+/// (ADR-0025). It is opaque to the client: persist it with the draft and send it back on submit —
+/// never invent or alter it. Nothing may be submitted as AI-assisted without it; a missing receipt
+/// is an ordinary non-AI report. [confirmedDraftId] names the server-side confirmed-draft record
+/// the receipt belongs to, for audit and idempotent reuse.
 class AiConversationConfirmResponse {
   const AiConversationConfirmResponse({
     required this.title,
@@ -933,6 +939,8 @@ class AiConversationConfirmResponse {
     this.controlli = const [],
     this.strumenti = const [],
     this.warnings = const [],
+    this.confirmReceipt,
+    this.confirmedDraftId,
   });
 
   final String title;
@@ -950,6 +958,12 @@ class AiConversationConfirmResponse {
   final List<AiResolvedStrumento> strumenti;
   final List<String> warnings;
 
+  /// Opaque ADR-0025 receipt minted by Confirm; null when the server issued none.
+  final String? confirmReceipt;
+
+  /// Server-side confirmed-draft id the receipt is bound to; null when the server issued none.
+  final String? confirmedDraftId;
+
   static const Set<String> wireKeys = {
     'title',
     'details',
@@ -965,6 +979,8 @@ class AiConversationConfirmResponse {
     'controlli',
     'strumenti',
     'warnings',
+    'confirmReceipt',
+    'confirmedDraftId',
   };
 
   factory AiConversationConfirmResponse.fromJson(Map<String, dynamic> json) =>
@@ -993,6 +1009,8 @@ class AiConversationConfirmResponse {
         warnings: ((json['warnings'] as List<dynamic>?) ?? [])
             .map((w) => w.toString())
             .toList(),
+        confirmReceipt: json['confirmReceipt'] as String?,
+        confirmedDraftId: json['confirmedDraftId'] as String?,
       );
 }
 
