@@ -25,6 +25,7 @@ import '../checklist/checklist_providers.dart'
     show checklistReadRepositoryProvider;
 import 'ticket_controls_mirror.dart';
 import 'ticket_detail_api_client.dart';
+import 'ticket_report_state.dart';
 import 'ticket_workflow_api_client.dart';
 
 /// All cached tickets, most-recent first.
@@ -261,6 +262,7 @@ final ticketReportsProvider = FutureProvider.autoDispose
               title: r.title,
               stato: r.stato,
               createdAt: r.createdAt,
+              scheduleId: r.scheduleId,
             ),
           )
           .toList();
@@ -277,6 +279,31 @@ final ticketReportsProvider = FutureProvider.autoDispose
       final serverIds = {for (final r in server) r.id};
       return [...server, ...local.where((r) => !serverIds.contains(r.id))]
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    });
+
+/// The latest mirrored report per ticket, for the list's "rapportino inviato / in bozza" label.
+///
+/// One query for the whole list rather than one per row: the mirror already holds every report this
+/// phone knows about, and the list must not turn a scroll into N fetches.
+final ticketReportStatesProvider =
+    StreamProvider.autoDispose<Map<String, TicketReportState>>((ref) {
+      final db = ref.watch(appDatabaseProvider);
+      return db
+          .select(db.draftReports)
+          .watch()
+          .map(
+            (rows) => ticketReportStatesFor(
+              rows
+                  .where((r) => (r.ticketId ?? '').isNotEmpty)
+                  .map(
+                    (r) => (
+                      ticketId: r.ticketId!,
+                      stato: r.stato,
+                      updatedAt: r.updatedAt ?? r.createdAt,
+                    ),
+                  ),
+            ),
+          );
     });
 
 /// Prodotti in assistenza the ticket covers (Prodotti compartment): the ticket's coverage ids from

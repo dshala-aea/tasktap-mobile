@@ -34,9 +34,7 @@ enum DictationOutcome {
   ({String message, ToastTone tone})? get notice => switch (this) {
     DictationOutcome.transcribed || DictationOutcome.stoppedByUser => null,
     DictationOutcome.heardNothing => (
-      message:
-          'Non ho sentito nulla. Se la dettatura non ha mai funzionato su questo telefono, '
-          'installa il pacchetto vocale italiano nelle impostazioni di sistema.',
+      message: 'Non ho sentito nulla. Riprova e parla subito dopo aver toccato il microfono.',
       tone: ToastTone.warning,
     ),
     DictationOutcome.languageUnavailable => (

@@ -36,12 +36,19 @@ void main() {
   });
 
   group('a silent session says why it was silent', () {
-    test('nothing at all points at the missing language pack', () {
+    test('nothing at all invites a retry, not a language-pack guess', () {
       final session = DictationSession();
       expect(session.outcome, DictationOutcome.heardNothing);
       final notice = session.outcome.notice;
       expect(notice, isNotNull);
-      expect(notice!.message, contains('pacchetto vocale'));
+      expect(notice!.message, contains('Riprova'));
+      expect(notice.message, isNot(contains('pacchetto vocale')));
+    });
+
+    test('a missing language does point at the pack', () {
+      final session = DictationSession()..onError('error_language_not_supported');
+      expect(session.outcome, DictationOutcome.languageUnavailable);
+      expect(session.outcome.notice!.message, contains('pacchetto vocale'));
     });
 
     test('a generic recognition error invites a retry', () {

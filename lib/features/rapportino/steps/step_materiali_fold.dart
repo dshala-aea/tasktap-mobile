@@ -19,6 +19,7 @@ import '../../admin/admin_widgets.dart';
 import '../../../data/reports/ticket_controls_cache_repository.dart';
 import '../../../presentation/providers/report_editor_providers.dart';
 import '../../../presentation/providers/schedule_providers.dart';
+import '../report_image_picker.dart';
 import '../../checklist/asset_checklist_entry_card.dart';
 import '../../checklist/checklist_providers.dart';
 import '../../ticket/control_group_accordion.dart';
@@ -111,6 +112,8 @@ class StepMaterialiFold extends ConsumerWidget {
                   child: _MaterialeQtyStepper(
                     row: row,
                     onQtyChanged: (qty) => notifier.updateMateriale(row.copyWith(quantity: qty)),
+                    onNotesChanged: (notes) =>
+                        notifier.updateMateriale(row.copyWith(notes: notes)),
                     onRemove: () => notifier.removeMateriale(row.id),
                   ),
                 ),
@@ -207,31 +210,33 @@ class StepMaterialiFold extends ConsumerWidget {
 
   Future<void> _pickImage(BuildContext context, WidgetRef ref, ImageSource source) async {
     final notifier = ref.read(reportEditorProvider(reportId).notifier);
-    final picker = ImagePicker();
     try {
-      final xfile = await picker.pickImage(source: source, imageQuality: 80);
-      if (xfile == null) return;
-      // Copy into the app's own `captures/` BEFORE anything points at it: the picker's path lives
-      // in purgeable temp storage, and a purge between now and submit is a rapportino that can
-      // never be sent (audit F6). A copy failure throws into the catch below, so a temp path is
-      // never what the draft ends up holding.
-      final captured = await (await ref.read(captureStoreProvider.future)).save(
-        xfile.path,
-        fileName: xfile.name,
-        // The plugin re-encodes a picked image to JPEG (imageQuality is set), so an unknown
-        // extension is still jpeg rather than the octet-stream default.
-        contentType: contentTypeForFileName(xfile.name, fallback: 'image/jpeg'),
-      );
-      final id = 'photo-${DateTime.now().millisecondsSinceEpoch}';
-      await notifier.addAllegato(
-        AllegatoRow(
-          id: id,
-          localPath: captured.path,
-          fileName: captured.fileName,
-          contentType: captured.contentType,
-          sizeBytes: captured.sizeBytes,
-        ),
-      );
+      final images = await pickReportImages(source: source);
+      if (images.isEmpty) return;
+      for (var index = 0; index < images.length; index++) {
+        final xfile = images[index];
+        // Copy into the app's own `captures/` BEFORE anything points at it: the picker's path lives
+        // in purgeable temp storage, and a purge between now and submit is a rapportino that can
+        // never be sent (audit F6). A copy failure throws into the catch below, so a temp path is
+        // never what the draft ends up holding.
+        final captured = await (await ref.read(captureStoreProvider.future)).save(
+          xfile.path,
+          fileName: xfile.name,
+          // The plugin re-encodes a picked image to JPEG (imageQuality is set), so an unknown
+          // extension is still jpeg rather than the octet-stream default.
+          contentType: contentTypeForFileName(xfile.name, fallback: 'image/jpeg'),
+        );
+        final id = 'photo-${DateTime.now().microsecondsSinceEpoch}-$index';
+        await notifier.addAllegato(
+          AllegatoRow(
+            id: id,
+            localPath: captured.path,
+            fileName: captured.fileName,
+            contentType: captured.contentType,
+            sizeBytes: captured.sizeBytes,
+          ),
+        );
+      }
     } catch (e) {
       // Local capture and file write — never a server call, so there is no status to interpret and
       // one honest sentence covers every way it fails. It used to print the exception, which on a
@@ -252,8 +257,19 @@ class StepMaterialiFold extends ConsumerWidget {
   Future<void> _pickDocument(BuildContext context, WidgetRef ref) async {
     final notifier = ref.read(reportEditorProvider(reportId).notifier);
     try {
-      final result = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf']);
-      final files = result?.files ?? const <PlatformFile>[];
+      final dynamic result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+      );
+      // file_picker's static pickFiles has returned both a FilePickerResult and, in 12.x, the
+      // picked list directly. Accept both without naming the result type: the type is absent from
+      // the version CI resolves, and naming it there is a compile error, not a graceful fallback.
+      final List<PlatformFile> files;
+      if (result is List<PlatformFile>) {
+        files = result;
+      } else {
+        files = (result?.files as List<PlatformFile>?) ?? const <PlatformFile>[];
+      }
       if (files.isEmpty) return;
       final picked = files.first;
       // Path-based, like image_picker's XFile above — this app ships mobile-only (no web/
@@ -295,11 +311,13 @@ class _MaterialeQtyStepper extends ConsumerStatefulWidget {
   const _MaterialeQtyStepper({
     required this.row,
     required this.onQtyChanged,
+    required this.onNotesChanged,
     required this.onRemove,
   });
 
   final MaterialeRow row;
   final ValueChanged<double> onQtyChanged;
+  final ValueChanged<String> onNotesChanged;
   final VoidCallback onRemove;
 
   @override
@@ -335,6 +353,38 @@ class _MaterialeQtyStepperState extends ConsumerState<_MaterialeQtyStepper> {
   void _onChanged(String text) {
     final parsed = parseMaterialeQty(text);
     if (parsed != null) widget.onQtyChanged(parsed);
+  }
+
+  Future<void> _editNote() async {
+    final controller = TextEditingController(text: widget.row.notes ?? '');
+    final note = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Nota materiale'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 500,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            hintText: 'Es. bollo, bolla di acquisto, riferimento fornitore…',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Annulla'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(controller.text),
+            child: const Text('Salva'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!mounted || note == null) return;
+    widget.onNotesChanged(note.trim());
   }
 
   @override
@@ -378,6 +428,16 @@ class _MaterialeQtyStepperState extends ConsumerState<_MaterialeQtyStepper> {
                   Text(
                     row.unitOfMeasure!,
                     style: TextStyle(color: context.colors.inkMuted, fontSize: 11),
+                  ),
+                if (row.notes?.isNotEmpty ?? false)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      row.notes!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: context.colors.inkMuted, fontSize: 11),
+                    ),
                   ),
               ],
             ),
@@ -423,6 +483,18 @@ class _MaterialeQtyStepperState extends ConsumerState<_MaterialeQtyStepper> {
             ],
           ),
           const SizedBox(width: 4),
+          IconButton(
+            icon: Icon(
+              LucideIcons.fileText,
+              size: 18,
+              color: (row.notes?.isNotEmpty ?? false)
+                  ? context.colors.accent
+                  : context.colors.inkMuted,
+            ),
+            tooltip: 'Nota materiale',
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
+            onPressed: _editNote,
+          ),
           IconButton(
             icon: Icon(LucideIcons.trash2, color: context.colors.red, size: 18),
             tooltip: 'Rimuovi materiale',

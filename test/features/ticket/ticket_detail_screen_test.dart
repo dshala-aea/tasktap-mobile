@@ -198,6 +198,7 @@ Widget _buildDetailWithRouter({
   required GoRouter router,
   bool isOnline = false,
   Dio? dio,
+  String? internalUserId,
 }) {
   return ProviderScope(
     retry: (_, _) => null,
@@ -207,6 +208,8 @@ Widget _buildDetailWithRouter({
       dioProvider.overrideWithValue(dio ?? MockDio()),
       isOnlineProvider.overrideWithValue(isOnline),
       geocodingServiceProvider.overrideWithValue(_NullGeocodingService()),
+      if (internalUserId != null)
+        internalUserIdProvider.overrideWith((ref) async => internalUserId),
     ],
     child: MaterialApp.router(routerConfig: router),
   );
@@ -952,6 +955,81 @@ void main() {
       ).format(DateTime.utc(2026, 7, 10).toLocal());
       expect(find.text('$day · 08:00 – 17:00'), findsOneWidget);
       await tester.binding.setSurfaceSize(null); // reset
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('creates a rapportino linked to a schedule day', (tester) async {
+      await seedBase(db);
+      await db
+          .into(db.schedules)
+          .insert(
+            SchedulesCompanion.insert(
+              id: 'sched-1',
+              tenantId: 'tenant-1',
+              createdAt: DateTime.utc(2026, 6, 1),
+              ticketId: const Value('ticket-1'),
+              activityDate: DateTime.utc(2026, 7, 10),
+              timeStartMinutes: 480,
+              timeEndMinutes: 1020,
+              userId: 'user-1',
+              statusId: 1,
+              locationId: 'loc-1',
+              title: 'Sopralluogo',
+              description: '',
+            ),
+          );
+
+      final router = GoRouter(
+        initialLocation: '/ticket/ticket-1',
+        routes: [
+          GoRoute(
+            path: '/ticket/:id',
+            builder: (context, state) =>
+                TicketDetailScreen(ticketId: state.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: '/altro/rapportini/editor/:id',
+            builder: (context, state) => const Scaffold(body: Text('editor')),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        _buildDetailWithRouter(
+          db: db,
+          repo: repo,
+          router: router,
+          internalUserId: 'user-1',
+        ),
+      );
+      await tester.pump();
+      authStream.add(fakeUser);
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+      await tester.binding.setSurfaceSize(const Size(800, 1200));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Pianificazioni'));
+      await tester.tap(find.text('Pianificazioni'));
+      await tester.pumpAndSettle();
+
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'Crea rapportino'))
+          .onPressed!();
+      await tester.pump();
+      // The tap starts a real async chain (provider lookup, Drift write) that pumpAndSettle does
+      // not advance on its own: let it run before asserting the mirror row.
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pumpAndSettle();
+
+      final drafts = await db.select(db.draftReports).get();
+      expect(drafts, hasLength(1));
+      expect(drafts.single.scheduleId, 'sched-1');
+      expect(drafts.single.ticketId, 'ticket-1');
+      expect(find.text('editor'), findsOneWidget);
+
+      await tester.binding.setSurfaceSize(null);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     });

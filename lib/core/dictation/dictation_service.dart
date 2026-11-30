@@ -1,4 +1,5 @@
 // dart format width=100
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // Imported directly, not through speech_to_text.dart: the plugin's main library only re-exports
@@ -83,22 +84,32 @@ class DictationService implements IDictationService {
   Future<bool> _ensureInitialized() async {
     if (_initialized) return true;
     try {
-      _initialized = await _speech.initialize(onError: _handleError, onStatus: _handleStatus);
+      _initialized = await _speech.initialize(
+        onError: _handleError,
+        onStatus: _handleStatus,
+        debugLogging: kDebugMode,
+      );
       // Assigned directly as well as passed above: `initialize` returns early without touching
       // either field once it has succeeded, so on a second service instance — or after anything
       // else initialised the shared singleton first — the arguments above are silently ignored and
       // these are the assignments that actually take effect.
       _speech.errorListener = _handleError;
       _speech.statusListener = _handleStatus;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[dictation] initialize threw: $e');
       _initialized = false;
     }
+    debugPrint('[dictation] initialize -> $_initialized');
     return _initialized;
   }
 
-  void _handleError(SpeechRecognitionError error) => _session?.onError(error.errorMsg);
+  void _handleError(SpeechRecognitionError error) {
+    debugPrint('[dictation] error ${error.errorMsg} (permanent=${error.permanent})');
+    _session?.onError(error.errorMsg);
+  }
 
   void _handleStatus(String status) {
+    debugPrint('[dictation] status $status (session=${_session != null})');
     if (status == 'done' || status == 'notListening') _endSession();
   }
 
@@ -119,7 +130,10 @@ class DictationService implements IDictationService {
     // The plugin could not be brought up (no activity to attach to yet, permission prompt still
     // open, a recogniser that is not ready). That is not a verdict about the handset: reported as
     // unknown so the microphone offers a retry instead of a permanent-sounding refusal.
-    if (!await _ensureInitialized()) return const DictationCapability.unknown();
+    if (!await _ensureInitialized()) {
+      debugPrint('[dictation] capability: initialization failed');
+      return const DictationCapability.unknown();
+    }
 
     try {
       final locales = await _speech.locales();
@@ -128,13 +142,16 @@ class DictationService implements IDictationService {
           .where((l) => l.localeId.toLowerCase().replaceAll('-', '_').startsWith('it'))
           .toList();
 
-      return DictationCapability(
+      final capability = DictationCapability(
         recognizerAvailable: true,
         italianLocaleId: italian.isEmpty ? null : italian.first.localeId,
         onDeviceRecognitionAvailable: await _probe.isAvailable(),
         microphoneGranted: await _speech.hasPermission,
       );
-    } catch (_) {
+      debugPrint('[dictation] capability $capability (locales=${locales.length})');
+      return capability;
+    } catch (e) {
+      debugPrint('[dictation] capability threw: $e');
       return const DictationCapability.unknown();
     }
   }
@@ -169,6 +186,10 @@ class DictationService implements IDictationService {
     _speech.statusListener = _handleStatus;
     _speech.errorListener = _handleError;
 
+    debugPrint(
+      '[dictation] start locale=${capability.italianLocaleId} '
+      'device=${capability.onDeviceRecognitionAvailable} mic=${capability.microphoneGranted}',
+    );
     try {
       await _speech.listen(
         onResult: (result) {
@@ -188,10 +209,12 @@ class DictationService implements IDictationService {
           pauseFor: const Duration(seconds: 4),
         ),
       );
-    } catch (_) {
+      debugPrint('[dictation] listen returned, isListening=${_speech.isListening}');
+    } catch (e) {
       // listen() throws rather than reporting through the status channel when the platform refuses
       // to start at all — most often `SpeechToTextNotInitializedException`. Treated as a session
       // that failed, not one that never happened.
+      debugPrint('[dictation] listen threw: $e');
       session.onError('error_client');
       _endSession();
     }

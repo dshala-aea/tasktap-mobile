@@ -22,6 +22,7 @@ import '../../presentation/providers/schedule_providers.dart'
 import 'new_ticket_form_screen.dart';
 import 'ticket_label.dart';
 import 'ticket_providers.dart';
+import 'ticket_report_state.dart';
 
 /// Quick-filter presets from the prototype's chip row.
 ///
@@ -157,6 +158,8 @@ class _TicketListBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ticketsAsync = ref.watch(ticketsProvider);
+    final reportStates =
+        ref.watch(ticketReportStatesProvider).value ?? const <String, TicketReportState>{};
     final statusMapAsync = ref.watch(ticketStatusMapProvider);
     final statuses = ref.watch(ticketStatusesProvider).value ?? const <TicketStatuse>[];
     final closedIds = ref.watch(closedTicketStatusIdsProvider).value ?? const <int>{};
@@ -443,6 +446,7 @@ class _TicketListBody extends ConsumerWidget {
           customerName: customersById[ticket.customerId]?.companyName,
           location: locationsById[ticket.locationId],
           today: businessToday,
+          reportState: reportStates[ticket.id],
         );
       },
     );
@@ -459,6 +463,7 @@ class _TicketRow extends StatelessWidget {
     required this.customerName,
     required this.location,
     required this.today,
+    this.reportState,
   });
 
   final Ticket ticket;
@@ -468,11 +473,12 @@ class _TicketRow extends StatelessWidget {
   final String? customerName;
   final Location? location;
   final DateTime today;
+  final TicketReportState? reportState;
 
   @override
   Widget build(BuildContext context) {
     final place = location?.city ?? location?.name;
-    final meta = _joinNonEmpty([customerName, place, technicianName]);
+    final meta = _joinNonEmpty([customerName, place, technicianName, reportState?.label]);
 
     final priority = ticket.priority;
     final priorityLine = switch (priority) {
