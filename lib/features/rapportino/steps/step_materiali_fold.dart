@@ -256,14 +256,15 @@ class StepMaterialiFold extends ConsumerWidget {
         type: FileType.custom,
         allowedExtensions: ['pdf'],
       );
-      // file_picker's static pickFiles has returned both a FilePickerResult (11/12) and, in some
-      // 12 pre-releases/overrides, the picked list directly. Accept both so the release build is
-      // not tied to a patch-level API shape.
-      final files = result is FilePickerResult
-          ? result.files
-          : result is List<PlatformFile>
-          ? result
-          : const <PlatformFile>[];
+      // file_picker's static pickFiles has returned both a FilePickerResult and, in 12.x, the
+      // picked list directly. Accept both without naming the result type: the type is absent from
+      // the version CI resolves, and naming it there is a compile error, not a graceful fallback.
+      final List<PlatformFile> files;
+      if (result is List<PlatformFile>) {
+        files = result;
+      } else {
+        files = (result?.files as List<PlatformFile>?) ?? const <PlatformFile>[];
+      }
       if (files.isEmpty) return;
       final picked = files.first;
       // Path-based, like image_picker's XFile above — this app ships mobile-only (no web/
