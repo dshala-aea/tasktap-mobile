@@ -5,8 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 
+import '../../core/auth/access.dart';
 import '../../core/router/app_router.dart';
+import '../../core/time/business_time_providers.dart';
 import '../../core/widgets/widgets.dart';
+import '../../data/entitlements/entitlement_providers.dart';
 import '../../data/local/app_database.dart';
 import 'calendario_providers.dart';
 import 'views/giorno_view.dart';
@@ -25,8 +28,13 @@ class CalendarioScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final view = ref.watch(calendarioViewProvider);
-    final selectedDate = ref.watch(selectedDateProvider);
+    final isOffice = isOfficeSeat(ref.watch(cachedEntitlementProvider).asData?.value);
+    final view = isOffice
+        ? ref.watch(calendarioViewProvider)
+        : CalendarioView.giorno;
+    final selectedDate = isOffice
+        ? ref.watch(selectedDateProvider)
+        : ref.watch(businessTimeProvider).businessToday();
 
     return Scaffold(
       backgroundColor: context.colors.bg2,
@@ -47,16 +55,19 @@ class CalendarioScreen extends ConsumerWidget {
 
             // ── View mode tabs ───────────────────────────────────────────────
             AppTabs(
-              tabs: const [
-                AppTab(label: 'Giorno'),
-                AppTab(label: 'Settimana'),
-                AppTab(label: 'Mese'),
-                AppTab(label: 'Lista'),
-              ],
-              selectedIndex: view.index,
-              onSelected: (i) =>
-                  ref.read(calendarioViewProvider.notifier).state =
-                      CalendarioView.values[i],
+              tabs: isOffice
+                  ? const [
+                      AppTab(label: 'Giorno'),
+                      AppTab(label: 'Settimana'),
+                      AppTab(label: 'Mese'),
+                      AppTab(label: 'Lista'),
+                    ]
+                  : const [AppTab(label: 'Oggi')],
+              selectedIndex: isOffice ? view.index : 0,
+              onSelected: isOffice
+                  ? (i) => ref.read(calendarioViewProvider.notifier).state =
+                        CalendarioView.values[i]
+                  : (_) {},
             ),
 
             Divider(height: 1, color: context.colors.borderLight),
@@ -71,12 +82,13 @@ class CalendarioScreen extends ConsumerWidget {
             _PeriodBar(
               view: view,
               selectedDate: selectedDate,
+              showNavigation: isOffice,
               onChanged: (d) =>
                   ref.read(selectedDateProvider.notifier).state = d,
             ),
 
             // ── Week-day scroller strip ──────────────────────────────────────
-            if (view != CalendarioView.mese && view != CalendarioView.lista)
+            if (isOffice && view != CalendarioView.mese && view != CalendarioView.lista)
               _WeekDayScroller(
                 selectedDate: selectedDate,
                 onDateSelected: (d) =>
@@ -90,14 +102,16 @@ class CalendarioScreen extends ConsumerWidget {
               // reaching for a 44dp arrow with one hand on a ladder.
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onHorizontalDragEnd: (details) {
-                  final velocity = details.primaryVelocity ?? 0;
-                  if (velocity.abs() < 200 || !view.isNavigable) return;
-                  ref.read(selectedDateProvider.notifier).state = view.step(
-                    selectedDate,
-                    velocity < 0 ? 1 : -1,
-                  );
-                },
+                onHorizontalDragEnd: isOffice
+                    ? (details) {
+                        final velocity = details.primaryVelocity ?? 0;
+                        if (velocity.abs() < 200 || !view.isNavigable) return;
+                        ref.read(selectedDateProvider.notifier).state = view.step(
+                          selectedDate,
+                          velocity < 0 ? 1 : -1,
+                        );
+                      }
+                    : null,
                 // Same RefreshIndicator+performSync() pattern as the rest of the app. Every
                 // schedule body reads from the Drift mirror (schedulesInRangeProvider), which
                 // sync fills — same relationship cantieri_list_screen.dart has to its own
@@ -178,10 +192,12 @@ class _PeriodBar extends StatelessWidget {
     required this.view,
     required this.selectedDate,
     required this.onChanged,
+    this.showNavigation = true,
   });
 
   final CalendarioView view;
   final DateTime selectedDate;
+  final bool showNavigation;
   final ValueChanged<DateTime> onChanged;
 
   static DateTime _monday(DateTime d) {
@@ -207,7 +223,7 @@ class _PeriodBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final navigable = view.isNavigable;
+    final navigable = view.isNavigable && showNavigation;
 
     return Container(
       decoration: BoxDecoration(

@@ -38,7 +38,7 @@ class WorkQueueSection extends ConsumerWidget {
     final q = ref.watch(workQueueProvider);
 
     // Nothing anywhere: one empty state for the whole queue.
-    if (!q.hasTodayAnything && q.upcoming.isEmpty) {
+    if (!q.hasTodayAnything) {
       // The queue is built from the mirror, so "nothing anywhere" is only the technician's day
       // once a sync has landed on this phone. On a device that has never synced it is the phone
       // that has nothing — wishing them a good day on the strength of a missing download is the
@@ -121,21 +121,13 @@ class WorkQueueSection extends ConsumerWidget {
               ),
             ),
 
-          // Work that is genuinely another day, under its own heading so it can never stand in
-          // for today's queue.
-          if (q.upcoming.isNotEmpty)
-            _CompactTier(
-              title: 'PROSSIMI 7 GIORNI',
-              schedules: q.upcoming,
-              tier: _Tier.programmato,
-            ),
         ],
       ),
     );
   }
 }
 
-enum _Tier { live, daFare, programmato, inAttesa, fatto, assenza }
+enum _Tier { live, daFare, inAttesa, fatto, assenza }
 
 extension on _Tier {
   /// Icon + text together, always — see the signage grammar's own rule: a status is never color
@@ -146,7 +138,6 @@ extension on _Tier {
     // as one vocabulary rather than two.
     _Tier.live => (LucideIcons.timer, 'LIVE'),
     _Tier.daFare => (LucideIcons.circleDot, 'DA FARE'),
-    _Tier.programmato => (LucideIcons.calendarDays, 'PROGRAMMATO'),
     // coffee, not a pause glyph — this app already spends "coffee" on Timbra's own pause control,
     // so reusing it here says "paused/waiting" in the same vocabulary rather than inventing a
     // second icon for the same idea.

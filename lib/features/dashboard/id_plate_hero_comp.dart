@@ -141,11 +141,6 @@ class IdPlateHeroComp extends StatelessWidget {
                     label: 'DA FARE',
                     accent: remaining > 0,
                   ),
-                  _Readout(
-                    value: '$upcomingCount',
-                    label: 'PROSSIMI 7 GIORNI',
-                    accent: false,
-                  ),
                 ],
               ),
               const SizedBox(height: 20),

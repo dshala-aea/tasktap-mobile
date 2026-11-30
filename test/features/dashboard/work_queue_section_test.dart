@@ -155,7 +155,7 @@ void main() {
 
       final day = DateFormat('EEE d', 'it').format(future);
       final label = '${day[0].toUpperCase()}${day.substring(1)}';
-      expect(find.textContaining('$label · Tutto il giorno'), findsOneWidget);
+      expect(find.textContaining('$label · Tutto il giorno'), findsNothing);
       expect(find.textContaining('00:00'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -194,8 +194,8 @@ void main() {
         return '${s[0].toUpperCase()}${s.substring(1)}';
       }
 
-      expect(find.textContaining('${label(first)} · Tutto il giorno'), findsOneWidget);
-      expect(find.textContaining('${label(second)} · Tutto il giorno'), findsOneWidget);
+      expect(find.textContaining('${label(first)} · Tutto il giorno'), findsNothing);
+      expect(find.textContaining('${label(second)} · Tutto il giorno'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -231,6 +231,7 @@ void main() {
     testWidgets('an empty today says so instead of heading future rows with "Oggi"', (
       tester,
     ) async {
+      await db.setLastSync(DateTime.utc(2026, 10, 1));
       final dayStart = _today();
       await insertSchedule(
         db,
@@ -243,10 +244,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // The day's own answer, stated rather than implied by the absence of rows.
-      expect(find.text('Nessun lavoro assegnato per la giornata di oggi.'), findsOneWidget);
-      // And the future work sits under its own heading, not under the screen's "Oggi".
-      expect(find.textContaining('PROSSIMI 7 GIORNI'), findsOneWidget);
-      expect(find.text('Intervento di giovedì'), findsOneWidget);
+      expect(find.text('Nessun intervento oggi'), findsOneWidget);
+      // Future work is not on the home at all; it belongs to Calendario.
+      expect(find.textContaining('PROSSIMI 7 GIORNI'), findsNothing);
+      expect(find.text('Intervento di giovedì'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -295,8 +296,8 @@ void main() {
 
       expect(find.text('Nessun lavoro assegnato per la giornata di oggi.'), findsNothing);
       expect(find.text('Intervento di oggi'), findsOneWidget);
-      expect(find.textContaining('PROSSIMI 7 GIORNI'), findsOneWidget);
-      expect(find.text('Intervento di venerdì'), findsOneWidget);
+      expect(find.textContaining('PROSSIMI 7 GIORNI'), findsNothing);
+      expect(find.text('Intervento di venerdì'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

@@ -656,12 +656,9 @@ void main() {
       }
     });
 
-    testWidgets('shows the next-7-days counter with a self-explanatory label', (
-      tester,
-    ) async {
+    testWidgets('does not show future work on the home', (tester) async {
       await pumpDashboard(tester);
-      expect(find.text('PROSSIMI 7 GIORNI'), findsOneWidget);
-      expect(find.text('0'), findsWidgets);
+      expect(find.text('PROSSIMI 7 GIORNI'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     });
@@ -711,7 +708,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), equals(null));
-        expect(find.text('PROSSIMI 7 GIORNI'), findsOneWidget);
+        expect(find.text('PROSSIMI 7 GIORNI'), findsNothing);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();
