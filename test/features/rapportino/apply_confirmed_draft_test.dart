@@ -169,6 +169,62 @@ void main() {
     );
   });
 
+  testWidgets('stores the server confirmation receipt and an autosave never clears it', (
+    tester,
+  ) async {
+    final db = _makeDb();
+    addTearDown(db.close);
+    final container = _container(db);
+    addTearDown(container.dispose);
+
+    const receipt = 'signed-receipt-token';
+    final id = await _callApply(
+      tester,
+      container,
+      const AiConversationConfirmResponse(
+        title: 'Pompa bloccata',
+        ticketId: 'tkt-1',
+        confirmReceipt: receipt,
+        confirmedDraftId: 'draft-1',
+      ),
+      ticketId: 'tkt-1',
+    );
+    expect(id, isNotNull);
+    final reportId = id!;
+
+    var row = await (db.select(db.draftReports)..where((r) => r.id.equals(reportId))).getSingle();
+    expect(row.confirmReceipt, receipt, reason: 'the receipt lands with the applied draft');
+
+    // Mount the real editor and force its normal header autosave. `_buildHeaderCompanion` never
+    // names `confirmReceipt`, so the column must survive untouched — a null write would silently
+    // turn the report into an ordinary non-AI submit.
+    final sub = container.listen(reportEditorProvider(reportId), (_, _) {});
+    addTearDown(sub.close);
+    final notifier = container.read(reportEditorProvider(reportId).notifier);
+    await notifier.ready;
+    await notifier.setTitle('Titolo corretto a mano');
+
+    row = await (db.select(db.draftReports)..where((r) => r.id.equals(reportId))).getSingle();
+    expect(row.title, 'Titolo corretto a mano');
+    expect(row.confirmReceipt, receipt, reason: 'the editor autosave must not clear the receipt');
+  });
+
+  testWidgets('a confirm response with no receipt leaves the column null', (tester) async {
+    final db = _makeDb();
+    addTearDown(db.close);
+    final container = _container(db);
+    addTearDown(container.dispose);
+
+    final id = await _callApply(
+      tester,
+      container,
+      const AiConversationConfirmResponse(title: 'Senza ricevuta'),
+    );
+
+    final row = await (db.select(db.draftReports)..where((r) => r.id.equals(id!))).getSingle();
+    expect(row.confirmReceipt, isNull);
+  });
+
   testWidgets('the header this writes survives a later editor mount unharmed', (tester) async {
     final db = _makeDb();
     addTearDown(db.close);

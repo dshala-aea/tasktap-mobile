@@ -27792,6 +27792,19 @@
               "type": "string"
             },
             "description": "Operator-facing; empty when everything resolved."
+          },
+          "confirmReceipt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmedDraftId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         },
         "description": "Response for \u0060POST /api/ai/conversations/{id}/confirm\u0060 \u2014 the conversation\u0027s draft, resolved\nagainst real tenant data and ready for the caller to persist through the ordinary report APIs.\n\nConfirm creates nothing (spec \u00A75.4): no \u0060Report\u0060, no Bozza, no attachment association, no\nreport-lifecycle side effect, and no server-issued report id for a client to depend on. The\nvalidated references \u2014 IReadOnlyList\u0026lt;AiResolvedStaff\u0026gt; AiConversationConfirmResponse.Staff, IReadOnlyList\u0026lt;AiResolvedMaterial\u0026gt; AiConversationConfirmResponse.Materials, IReadOnlyList\u0026lt;AiResolvedControl\u0026gt; AiConversationConfirmResponse.Controlli \u2014 have\nalready been checked against the caller\u0027s tenant by \u0060AiDraftPreflight\u0060, so a reference that no\nlonger resolves is a 422 instead; Guid? AiConversationConfirmResponse.LocationId is resolved best-effort and may be null.\n\nIReadOnlyList\u0026lt;string\u0026gt; AiConversationConfirmResponse.Warnings are operator-facing and never block the write \u2014 they name what the copilot\ncould not resolve and the technician must complete by hand."
@@ -32455,6 +32468,13 @@
           "isAiAssisted": {
             "type": "boolean",
             "description": "Whether an AI-generated draft was used anywhere in this report (ADR-0016). Web-only\nbefore this: mobile\u0027s offline submit path (bool SubmitReportRequest.AiAssisted)\nwas the sole writer of bool Report.IsAiAssisted, so a report drafted-and-kept in\nthe office editor left no durable record AI touched it. Defaults to false \u2014 the honest\nanswer for a report that never used the feature."
+          },
+          "confirmReceipt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Opaque receipt minted by \u0060POST /api/ai/conversations/{id}/confirm\u0060 (ADR-0025).\nWhen present and valid, the server sets bool CreateReportRequest.IsAiAssisted and binds the receipt to\nthe created report. Absent means the ordinary path, unchanged; an unknown/forged/other-tenant\nor other-user token is a 400, a receipt already used by a different report is a 409, and an\nexpired receipt is ignored (the report is created as ordinary non-AI)."
           }
         },
         "description": "Request model for creating a report. Relocated from \u0060ReportsController\u0060\n(W3 Task 2 thinning) per \u0060docs/patterns/service-layer.md\u0060 \u2014 write-request DTOs\nlive in the Application namespace with the owning service."
@@ -43549,6 +43569,13 @@
           "aiAssisted": {
             "type": "boolean",
             "description": "Whether text from an AI draft survived into this rapportino.\n\nSelf-reported by the device, and unverifiable server-side: AI calls are published to the\noutbox rather than stored, so there is no table to check the claim against \u2014 which is also\nwhy \u0060AiCallAuditEvent.Accepted\u0060 exists and is never written. The client is the only\ncomponent that knows whether a suggestion was kept or discarded, so it is the right source.\n\nGood enough for what this field is: internal provenance for judging the drafts, not a\ndisclosure anyone relies on. A modified client could misreport it and nothing downstream\nwould be misled about who authored the rapportino \u2014 the signature answers that."
+          },
+          "confirmReceipt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Opaque receipt minted by \u0060POST /api/ai/conversations/{id}/confirm\u0060 (ADR-0025).\nA valid receipt makes the server set \u0060IsAiAssisted\u0060 and binds the receipt to this\nreport id (a replay for the same id is idempotent; a second id is a 409). An unknown,\nforged, other-tenant or other-user token is a 400; an expired receipt is ignored and the\nreport is submitted as ordinary non-AI. Absent means the ordinary path, unchanged."
           },
           "soluzione": {
             "type": [
