@@ -335,6 +335,7 @@ class _RapportinoViewBody extends ConsumerWidget {
                         return _RuleRow(
                           icon: LucideIcons.package,
                           title: name,
+                          subtitle: m.notes,
                           trailing: ['$qty${uom != null ? ' $uom' : ''}', ?priceStr].join(' · '),
                         );
                       }(),

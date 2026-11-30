@@ -10,6 +10,7 @@ import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 
 import '../../data/attachments/attachment_content_cache.dart';
 import 'app_toast.dart';
+import 'pdf_viewer_screen.dart';
 import 'screen_header.dart';
 
 import 'package:tasktap_mobile/core/theme/app_colors.dart';
@@ -32,6 +33,9 @@ import 'package:tasktap_mobile/core/theme/app_colors.dart';
 // [localPath] takes priority when present — an offline-picked photo or signature not yet
 // uploaded has no [url] at all yet, and reading a local file needs no network regardless.
 // ══════════════════════════════════════════════════════════════════════════════
+
+bool _isPdf(String contentType, String fileName) =>
+    contentType.startsWith('application/pdf') || fileName.toLowerCase().endsWith('.pdf');
 
 Future<void> openAttachment(
   BuildContext context, {
@@ -57,6 +61,55 @@ Future<void> openAttachment(
       ),
     );
     return;
+  }
+
+  if (_isPdf(contentType, fileName)) {
+    if (localPath != null && localPath.isNotEmpty) {
+      if (!context.mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PdfViewerScreen(filePath: localPath, title: fileName),
+        ),
+      );
+      return;
+    }
+    if (url == null || url.isEmpty) {
+      showAppToast(context, message: 'File non disponibile.', tone: ToastTone.error);
+      return;
+    }
+    try {
+      final file = await _fileFor(
+        dio: dio,
+        url: url,
+        fileName: fileName,
+        cache: cache,
+        ref: contentRef,
+      );
+      if (!context.mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PdfViewerScreen(filePath: file.path, title: fileName),
+        ),
+      );
+      return;
+    } on DioException catch (e) {
+      if (!context.mounted) return;
+      final offline =
+          e.type == DioExceptionType.connectionError ||
+          e.type == DioExceptionType.connectionTimeout;
+      showAppToast(
+        context,
+        message: offline
+            ? 'File non disponibile offline: si scarica alla prossima connessione.'
+            : 'Impossibile scaricare il file. Riprova più tardi.',
+        tone: ToastTone.error,
+      );
+      return;
+    } catch (_) {
+      if (!context.mounted) return;
+      showAppToast(context, message: 'Impossibile scaricare il file.', tone: ToastTone.error);
+      return;
+    }
   }
 
   // Already on this device (offline-picked, not yet uploaded) — open directly, nothing to fetch.

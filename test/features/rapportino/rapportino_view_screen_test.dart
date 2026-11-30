@@ -224,6 +224,7 @@ Future<void> _seedMateriali(AppDatabase db, String reportId) async {
           freeTextName: const Value('Guarnizione'),
           unitOfMeasure: const Value('pz'),
           unitPrice: const Value(1.50),
+          notes: const Value('Bolla 123'),
         ),
       );
   await db
@@ -470,6 +471,19 @@ void main() {
       // subtitle built as "3 pz · €1.50"
       expect(find.textContaining('3 pz'), findsOneWidget);
       expect(find.textContaining('€1.50'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('shows the note attached to each material', (tester) async {
+      await _seedSubmittedDraft(db);
+      await _seedMateriali(db, 'report-1');
+
+      await tester.pumpWidget(_buildView(db: db));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bolla 123'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

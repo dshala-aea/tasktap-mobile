@@ -233,6 +233,54 @@ void main() {
       await disposeScreen(tester);
     });
 
+    testWidgets('marks a ticket whose report was sent', (tester) async {
+      await seedStatus(1, 'Aperto');
+      await seedTicket(id: 't1', title: 'Perdita idrica');
+      await db
+          .into(db.draftReports)
+          .insert(
+            DraftReportsCompanion.insert(
+              id: 'r1',
+              tenantId: 'tenant-1',
+              createdAt: DateTime.utc(2026, 6, 1, 10),
+              title: 'Rapportino',
+              insertedUserId: 'u1',
+              locationId: 'loc-1',
+              ticketId: const Value('t1'),
+              stato: const Value('Inviato'),
+            ),
+          );
+
+      await pump(tester);
+
+      expect(find.textContaining('Rapportino inviato'), findsOneWidget);
+      await disposeScreen(tester);
+    });
+
+    testWidgets('marks a ticket with a draft as in bozza', (tester) async {
+      await seedStatus(1, 'Aperto');
+      await seedTicket(id: 't1', title: 'Perdita idrica');
+      await db
+          .into(db.draftReports)
+          .insert(
+            DraftReportsCompanion.insert(
+              id: 'r1',
+              tenantId: 'tenant-1',
+              createdAt: DateTime.utc(2026, 6, 1, 10),
+              title: 'Rapportino',
+              insertedUserId: 'u1',
+              locationId: 'loc-1',
+              ticketId: const Value('t1'),
+              stato: const Value('Bozza'),
+            ),
+          );
+
+      await pump(tester);
+
+      expect(find.textContaining('Rapportino in bozza'), findsOneWidget);
+      await disposeScreen(tester);
+    });
+
     testWidgets('search matches cliente, sede and numero, as the hint promises', (tester) async {
       await db
           .into(db.customers)

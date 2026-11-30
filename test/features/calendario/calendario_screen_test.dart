@@ -12,7 +12,9 @@ import 'package:mocktail/mocktail.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 import 'package:tasktap_mobile/core/widgets/widgets.dart';
 import 'package:tasktap_mobile/data/api/dio_client.dart';
-import 'package:tasktap_mobile/data/local/app_database.dart';
+import 'package:tasktap_mobile/data/entitlements/entitlement_providers.dart';
+import 'package:tasktap_mobile/data/entitlements/entitlement_repository.dart';
+import 'package:tasktap_mobile/data/local/app_database.dart' hide Entitlement;
 import 'package:tasktap_mobile/data/sync/sync_service.dart';
 import 'package:tasktap_mobile/domain/auth/auth_user.dart';
 import 'package:tasktap_mobile/domain/auth/i_auth_repository.dart';
@@ -35,12 +37,21 @@ Widget _buildScreen({
   required MockAuthRepository repo,
   CalendarioView? initialView,
   DateTime? initialDate,
+  bool office = true,
 }) {
   return ProviderScope(retry: (_, _) => null, 
     overrides: [
       authRepositoryProvider.overrideWithValue(repo),
       appDatabaseProvider.overrideWithValue(db),
       dioProvider.overrideWithValue(MockDio()),
+      cachedEntitlementProvider.overrideWith(
+        (ref) async => Entitlement(
+          features: const {'interventi'},
+          capabilities: const {},
+          seatType: office ? 'office' : 'field',
+          fetchedAt: DateTime.utc(2026, 11, 9),
+        ),
+      ),
       if (initialView != null) calendarioViewProvider.overrideWith((ref) => initialView),
       if (initialDate != null) selectedDateProvider.overrideWith((ref) => initialDate),
     ],

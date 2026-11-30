@@ -43,6 +43,7 @@ import '../checklist/checklist_providers.dart';
 import '../checklist/ticket_asset_checklists_card.dart';
 import '../rapportino/create_draft.dart';
 import '../rapportino/draft_for_ticket.dart';
+import 'schedule_report_draft.dart';
 import '../timbra/clock_disagreement_note.dart';
 import 'control_group_accordion.dart';
 import 'edit_ticket_screen.dart';
@@ -222,7 +223,7 @@ class _TicketDetailBody extends ConsumerWidget {
             description: ticket.description,
             technicianNotes: ticket.technicianNotes,
           )
-        : _sectionContent(label, ticket.id);
+        : _sectionContent(label, ticket);
 
     // Everything the hero used to carry plus the contract / commessa it never could, in the order
     // the mockup's Sintesi grid reads: customer, site, technician, then the commercial links.
@@ -818,15 +819,15 @@ class _Prose extends StatelessWidget {
 /// and in [_sectionIcon]. 'Dettagli' isn't here: it needs ticket fields already resolved by
 /// `_TicketDetailBody`, not a ticketId-keyed provider, so its call site builds `_DettagliSheet`
 /// directly instead of routing through this switch.
-Widget _sectionContent(String label, String ticketId) => switch (label) {
-  'Report' => _ReportTab(ticketId: ticketId),
-  'Controllo' => _ControlloTab(ticketId: ticketId),
-  'Asset' => _ProdottiTab(ticketId: ticketId),
-  'Allegati' => _AllegatiTab(ticketId: ticketId),
-  'Ore' => _OreTab(ticketId: ticketId),
-  'Pianificazioni' => _PianificazioniTab(ticketId: ticketId),
-  'Fabbisogno' => _FabbisognoTab(ticketId: ticketId),
-  'Storico' => _StoricoTab(ticketId: ticketId),
+Widget _sectionContent(String label, Ticket ticket) => switch (label) {
+  'Report' => _ReportTab(ticketId: ticket.id),
+  'Controllo' => _ControlloTab(ticketId: ticket.id),
+  'Asset' => _ProdottiTab(ticketId: ticket.id),
+  'Allegati' => _AllegatiTab(ticketId: ticket.id),
+  'Ore' => _OreTab(ticketId: ticket.id),
+  'Pianificazioni' => _PianificazioniTab(ticket: ticket),
+  'Fabbisogno' => _FabbisognoTab(ticketId: ticket.id),
+  'Storico' => _StoricoTab(ticketId: ticket.id),
   _ => const SizedBox.shrink(),
 };
 
@@ -2039,13 +2040,15 @@ class _EmptyTab extends StatelessWidget {
 }
 
 class _PianificazioniTab extends ConsumerWidget {
-  const _PianificazioniTab({required this.ticketId});
+  const _PianificazioniTab({required this.ticket});
 
-  final String ticketId;
+  final Ticket ticket;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final schedulesAsync = ref.watch(schedulesForTicketProvider(ticketId));
+    final schedulesAsync = ref.watch(schedulesForTicketProvider(ticket.id));
+    final reports =
+        ref.watch(ticketReportsProvider(ticket.id)).value ?? const <TicketReportSummary>[];
 
     return schedulesAsync.when(
       loading: () => const Center(
@@ -2079,6 +2082,13 @@ class _PianificazioniTab extends ConsumerWidget {
               child: Column(
                 children: schedules.map((s) {
                   final dateLabel = _scheduleRowLabel(s);
+                  TicketReportSummary? report;
+                  for (final r in reports) {
+                    if (r.scheduleId == s.id) {
+                      report = r;
+                      break;
+                    }
+                  }
                   return ListRow(
                     leading: Icon(
                       LucideIcons.calendarDays,
@@ -2087,6 +2097,12 @@ class _PianificazioniTab extends ConsumerWidget {
                     ),
                     title: s.title.isNotEmpty ? s.title : 'Intervento',
                     subtitle: dateLabel,
+                    meta: report != null
+                        ? StatusPill(stato: report.statoLabel, small: true)
+                        : TextButton(
+                            onPressed: () => _createForSchedule(context, ref, s),
+                            child: const Text('Crea rapportino'),
+                          ),
                     showDivider: s != schedules.last,
                     // The row was inert: the box listed a ticket's schedules and offered no way to
                     // read one. Opens the same read-only card the calendar shows — not
@@ -2099,6 +2115,57 @@ class _PianificazioniTab extends ConsumerWidget {
               ),
             ),
     );
+  }
+
+  Future<void> _createForSchedule(
+    BuildContext context,
+    WidgetRef ref,
+    Schedule schedule,
+  ) async {
+    final db = ref.read(appDatabaseProvider);
+    final existing = (await editableDraftsForTicket(db, ticket.id))
+        .where((d) => d.scheduleId == schedule.id)
+        .toList();
+    if (!context.mounted) return;
+    if (existing.isNotEmpty) {
+      final choice = await askAboutExistingDraft(context, drafts: existing);
+      if (choice == ExistingDraftChoice.cancelled) return;
+      if (choice == ExistingDraftChoice.openExisting) {
+        if (context.mounted) await openEditableDraft(context, ref, existing.first);
+        return;
+      }
+    }
+
+    final draft = scheduleReportDraft(
+      ticketTitle: ticket.title,
+      ticketId: ticket.id,
+      ticketCustomerId: ticket.customerId,
+      ticketLocationId: ticket.locationId,
+      ticketTenantId: ticket.tenantId,
+      scheduleId: schedule.id,
+      scheduleLocationId: schedule.locationId,
+      scheduleDayLabel: _scheduleRowLabel(schedule),
+    );
+    final id = await createLocalDraft(
+      ref,
+      title: draft.title,
+      ticketId: draft.ticketId,
+      scheduleId: draft.scheduleId,
+      customerId: draft.customerId,
+      locationId: draft.locationId,
+      tenantId: draft.tenantId,
+    );
+    if (id == null) {
+      if (context.mounted) {
+        showAppToast(
+          context,
+          message: 'Accedi per creare un rapporto di intervento.',
+          tone: ToastTone.warning,
+        );
+      }
+      return;
+    }
+    if (context.mounted) context.push(AppRoutes.rapportiniEditor(id));
   }
 }
 

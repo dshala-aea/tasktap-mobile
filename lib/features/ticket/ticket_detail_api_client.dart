@@ -190,10 +190,14 @@ class TicketReportSummary {
     required this.title,
     required this.stato,
     required this.createdAt,
+    this.scheduleId,
   });
 
   final String id;
   final String title;
+
+  /// The planning day this report was created from, when it was created from one.
+  final String? scheduleId;
 
   /// ReportStatoEnum ordinal (0=Bozza … 6=NonFatturabile), normalized from whichever shape the
   /// backend sends: `GET /api/Reports` serializes the real `Report` entity, and `Report.Stato`
@@ -238,6 +242,7 @@ class TicketReportSummary {
       title: json['title'] as String? ?? '',
       stato: _parseStato(json['stato']),
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
+      scheduleId: json['scheduleId'] as String?,
     );
   }
 
@@ -249,12 +254,14 @@ class TicketReportSummary {
     required String title,
     required String stato,
     required DateTime createdAt,
+    String? scheduleId,
   }) {
     return TicketReportSummary(
       id: id,
       title: title,
       stato: _parseStato(stato),
       createdAt: createdAt,
+      scheduleId: scheduleId,
     );
   }
 }
