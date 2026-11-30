@@ -252,8 +252,15 @@ class StepMaterialiFold extends ConsumerWidget {
   Future<void> _pickDocument(BuildContext context, WidgetRef ref) async {
     final notifier = ref.read(reportEditorProvider(reportId).notifier);
     try {
-      final result = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf']);
-      final files = result?.files ?? const <PlatformFile>[];
+      final dynamic result = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf']);
+      // file_picker's static pickFiles has returned both a FilePickerResult (11/12) and, in some
+      // 12 pre-releases/overrides, the picked list directly. Accept both so the release build is
+      // not tied to a patch-level API shape.
+      final files = result is FilePickerResult
+          ? result.files
+          : result is List<PlatformFile>
+              ? result
+              : const <PlatformFile>[];
       if (files.isEmpty) return;
       final picked = files.first;
       // Path-based, like image_picker's XFile above — this app ships mobile-only (no web/
