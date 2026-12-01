@@ -448,6 +448,9 @@ void main() {
 
   group('RapportinoViewScreen — materiali', () {
     testWidgets('renders materiali list rows', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
       await _seedSubmittedDraft(db);
       await _seedMateriali(db, 'report-1');
 
@@ -462,6 +465,9 @@ void main() {
     });
 
     testWidgets('shows qty and unit of measure in subtitle', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
       await _seedSubmittedDraft(db);
       await _seedMateriali(db, 'report-1');
 
@@ -477,6 +483,9 @@ void main() {
     });
 
     testWidgets('shows the note attached to each material', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
       await _seedSubmittedDraft(db);
       await _seedMateriali(db, 'report-1');
 
@@ -492,6 +501,9 @@ void main() {
 
   group('RapportinoViewScreen — firma cliente', () {
     testWidgets('firma block shown when customerSignatureAllegatoId is set', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
       await _seedSubmittedDraft(db);
       await tester.pumpWidget(_buildView(db: db));
       await tester.pumpAndSettle();
@@ -514,6 +526,9 @@ void main() {
     testWidgets('shows the real signature image and opens the fullscreen viewer on tap', (
       tester,
     ) async {
+      await tester.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
       await _seedSubmittedDraft(db);
       final file = _makeTempFile('sig.jpg', [1, 2, 3]);
       addTearDown(() => file.deleteSync());
@@ -548,6 +563,9 @@ void main() {
 
   group('RapportinoViewScreen — firma tecnico', () {
     testWidgets('firma block shown when technicianSignatureAllegatoId is set', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
       await _seedSubmittedDraft(db);
       await tester.pumpWidget(_buildView(db: db));
       await tester.pumpAndSettle();
@@ -563,6 +581,9 @@ void main() {
     testWidgets('shows the real technician signature image, distinct from the customer one', (
       tester,
     ) async {
+      await tester.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
       await _seedSubmittedDraft(db);
       final custFile = _makeTempFile('sig-c.jpg', [1, 2, 3]);
       final techFile = _makeTempFile('sig-t.jpg', [4, 5, 6]);
@@ -598,6 +619,9 @@ void main() {
 
   group('RapportinoViewScreen — foto (2026-08-30 attachment viewer)', () {
     testWidgets('shows a Foto section for Step 6 allegati, tap opens the viewer', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
       await _seedSubmittedDraft(db);
       final file = _makeTempFile('job-photo.jpg', [4, 5, 6]);
       addTearDown(() => file.deleteSync());
@@ -997,6 +1021,9 @@ void main() {
     testWidgets('shows the "not required" message when materialiNotRequired and no rows', (
       tester,
     ) async {
+      await tester.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
       await _seedSubmittedDraft(db, materialiNotRequired: true);
       await tester.pumpWidget(_buildView(db: db));
       await tester.pumpAndSettle();
@@ -1080,6 +1107,9 @@ void main() {
     testWidgets('shows customerSignoffText above the Firma cliente signature block', (
       tester,
     ) async {
+      await tester.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
       await _seedSubmittedDraft(
         db,
         customerSignoffText: 'Confermo accettazione lavoro eseguito e materiali utilizzati',
@@ -1155,6 +1185,9 @@ void main() {
     testWidgets('falls back to the raw control id when the checklist is not cached', (
       tester,
     ) async {
+      await tester.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
       const ticketId = 'ticket-2';
       await _seedSubmittedDraft(db, ticketId: ticketId);
       await _seedControllo(db, 'report-1', controlId: 'tc-9', stringValue: 'Tutto ok');
@@ -1258,7 +1291,7 @@ void main() {
       await tester.pumpWidget(_buildView(db: db));
       await tester.pumpAndSettle();
 
-      expect(find.text('Rapportino'), findsOneWidget);
+      expect(find.text('Rapporto'), findsOneWidget);
       final hero = find.byType(DetailHero);
       expect(
         find.descendant(of: hero, matching: find.text('Manutenzione straordinaria')),
