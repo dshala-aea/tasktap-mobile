@@ -151,6 +151,7 @@ void main() {
     String? assignedUserId,
     String? agentId,
     DateTime? createdAt,
+    String? description,
   }) async {
     await db
         .into(db.tickets)
@@ -168,6 +169,7 @@ void main() {
             priority: Value(priority),
             assignedUserId: Value(assignedUserId),
             agentId: Value(agentId),
+            description: Value(description),
           ),
         );
   }
@@ -322,6 +324,24 @@ void main() {
       await tester.enterText(find.byType(TextField).first, '#000123');
       await tester.pumpAndSettle();
       expect(find.text('Perdita idrica'), findsOneWidget);
+      await disposeScreen(tester);
+    });
+
+    testWidgets('search matches the ticket description', (tester) async {
+      await seedStatus(1, 'Aperto');
+      await seedTicket(
+        id: 't1',
+        title: 'Perdita idrica',
+        description: 'Sostituzione valvola di ingresso',
+      );
+      await seedTicket(id: 't2', title: 'Manutenzione caldaia');
+      await pump(tester);
+
+      await tester.enterText(find.byType(TextField).first, 'valvola');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Perdita idrica'), findsOneWidget);
+      expect(find.text('Manutenzione caldaia'), findsNothing);
       await disposeScreen(tester);
     });
 
