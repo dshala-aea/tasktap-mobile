@@ -217,7 +217,7 @@ void main() {
       await tester.pumpWidget(_buildForm(db: db, reportId: reportId));
       await tester.pumpAndSettle();
 
-      expect(find.text('0 di 4'), findsOneWidget);
+      expect(find.text('1 di 4'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -228,7 +228,7 @@ void main() {
       await tester.pumpWidget(_buildForm(db: db, reportId: reportId));
       await tester.pumpAndSettle();
 
-      expect(find.text('1 di 4'), findsOneWidget);
+      expect(find.text('2 di 4'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -239,7 +239,7 @@ void main() {
       await tester.pumpWidget(_buildForm(db: db, reportId: reportId));
       await tester.pumpAndSettle();
 
-      expect(find.text('0 di 4'), findsOneWidget);
+      expect(find.text('1 di 4'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
