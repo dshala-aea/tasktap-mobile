@@ -70,15 +70,15 @@ ProviderContainer _buildContainer({
   return container;
 }
 
-Widget _buildStep(ProviderContainer container) {
+Widget _buildStep(ProviderContainer container, {bool attachmentsOnly = false}) {
   return UncontrolledProviderScope(
     container: container,
-    child: const MaterialApp(
+    child: MaterialApp(
       // StepMaterialiFold no longer bounds its own height — it now sits inside the compartment
       // sheet's ambient SingleChildScrollView (see openCompartmentSheet), so tests host it the
       // same way rather than a bare, height-bounded Scaffold body.
       home: Scaffold(
-        body: SingleChildScrollView(child: StepMaterialiFold(reportId: _reportId)),
+        body: SingleChildScrollView(child: StepMaterialiFold(reportId: _reportId, attachmentsOnly: attachmentsOnly)),
       ),
     ),
   );
@@ -775,7 +775,7 @@ void main() {
     testWidgets('offers a Documento (PDF) option next to Galleria/Fotocamera', (tester) async {
       final container = _buildContainer(db: db, ticketId: null);
       addTearDown(container.dispose);
-      await tester.pumpWidget(_buildStep(container));
+      await tester.pumpWidget(_buildStep(container, attachmentsOnly: true));
       await tester.pumpAndSettle();
 
       expect(find.text('Galleria'), findsOneWidget);
@@ -786,7 +786,7 @@ void main() {
     testWidgets('a non-image allegato renders a document tile, not a broken image', (tester) async {
       final container = _buildContainer(db: db, ticketId: null);
       addTearDown(container.dispose);
-      await tester.pumpWidget(_buildStep(container));
+      await tester.pumpWidget(_buildStep(container, attachmentsOnly: true));
       await tester.pumpAndSettle();
 
       await container

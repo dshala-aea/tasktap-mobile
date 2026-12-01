@@ -41,15 +41,20 @@ import 'package:tasktap_mobile/core/theme/app_spacing.dart';
 // ══════════════════════════════════════════════════════════════════════════════
 
 class StepMaterialiFold extends ConsumerWidget {
-  const StepMaterialiFold({super.key, required this.reportId});
+  const StepMaterialiFold({super.key, required this.reportId, this.attachmentsOnly = false});
 
   final String reportId;
+
+  /// When true this widget renders only the photo/PDF attachment section.
+  final bool attachmentsOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(reportEditorProvider(reportId));
     final notifier = ref.read(reportEditorProvider(reportId).notifier);
-    final photos = state.allegatoRows.where((a) => !a.isSignature).toList();
+    if (attachmentsOnly) {
+      return _buildAttachments(context, ref, state, notifier);
+    }
 
     // A Column, not a ListView: this sits inside the compartment sheet's own ambient
     // SingleChildScrollView now, not a screen-height-bounded Expanded body — an inner scrollable
@@ -133,6 +138,28 @@ class StepMaterialiFold extends ConsumerWidget {
           // materials-picking and photo capture. Densest screen in the rapportino, on the one
           // task where a mis-tap has real cost; splitting it was the fix, not just a nice-to-have.
 
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAttachments(
+    BuildContext context,
+    WidgetRef ref,
+    ReportEditorState state,
+    ReportEditorNotifier notifier,
+  ) {
+    final photos = state.allegatoRows.where((a) => !a.isSignature).toList();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.pagePadding,
+        AppSpacing.base,
+        AppSpacing.pagePadding,
+        AppSpacing.xl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           // ── Foto / Allegati sub-section ────────────────────────────────────
           StepLabel(title: 'Foto / Allegati (${photos.length})'),
           const SizedBox(height: 8),
@@ -406,47 +433,52 @@ class _MaterialeQtyStepperState extends ConsumerState<_MaterialeQtyStepper> {
 
     return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base, vertical: 10),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(LucideIcons.package, size: 18, color: context.colors.inkMuted),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  displayName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                    color: context.colors.ink,
-                  ),
-                ),
-                if (row.unitOfMeasure != null)
-                  Text(
-                    row.unitOfMeasure!,
-                    style: TextStyle(color: context.colors.inkMuted, fontSize: 11),
-                  ),
-                if (row.notes?.isNotEmpty ?? false)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      row.notes!,
+          Row(
+            children: [
+              Icon(LucideIcons.package, size: 18, color: context.colors.inkMuted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      displayName,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: context.colors.inkMuted, fontSize: 11),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                        color: context.colors.ink,
+                      ),
                     ),
-                  ),
-              ],
-            ),
+                    if (row.unitOfMeasure != null)
+                      Text(
+                        row.unitOfMeasure!,
+                        style: TextStyle(color: context.colors.inkMuted, fontSize: 11),
+                      ),
+                    if (row.notes?.isNotEmpty ?? false)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          row.notes!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: context.colors.inkMuted, fontSize: 11),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          // − [typeable qty] + — the field takes the numeric keyboard and decimals; the buttons
-          // remain for quick whole-unit adjustments.
+          const SizedBox(height: 6),
           Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
+              // − [typeable qty] + — the field takes the numeric keyboard and decimals; the buttons
+              // remain for quick whole-unit adjustments.
               QtyStepButton(
                 icon: LucideIcons.minus,
                 label: 'Diminuisci quantità',
@@ -480,26 +512,26 @@ class _MaterialeQtyStepperState extends ConsumerState<_MaterialeQtyStepper> {
                 label: 'Aumenta quantità',
                 onTap: () => widget.onQtyChanged(row.quantity + 1),
               ),
+              const Spacer(),
+              IconButton(
+                icon: Icon(
+                  LucideIcons.fileText,
+                  size: 18,
+                  color: (row.notes?.isNotEmpty ?? false)
+                      ? context.colors.accent
+                      : context.colors.inkMuted,
+                ),
+                tooltip: 'Nota materiale',
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
+                onPressed: _editNote,
+              ),
+              IconButton(
+                icon: Icon(LucideIcons.trash2, color: context.colors.red, size: 18),
+                tooltip: 'Rimuovi materiale',
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                onPressed: widget.onRemove,
+              ),
             ],
-          ),
-          const SizedBox(width: 4),
-          IconButton(
-            icon: Icon(
-              LucideIcons.fileText,
-              size: 18,
-              color: (row.notes?.isNotEmpty ?? false)
-                  ? context.colors.accent
-                  : context.colors.inkMuted,
-            ),
-            tooltip: 'Nota materiale',
-            constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
-            onPressed: _editNote,
-          ),
-          IconButton(
-            icon: Icon(LucideIcons.trash2, color: context.colors.red, size: 18),
-            tooltip: 'Rimuovi materiale',
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            onPressed: widget.onRemove,
           ),
         ],
       ),
