@@ -18,6 +18,7 @@ import '../checklist/checklist_providers.dart';
 import '../ticket/ticket_detail_api_client.dart' show flattenTicketControls;
 import 'ai_draft_action.dart';
 import 'ai_draft_feed_card.dart';
+import 'steps/step_allegati.dart';
 import 'steps/step_dettagli.dart';
 import 'steps/step_materiali_fold.dart';
 import 'steps/step_ore.dart';
@@ -317,6 +318,15 @@ class _RapportinoFormScreenState extends ConsumerState<RapportinoFormScreen> {
                         content: StepRiepilogo(reportId: reportId),
                       ),
                     ),
+
+                    const SizedBox(height: AppSpacing.sm),
+                    _AllegatiRow(
+                      onTap: () => openCompartmentSheet(
+                        context,
+                        label: 'Allegati',
+                        content: StepAllegati(reportId: reportId),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -488,6 +498,38 @@ class _StrumentiRow extends StatelessWidget {
             Text(
               count == 0 ? 'Nessuno' : '$count selezionat${count == 1 ? 'o' : 'i'}',
               style: TextStyle(fontSize: 12, color: c.inkMuted),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Icon(LucideIcons.chevronRight, size: 16, color: c.inkMuted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+class _AllegatiRow extends StatelessWidget {
+  const _AllegatiRow({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return AppCard.pressable(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 40),
+        child: Row(
+          children: [
+            Icon(LucideIcons.paperclip, size: 20, color: c.ink),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                'Allegati',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: c.ink),
+              ),
             ),
             const SizedBox(width: AppSpacing.xs),
             Icon(LucideIcons.chevronRight, size: 16, color: c.inkMuted),

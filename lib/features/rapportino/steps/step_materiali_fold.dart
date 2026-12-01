@@ -41,15 +41,20 @@ import 'package:tasktap_mobile/core/theme/app_spacing.dart';
 // ══════════════════════════════════════════════════════════════════════════════
 
 class StepMaterialiFold extends ConsumerWidget {
-  const StepMaterialiFold({super.key, required this.reportId});
+  const StepMaterialiFold({super.key, required this.reportId, this.attachmentsOnly = false});
 
   final String reportId;
+
+  /// When true this widget renders only the photo/PDF attachment section.
+  final bool attachmentsOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(reportEditorProvider(reportId));
     final notifier = ref.read(reportEditorProvider(reportId).notifier);
-    final photos = state.allegatoRows.where((a) => !a.isSignature).toList();
+    if (attachmentsOnly) {
+      return _buildAttachments(context, ref, state, notifier);
+    }
 
     // A Column, not a ListView: this sits inside the compartment sheet's own ambient
     // SingleChildScrollView now, not a screen-height-bounded Expanded body — an inner scrollable
@@ -133,6 +138,28 @@ class StepMaterialiFold extends ConsumerWidget {
           // materials-picking and photo capture. Densest screen in the rapportino, on the one
           // task where a mis-tap has real cost; splitting it was the fix, not just a nice-to-have.
 
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAttachments(
+    BuildContext context,
+    WidgetRef ref,
+    ReportEditorState state,
+    ReportEditorNotifier notifier,
+  ) {
+    final photos = state.allegatoRows.where((a) => !a.isSignature).toList();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.pagePadding,
+        AppSpacing.base,
+        AppSpacing.pagePadding,
+        AppSpacing.xl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           // ── Foto / Allegati sub-section ────────────────────────────────────
           StepLabel(title: 'Foto / Allegati (${photos.length})'),
           const SizedBox(height: 8),

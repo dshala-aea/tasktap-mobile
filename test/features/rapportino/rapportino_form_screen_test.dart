@@ -165,6 +165,7 @@ void main() {
       expect(find.text('Dettagli'), findsOneWidget);
       expect(find.text('Ore'), findsOneWidget);
       expect(find.text('Materiali'), findsOneWidget);
+      expect(find.text('Allegati'), findsOneWidget);
       expect(find.text('Rivedi e invia'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
