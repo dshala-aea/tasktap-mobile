@@ -79,6 +79,23 @@ class GeneraScheduleResult {
   final String message;
 }
 
+/// A customer that a create request may duplicate, as returned by the backend check.
+class CustomerDuplicateMatch {
+  const CustomerDuplicateMatch({
+    required this.id,
+    required this.companyName,
+    required this.taxId,
+    required this.isActive,
+    required this.reason,
+  });
+
+  final String id;
+  final String companyName;
+  final String? taxId;
+  final bool isActive;
+  final String reason;
+}
+
 class AdminApiClient {
   AdminApiClient(this._dio);
   final Dio _dio;
@@ -115,6 +132,30 @@ class AdminApiClient {
       },
     );
     return res.data!['id'] as String;
+  }
+
+  Future<List<CustomerDuplicateMatch>> checkCustomerDuplicates({
+    String? taxId,
+    String? companyName,
+  }) async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/api/customers/duplicate-check',
+      queryParameters: {
+        if (taxId != null && taxId.isNotEmpty) 'taxId': taxId,
+        if (companyName != null && companyName.isNotEmpty) 'companyName': companyName,
+      },
+    );
+    final raw = (res.data?['matches'] as List?) ?? const [];
+    return [
+      for (final m in raw.cast<Map<String, dynamic>>())
+        CustomerDuplicateMatch(
+          id: m['id'] as String,
+          companyName: m['companyName'] as String,
+          taxId: m['taxId'] as String?,
+          isActive: m['isActive'] as bool? ?? true,
+          reason: m['reason'] as String,
+        ),
+    ];
   }
 
   Future<void> updateCustomer(

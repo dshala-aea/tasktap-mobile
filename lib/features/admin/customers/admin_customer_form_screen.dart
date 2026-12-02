@@ -124,9 +124,29 @@ class _AdminCustomerFormScreenState extends ConsumerState<AdminCustomerFormScree
           isActive: _isActive,
         );
       } else {
+        final taxId = _taxIdCtrl.text.trim();
+        final companyName = _companyNameCtrl.text.trim();
+        if (taxId.isNotEmpty || companyName.isNotEmpty) {
+          try {
+            final matches = await client.checkCustomerDuplicates(
+              taxId: taxId,
+              companyName: companyName,
+            );
+            if (matches.isNotEmpty) {
+              // Stop the button spinner while asking: the form is not submitting, and an
+              // animating spinner behind the dialog would never let the frame settle.
+              if (mounted) setState(() => _isSubmitting = false);
+              final proceed = await _confirmDuplicate(matches);
+              if (!proceed) return;
+              if (mounted) setState(() => _isSubmitting = true);
+            }
+          } catch (_) {
+            // Fail open: a check that cannot run must never block creating the customer.
+          }
+        }
         await client.createCustomer(
-          companyName: _companyNameCtrl.text.trim(),
-          taxId: _taxIdCtrl.text.trim(),
+          companyName: companyName,
+          taxId: taxId,
           contactPerson: _contactPersonCtrl.text.trim(),
           phone: _phoneCtrl.text.trim(),
           email: _emailCtrl.text.trim(),
@@ -155,6 +175,57 @@ class _AdminCustomerFormScreenState extends ConsumerState<AdminCustomerFormScree
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
+  }
+
+  /// Non-blocking duplicate warning: returns true when the user chose "Crea comunque".
+  Future<bool> _confirmDuplicate(List<CustomerDuplicateMatch> matches) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Possibile cliente esistente'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Esiste già un cliente con la stessa P.IVA o ragione sociale. '
+              'Puoi crearne comunque uno nuovo.',
+            ),
+            const SizedBox(height: 12),
+            for (final match in matches)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      match.companyName,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      match.taxId != null && match.taxId!.isNotEmpty
+                          ? 'P.IVA ${match.taxId}'
+                          : 'P.IVA non indicata',
+                    ),
+                    if (!match.isActive) const Text('disattivato'),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Annulla'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Crea comunque'),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
   }
 
   @override
