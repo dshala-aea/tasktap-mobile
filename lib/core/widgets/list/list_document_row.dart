@@ -14,9 +14,10 @@ import 'list_models.dart';
 /// lines and the two muted lines to one, all with an ellipsis. The stamp always carries text
 /// (and `StatusStamp` supplies its own semantic label).
 class ListDocumentRow extends StatelessWidget {
-  const ListDocumentRow({super.key, required this.data});
+  const ListDocumentRow({super.key, required this.data, this.titleMaxLines = 2});
 
   final ListRowData data;
+  final int? titleMaxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -46,8 +47,8 @@ class ListDocumentRow extends StatelessWidget {
                     Expanded(
                       child: Text(
                         data.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: titleMaxLines,
+                        overflow: titleMaxLines == null ? null : TextOverflow.ellipsis,
                         style: AppTextStyles.bodySmall.copyWith(
                           fontSize: 11.5,
                           height: 1.25,
