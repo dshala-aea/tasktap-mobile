@@ -1310,4 +1310,50 @@ void main() {
       expect(body['tags'], ['urgente', 'garanzia']);
     });
   });
+
+  group('checkCustomerDuplicates', () {
+    test('parses matches from the duplicate-check response', () async {
+      when(
+        () => mockDio.get<Map<String, dynamic>>(
+          '/api/customers/duplicate-check',
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenAnswer(
+        (_) async => _okResponse({
+          'matches': [
+            {
+              'id': 'c1',
+              'companyName': 'Rossi Srl',
+              'taxId': '01234567890',
+              'isActive': true,
+              'reason': 'taxId',
+            },
+          ],
+        }, '/api/customers/duplicate-check'),
+      );
+
+      final matches = await client.checkCustomerDuplicates(
+        taxId: '01234567890',
+        companyName: 'Rossi Srl',
+      );
+
+      expect(matches, hasLength(1));
+      expect(matches.single.id, 'c1');
+      expect(matches.single.companyName, 'Rossi Srl');
+      expect(matches.single.reason, 'taxId');
+    });
+
+    test('returns empty when the response has no matches', () async {
+      when(
+        () => mockDio.get<Map<String, dynamic>>(
+          '/api/customers/duplicate-check',
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenAnswer((_) async => _okResponse({}, '/api/customers/duplicate-check'));
+
+      final matches = await client.checkCustomerDuplicates(taxId: '0123');
+
+      expect(matches, isEmpty);
+    });
+  });
 }

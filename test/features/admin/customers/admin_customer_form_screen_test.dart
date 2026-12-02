@@ -129,4 +129,114 @@ void main() {
       await teardown(tester);
     });
   });
+
+  group('AdminCustomerFormScreen — duplicate warning', () {
+    void stubCreate() {
+      when(
+        () => mockDio.post<Map<String, dynamic>>(
+          '/api/customers',
+          data: any(named: 'data'),
+        ),
+      ).thenAnswer((_) async => _okResponse({'id': 'new-1'}, '/api/customers'));
+    }
+
+    void stubDuplicates(List<Map<String, dynamic>> matches) {
+      when(
+        () => mockDio.get<Map<String, dynamic>>(
+          '/api/customers/duplicate-check',
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenAnswer(
+        (_) async => _okResponse({'matches': matches}, '/api/customers/duplicate-check'),
+      );
+    }
+
+    const match = {
+      'id': 'c1',
+      'companyName': 'Acme Srl',
+      'taxId': '01234567890',
+      'isActive': true,
+      'reason': 'taxId',
+    };
+
+    Future<void> fillAndSubmit(WidgetTester tester) async {
+      await pump(tester, const AdminCustomerFormScreen());
+      await tester.enterText(find.byType(TextField).first, 'Acme');
+      await tester.tap(find.text('Crea cliente'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows the warning and creates anyway', (tester) async {
+      stubCreate();
+      stubDuplicates([match]);
+
+      await fillAndSubmit(tester);
+
+      expect(find.text('Possibile cliente esistente'), findsOneWidget);
+      expect(find.text('Acme Srl'), findsOneWidget);
+
+      await tester.tap(find.text('Crea comunque'));
+      await tester.pumpAndSettle();
+
+      verify(
+        () => mockDio.post<Map<String, dynamic>>('/api/customers', data: any(named: 'data')),
+      ).called(1);
+      await teardown(tester);
+    });
+
+    testWidgets('cancelling the warning creates nothing', (tester) async {
+      stubCreate();
+      stubDuplicates([match]);
+
+      await fillAndSubmit(tester);
+
+      expect(find.text('Possibile cliente esistente'), findsOneWidget);
+      await tester.tap(find.text('Annulla'));
+      await tester.pumpAndSettle();
+
+      verifyNever(
+        () => mockDio.post<Map<String, dynamic>>('/api/customers', data: any(named: 'data')),
+      );
+      // The form is not stuck: the submit button is enabled again.
+      final button = tester.widget<AppButton>(
+        find.widgetWithText(AppButton, 'Crea cliente'),
+      );
+      expect(button.onPressed != null, isTrue);
+      await teardown(tester);
+    });
+
+    testWidgets('creates directly when no duplicate', (tester) async {
+      stubCreate();
+      stubDuplicates([]);
+
+      await fillAndSubmit(tester);
+
+      expect(find.text('Possibile cliente esistente'), findsNothing);
+      verify(
+        () => mockDio.post<Map<String, dynamic>>('/api/customers', data: any(named: 'data')),
+      ).called(1);
+      await teardown(tester);
+    });
+
+    testWidgets('fails open when the check errors', (tester) async {
+      stubCreate();
+      when(
+        () => mockDio.get<Map<String, dynamic>>(
+          '/api/customers/duplicate-check',
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenThrow(
+        DioException(
+          requestOptions: RequestOptions(path: '/api/customers/duplicate-check'),
+        ),
+      );
+
+      await fillAndSubmit(tester);
+
+      verify(
+        () => mockDio.post<Map<String, dynamic>>('/api/customers', data: any(named: 'data')),
+      ).called(1);
+      await teardown(tester);
+    });
+  });
 }
