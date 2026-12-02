@@ -268,6 +268,7 @@ class _TicketListBody extends ConsumerWidget {
       final technician = technicianNameOf(t) ?? '';
       final reference = ticketReference(t.numero) ?? '';
       return t.title.toLowerCase().contains(search) ||
+          (t.description?.toLowerCase().contains(search) ?? false) ||
           t.id.toLowerCase().contains(search) ||
           reference.toLowerCase().contains(search) ||
           customer.toLowerCase().contains(search) ||
@@ -390,7 +391,7 @@ class _TicketListBody extends ConsumerWidget {
           : null,
       banner: const OfflineSyncBanner(),
       searchController: searchCtrl,
-      searchHint: 'Cerca ticket, cliente, sede o numero…',
+      searchHint: 'Cerca ticket, cliente, sede, numero o descrizione…',
       onSearchChanged: onQueryChanged,
       filters: const [
         ListFilterChipData(label: 'Tutti', id: 'tutti'),
