@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 
 import '../../core/auth/access.dart';
+import '../../core/i18n/domain_lexicon.dart';
+import '../../l10n/app_localizations.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_rack.dart';
@@ -78,6 +80,7 @@ class AltroHubScreen extends ConsumerWidget {
                 delegate: SliverChildListDelegate(
                   _buildGestioneTiles(
                     context,
+                    ref,
                     ref.watch(cachedEntitlementProvider).value,
                   ),
                 ),
@@ -117,8 +120,11 @@ class AltroHubScreen extends ConsumerWidget {
   /// will refuse. Fail-closed when no entitlement is cached, like `CapabilityGate`.
   List<Widget> _buildGestioneTiles(
     BuildContext context,
+    WidgetRef ref,
     Entitlement? entitlement,
   ) {
+    final l10n = AppLocalizations.of(context)!;
+    final domain = ref.watch(domainLexiconProvider);
     final tiles =
         <
           ({
@@ -131,7 +137,7 @@ class AltroHubScreen extends ConsumerWidget {
         >[
           (
             icon: LucideIcons.clipboardList,
-            label: 'Interventi',
+            label: l10n.navInterventi(domain.interventi),
             module: 'interventi',
             capability: null,
             // Pushed, not `go`: the ticket list is a root-level route now, so the shell branch this
@@ -140,7 +146,7 @@ class AltroHubScreen extends ConsumerWidget {
           ),
           (
             icon: LucideIcons.users,
-            label: 'Clienti',
+            label: l10n.navClienti(domain.clienti),
             module: 'clienti',
             capability: 'clienti.customer.read',
             onTap: () => context.push(AppRoutes.altroClienti),
@@ -148,14 +154,14 @@ class AltroHubScreen extends ConsumerWidget {
           // Sedi are customer sites: the same always-on module, not one of its own.
           (
             icon: LucideIcons.mapPin,
-            label: 'Sedi',
+            label: l10n.navSedi(domain.sedi),
             module: 'clienti',
             capability: 'clienti.location.read',
             onTap: () => context.push('/altro/sedi'),
           ),
           (
             icon: LucideIcons.hardHat,
-            label: 'Cantieri',
+            label: l10n.navCantieri(domain.cantieri),
             module: 'cantieri',
             capability: null,
             // The technician-scoped Cantieri tab (with "Timbrato oggi" badges and proper
@@ -164,21 +170,21 @@ class AltroHubScreen extends ConsumerWidget {
           ),
           (
             icon: LucideIcons.package,
-            label: 'Asset',
+            label: l10n.navAsset(domain.asset),
             module: 'prodotti',
             capability: null,
             onTap: () => context.push('/altro/prodotti'),
           ),
           (
             icon: LucideIcons.warehouse,
-            label: 'Magazzino',
+            label: l10n.navMagazzino(domain.magazzino),
             module: 'magazzino',
             capability: 'magazzino.article.read',
             onTap: () => context.push(AppRoutes.altroMagazzino),
           ),
           (
             icon: LucideIcons.fileSignature,
-            label: 'Contratti',
+            label: l10n.navContratti(domain.contratti),
             module: 'contratti',
             capability: 'contratti.contract.read',
             onTap: () => context.push('/altro/contratti'),
@@ -186,21 +192,21 @@ class AltroHubScreen extends ConsumerWidget {
           // Squadre is crew management — the always-on `team` module.
           (
             icon: LucideIcons.users2,
-            label: 'Squadre',
+            label: l10n.navSquadre(domain.squadre),
             module: 'team',
             capability: 'team.squadra.read',
             onTap: () => context.push('/altro/squadre'),
           ),
           (
             icon: LucideIcons.calendarDays,
-            label: 'Pianificazioni',
+            label: l10n.navPianificazioni(domain.pianificazioni),
             module: 'pianificazione',
             capability: 'pianificazione.schedule.read',
             onTap: () => context.push('/altro/pianificazioni'),
           ),
           (
             icon: LucideIcons.calendarX,
-            label: 'Ferie e Permessi',
+            label: l10n.navFeriePermessi(domain.ferie),
             module: 'presenze',
             capability: null,
             onTap: () => context.push(AppRoutes.altroFerie),
@@ -209,7 +215,7 @@ class AltroHubScreen extends ConsumerWidget {
           // day, not a timesheet entry, so it belongs beside the absences rather than under Timbra.
           (
             icon: LucideIcons.laptop,
-            label: 'Smart working',
+            label: l10n.navSmartWorking,
             module: 'presenze',
             capability: null,
             onTap: () => context.push(AppRoutes.altroSmartWorking),
@@ -217,7 +223,7 @@ class AltroHubScreen extends ConsumerWidget {
           // Trasferta (travel time recognised as worked time) sits beside the other presenze requests.
           (
             icon: LucideIcons.mapPin,
-            label: 'Trasferta',
+            label: l10n.navTrasferta,
             module: 'presenze',
             capability: null,
             onTap: () => context.push(AppRoutes.altroTrasferta),
@@ -237,7 +243,7 @@ class AltroHubScreen extends ConsumerWidget {
       if (canApprove)
         AppCompartmentTile(
           icon: LucideIcons.clipboardCheck,
-          label: 'Approvazioni',
+          label: l10n.navApprovazioni,
           onTap: () => context.push(AppRoutes.altroApprovazioni),
         ),
     ];

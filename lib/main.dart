@@ -6,6 +6,7 @@ import 'firebase_options.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n/app_localizations.dart';
 import 'core/location/location_service.dart';
 import 'core/security/biometric_lock.dart';
 import 'data/sync/sync_service.dart';
@@ -347,6 +348,9 @@ class _TaskTapAppState extends ConsumerState<TaskTapApp> {
       darkTheme: buildAppTheme(brightness: Brightness.dark, accent: accent),
       themeMode: darkTheme ? ThemeMode.dark : ThemeMode.light,
       routerConfig: _router,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('it'),
       // Inside MaterialApp via `builder`, not around it: the lock needs the theme and the
       // Directionality, and wrapping outside would also cover the navigator the router owns.
       //

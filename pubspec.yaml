@@ -10,6 +10,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
 
   cupertino_icons: ^2.0.0
 
@@ -187,6 +189,7 @@ flutter_native_splash:
     image: "assets/icons/tasktap_icon.png"
 
 flutter:
+  generate: true
   uses-material-design: true
 
   assets:
