@@ -442,7 +442,7 @@ void main() {
       await disposeScreen(tester);
     });
 
-    testWidgets('long titles clamp to two lines instead of overflowing', (tester) async {
+    testWidgets('long titles show in full instead of clamping', (tester) async {
       await seedStatus(1, 'Aperto');
       const longTitle =
           'Manutenzione straordinaria dell’impianto idraulico completo con verifica '
@@ -451,8 +451,8 @@ void main() {
       await pump(tester);
 
       final text = tester.widget<Text>(find.text(longTitle));
-      expect(text.maxLines, 2);
-      expect(text.overflow, TextOverflow.ellipsis);
+      expect(text.maxLines == null, isTrue);
+      expect(text.overflow == null, isTrue);
       await disposeScreen(tester);
     });
 

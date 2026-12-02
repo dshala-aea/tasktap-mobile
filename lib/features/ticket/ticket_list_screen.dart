@@ -502,6 +502,7 @@ class _TicketRow extends StatelessWidget {
     final secondary = _joinNonEmpty([priorityLine, dueLine]);
 
     return ListDocumentRow(
+      titleMaxLines: null,
       data: ListRowData(
         title: ticket.title,
         meta: meta.isEmpty ? null : meta,
@@ -546,6 +547,7 @@ class _PendingTicketRow extends ConsumerWidget {
     };
 
     final row = ListDocumentRow(
+      titleMaxLines: null,
       data: ListRowData(
         title: ticket.title,
         meta: _pendingSubtitle(ticket, isRepairable: isRepairable),
