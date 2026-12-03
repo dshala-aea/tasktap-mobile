@@ -573,6 +573,60 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'\"{title}\" verrà eliminato definitivamente da questo dispositivo.'**
   String pendingDeleteMessage(String title);
+
+  /// No description provided for @newTicketRepairTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Correggi intervento'**
+  String get newTicketRepairTitle;
+
+  /// No description provided for @newTicketTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Nuovo intervento'**
+  String get newTicketTitle;
+
+  /// No description provided for @newTicketSubmitRepair.
+  ///
+  /// In it, this message translates to:
+  /// **'Salva correzione'**
+  String get newTicketSubmitRepair;
+
+  /// No description provided for @newTicketSubmit.
+  ///
+  /// In it, this message translates to:
+  /// **'Crea intervento'**
+  String get newTicketSubmit;
+
+  /// No description provided for @commonBack.
+  ///
+  /// In it, this message translates to:
+  /// **'Indietro'**
+  String get commonBack;
+
+  /// No description provided for @commonNext.
+  ///
+  /// In it, this message translates to:
+  /// **'Avanti'**
+  String get commonNext;
+
+  /// No description provided for @editTicketTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Modifica intervento'**
+  String get editTicketTitle;
+
+  /// No description provided for @commonSaving.
+  ///
+  /// In it, this message translates to:
+  /// **'Salvataggio…'**
+  String get commonSaving;
+
+  /// No description provided for @commonSave.
+  ///
+  /// In it, this message translates to:
+  /// **'Salva'**
+  String get commonSave;
 }
 
 class _AppLocalizationsDelegate

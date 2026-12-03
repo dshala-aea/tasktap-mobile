@@ -13,6 +13,8 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/localized_test_app.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tasktap_mobile/core/widgets/app_button.dart';
 import 'package:tasktap_mobile/data/api/dio_client.dart';
@@ -175,10 +177,11 @@ void main() {
   Widget buildLauncher() {
     return ProviderScope(retry: (_, _) => null, 
       overrides: [
+          domainLexiconTestOverride,
         appDatabaseProvider.overrideWithValue(db),
         dioProvider.overrideWithValue(mockDio),
       ],
-      child: MaterialApp(
+      child: localizedMaterialApp(
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(
