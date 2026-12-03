@@ -153,4 +153,48 @@ class AppLocalizationsIt extends AppLocalizations {
   String ticketListSummaryInProgress(int count) {
     return '$count in corso';
   }
+
+  @override
+  String get ticketDetailScreenTitle => 'Ticket';
+
+  @override
+  String get ticketDetailUnreadableTitle => 'Ticket non leggibile';
+
+  @override
+  String get ticketDetailUnreadableReason =>
+      'I dati salvati sul telefono non si aprono. Torna indietro e riprova; se continua, sincronizza dalla Dashboard.';
+
+  @override
+  String get ticketDetailNotFoundTitle => 'Ticket non trovato';
+
+  @override
+  String get ticketDetailNotFoundReason =>
+      'Il ticket richiesto non è disponibile in cache.';
+
+  @override
+  String get ticketDetailEdit => 'Modifica';
+
+  @override
+  String get ticketDetailAssign => 'Assegna';
+
+  @override
+  String get ticketDetailDelete => 'Elimina';
+
+  @override
+  String get ticketDetailSectionActivity => 'Attività';
+
+  @override
+  String get ticketDetailSectionSummary => 'Sintesi';
+
+  @override
+  String get ticketDetailSectionRelations => 'Relazioni';
+
+  @override
+  String get ticketDetailSectionAttachments => 'Allegati';
+
+  @override
+  String get ticketDetailSectionDocsMap => 'Documenti & mappa';
+
+  @override
+  String get ticketDetailOpen => 'Apri';
 }
