@@ -545,15 +545,17 @@ class _PendingTicketRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     final state = PendingTicketState.fromString(ticket.state);
     final isFailed = state == PendingTicketState.failed;
     final isSubmitting = state == PendingTicketState.submitting;
 
     final label = switch (state) {
-      PendingTicketState.pendingSync => 'In sospeso',
-      PendingTicketState.submitting => 'Invio',
-      PendingTicketState.failed => isRepairable ? 'Da correggere' : 'Non inviato',
-      PendingTicketState.submitted => 'Inviato',
+      PendingTicketState.pendingSync => l10n.pendingStatePending,
+      PendingTicketState.submitting => l10n.pendingStateSubmitting,
+      PendingTicketState.failed =>
+        isRepairable ? l10n.pendingStateFix : l10n.pendingStateNotSent,
+      PendingTicketState.submitted => l10n.pendingStateSent,
     };
     final tone = switch (state) {
       PendingTicketState.pendingSync => ListStatusTone.warn,
@@ -566,7 +568,7 @@ class _PendingTicketRow extends ConsumerWidget {
       titleMaxLines: null,
       data: ListRowData(
         title: ticket.title,
-        meta: _pendingSubtitle(ticket, isRepairable: isRepairable),
+        meta: _pendingSubtitle(ticket, l10n, isRepairable: isRepairable),
         status: label,
         statusTone: tone,
         leading: Icon(
@@ -592,7 +594,7 @@ class _PendingTicketRow extends ConsumerWidget {
                 // "Correggi", NOT "Riprova": a resend would carry the very id the server just
                 // refused, so this button could only fail again.
                 AppButton(
-                  label: 'Correggi',
+                  label: l10n.pendingActionFix,
                   size: AppButtonSize.sm,
                   fullWidth: false,
                   onPressed: () => Navigator.of(context).push(
@@ -601,7 +603,7 @@ class _PendingTicketRow extends ConsumerWidget {
                 )
               else if (isFailed)
                 AppButton(
-                  label: 'Riprova',
+                  label: l10n.pendingActionRetry,
                   size: AppButtonSize.sm,
                   fullWidth: false,
                   onPressed: () => ref.read(ticketCreationQueueProvider).retry(ticket.id),
@@ -613,7 +615,7 @@ class _PendingTicketRow extends ConsumerWidget {
               if (!isSubmitting)
                 IconButton(
                   icon: Icon(LucideIcons.trash2, size: 18, color: context.colors.inkMuted),
-                  tooltip: 'Elimina',
+                  tooltip: l10n.pendingActionDelete,
                   onPressed: () => _confirmDeletePendingTicket(context, ref, ticket),
                 ),
             ],
@@ -634,18 +636,18 @@ ListStatusTone? _toneForStatus(String statusName) {
   return statusName.trim().toLowerCase() == 'in attesa' ? ListStatusTone.warn : null;
 }
 
-String _pendingSubtitle(PendingTicket ticket, {required bool isRepairable}) {
+String _pendingSubtitle(PendingTicket ticket, AppLocalizations l10n, {required bool isRepairable}) {
   final state = PendingTicketState.fromString(ticket.state);
   return switch (state) {
-    PendingTicketState.pendingSync => 'In attesa di connessione — verrà inviato automaticamente',
-    PendingTicketState.submitting => 'Invio in corso…',
+    PendingTicketState.pendingSync => l10n.pendingSubtitlePending,
+    PendingTicketState.submitting => l10n.pendingSubtitleSubmitting,
     // A repairable row's stored message is the 404's own prose ("Non trovato sul server…"), which
     // says what went wrong but not what to do about it — the action beside it says that.
     PendingTicketState.failed =>
       isRepairable
-          ? 'Un riferimento non è più valido: correggi il ticket per inviarlo'
-          : 'Invio non riuscito: ${ticket.error ?? 'errore sconosciuto'}',
-    PendingTicketState.submitted => 'Inviato',
+          ? l10n.pendingSubtitleRepair
+          : l10n.pendingSubtitleFailed(ticket.error ?? 'errore sconosciuto'),
+    PendingTicketState.submitted => l10n.pendingSubtitleSent,
   };
 }
 
@@ -660,16 +662,17 @@ Future<void> _confirmDeletePendingTicket(
   WidgetRef ref,
   PendingTicket ticket,
 ) async {
+  final l10n = AppLocalizations.of(context)!;
   final confirmed = await confirmDeleteDialog(
     context,
-    title: 'Eliminare il ticket?',
-    message: '"${ticket.title}" verrà eliminato definitivamente da questo dispositivo.',
+    title: l10n.pendingDeleteTitle,
+    message: l10n.pendingDeleteMessage(ticket.title),
   );
   if (!confirmed || !context.mounted) return;
 
   await ref.read(ticketDeletionServiceProvider).deleteLocalOnly(ticket.id);
   if (context.mounted) {
-    showAppToast(context, message: 'Ticket eliminato', tone: ToastTone.success);
+    showAppToast(context, message: l10n.pendingDeletedToast, tone: ToastTone.success);
   }
 }
 

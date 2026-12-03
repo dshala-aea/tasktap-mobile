@@ -477,6 +477,102 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Chiusi'**
   String get ticketGroupClosed;
+
+  /// No description provided for @pendingStatePending.
+  ///
+  /// In it, this message translates to:
+  /// **'In sospeso'**
+  String get pendingStatePending;
+
+  /// No description provided for @pendingStateSubmitting.
+  ///
+  /// In it, this message translates to:
+  /// **'Invio'**
+  String get pendingStateSubmitting;
+
+  /// No description provided for @pendingStateFix.
+  ///
+  /// In it, this message translates to:
+  /// **'Da correggere'**
+  String get pendingStateFix;
+
+  /// No description provided for @pendingStateNotSent.
+  ///
+  /// In it, this message translates to:
+  /// **'Non inviato'**
+  String get pendingStateNotSent;
+
+  /// No description provided for @pendingStateSent.
+  ///
+  /// In it, this message translates to:
+  /// **'Inviato'**
+  String get pendingStateSent;
+
+  /// No description provided for @pendingSubtitlePending.
+  ///
+  /// In it, this message translates to:
+  /// **'In attesa di connessione — verrà inviato automaticamente'**
+  String get pendingSubtitlePending;
+
+  /// No description provided for @pendingSubtitleSubmitting.
+  ///
+  /// In it, this message translates to:
+  /// **'Invio in corso…'**
+  String get pendingSubtitleSubmitting;
+
+  /// No description provided for @pendingSubtitleRepair.
+  ///
+  /// In it, this message translates to:
+  /// **'Un riferimento non è più valido: correggi il ticket per inviarlo'**
+  String get pendingSubtitleRepair;
+
+  /// No description provided for @pendingSubtitleSent.
+  ///
+  /// In it, this message translates to:
+  /// **'Inviato'**
+  String get pendingSubtitleSent;
+
+  /// No description provided for @pendingActionFix.
+  ///
+  /// In it, this message translates to:
+  /// **'Correggi'**
+  String get pendingActionFix;
+
+  /// No description provided for @pendingActionRetry.
+  ///
+  /// In it, this message translates to:
+  /// **'Riprova'**
+  String get pendingActionRetry;
+
+  /// No description provided for @pendingActionDelete.
+  ///
+  /// In it, this message translates to:
+  /// **'Elimina'**
+  String get pendingActionDelete;
+
+  /// No description provided for @pendingDeleteTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Eliminare il ticket?'**
+  String get pendingDeleteTitle;
+
+  /// No description provided for @pendingDeletedToast.
+  ///
+  /// In it, this message translates to:
+  /// **'Ticket eliminato'**
+  String get pendingDeletedToast;
+
+  /// No description provided for @pendingSubtitleFailed.
+  ///
+  /// In it, this message translates to:
+  /// **'Invio non riuscito: {error}'**
+  String pendingSubtitleFailed(String error);
+
+  /// No description provided for @pendingDeleteMessage.
+  ///
+  /// In it, this message translates to:
+  /// **'\"{title}\" verrà eliminato definitivamente da questo dispositivo.'**
+  String pendingDeleteMessage(String title);
 }
 
 class _AppLocalizationsDelegate

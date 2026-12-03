@@ -235,4 +235,58 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get ticketGroupClosed => 'Chiusi';
+
+  @override
+  String get pendingStatePending => 'In sospeso';
+
+  @override
+  String get pendingStateSubmitting => 'Invio';
+
+  @override
+  String get pendingStateFix => 'Da correggere';
+
+  @override
+  String get pendingStateNotSent => 'Non inviato';
+
+  @override
+  String get pendingStateSent => 'Inviato';
+
+  @override
+  String get pendingSubtitlePending =>
+      'In attesa di connessione — verrà inviato automaticamente';
+
+  @override
+  String get pendingSubtitleSubmitting => 'Invio in corso…';
+
+  @override
+  String get pendingSubtitleRepair =>
+      'Un riferimento non è più valido: correggi il ticket per inviarlo';
+
+  @override
+  String get pendingSubtitleSent => 'Inviato';
+
+  @override
+  String get pendingActionFix => 'Correggi';
+
+  @override
+  String get pendingActionRetry => 'Riprova';
+
+  @override
+  String get pendingActionDelete => 'Elimina';
+
+  @override
+  String get pendingDeleteTitle => 'Eliminare il ticket?';
+
+  @override
+  String get pendingDeletedToast => 'Ticket eliminato';
+
+  @override
+  String pendingSubtitleFailed(String error) {
+    return 'Invio non riuscito: $error';
+  }
+
+  @override
+  String pendingDeleteMessage(String title) {
+    return '\"$title\" verrà eliminato definitivamente da questo dispositivo.';
+  }
 }

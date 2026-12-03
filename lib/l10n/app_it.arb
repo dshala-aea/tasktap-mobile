@@ -171,5 +171,35 @@
   "ticketGroupInProgress": "In corso",
   "ticketGroupOtherOpen": "Altri aperti",
   "ticketGroupWaiting": "In attesa",
-  "ticketGroupClosed": "Chiusi"
+  "ticketGroupClosed": "Chiusi",
+  "pendingStatePending": "In sospeso",
+  "pendingStateSubmitting": "Invio",
+  "pendingStateFix": "Da correggere",
+  "pendingStateNotSent": "Non inviato",
+  "pendingStateSent": "Inviato",
+  "pendingSubtitlePending": "In attesa di connessione — verrà inviato automaticamente",
+  "pendingSubtitleSubmitting": "Invio in corso…",
+  "pendingSubtitleRepair": "Un riferimento non è più valido: correggi il ticket per inviarlo",
+  "pendingSubtitleSent": "Inviato",
+  "pendingActionFix": "Correggi",
+  "pendingActionRetry": "Riprova",
+  "pendingActionDelete": "Elimina",
+  "pendingDeleteTitle": "Eliminare il ticket?",
+  "pendingDeletedToast": "Ticket eliminato",
+  "pendingSubtitleFailed": "Invio non riuscito: {error}",
+  "@pendingSubtitleFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "pendingDeleteMessage": "\"{title}\" verrà eliminato definitivamente da questo dispositivo.",
+  "@pendingDeleteMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  }
 }
