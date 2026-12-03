@@ -152,5 +152,19 @@
   "ticketDetailSectionRelations": "Relazioni",
   "ticketDetailSectionAttachments": "Allegati",
   "ticketDetailSectionDocsMap": "Documenti & mappa",
-  "ticketDetailOpen": "Apri"
+  "ticketDetailOpen": "Apri",
+  "ticketDetailUnassigned": "Non assegnato",
+  "ticketDetailAssignedTo": "Assegnato a {name}",
+  "@ticketDetailAssignedTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ticketDetailTabOre": "Ore",
+  "ticketDetailTabHistory": "Storico",
+  "ticketDetailTabDetails": "Dettagli",
+  "ticketDetailTabNeeds": "Fabbisogno",
+  "ticketDetailTabReport": "Report"
 }

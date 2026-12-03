@@ -58,6 +58,7 @@ import 'ticket_workflow_api_client.dart';
 import 'package:uuid/uuid.dart';
 import 'package:tasktap_mobile/core/theme/app_palette.dart';
 import 'package:tasktap_mobile/core/theme/app_spacing.dart';
+import '../../core/i18n/domain_lexicon.dart';
 import '../../l10n/app_localizations.dart';
 
 class TicketDetailScreen extends ConsumerStatefulWidget {
@@ -120,6 +121,7 @@ class _TicketDetailBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final domain = ref.watch(domainLexiconProvider);
     final statusName = statusMap[ticket.statusId] ?? '';
     final typeName = typeMap[ticket.typeId] ?? '';
     final entitlement = ref.watch(cachedEntitlementProvider).value;
@@ -229,15 +231,15 @@ class _TicketDetailBody extends ConsumerWidget {
     // the mockup's Sintesi grid reads: customer, site, technician, then the commercial links.
     final synthesisFacts = [
       DetailFact(
-        label: 'Cliente',
+        label: domain.term('cliente').singular,
         value: customerName,
         onTap: () => context.push(AppRoutes.clientiDetail(ticket.customerId)),
       ),
-      DetailFact(label: 'Sede', value: locationName),
-      DetailFact(label: 'Tecnico', value: tecnicoLabel),
+      DetailFact(label: domain.term('sede').singular, value: locationName),
+      DetailFact(label: domain.term('tecnico').singular, value: tecnicoLabel),
       if (commessaLabel != null)
         DetailFact(
-          label: 'Commessa',
+          label: domain.term('commessa').singular,
           value: commessaLabel,
           onTap: commessaId == null || !canReadCommessa
               ? null
@@ -245,7 +247,7 @@ class _TicketDetailBody extends ConsumerWidget {
         ),
       if (contractLabel != null)
         DetailFact(
-          label: 'Contratto',
+          label: domain.term('contratto').singular,
           value: contractLabel,
           onTap: () => _showContractSummarySheet(context, contractId!),
         ),
@@ -295,7 +297,7 @@ class _TicketDetailBody extends ConsumerWidget {
         // Who and where, two lines, under the title; the labelled fields live in Sintesi.
         subtitle:
             '$customerName · $locationName${locationAddress.isEmpty ? '' : ', $locationAddress'}\n'
-            '${assignedId == null ? 'Non assegnato' : 'Assegnato a $tecnicoLabel'}',
+            '${assignedId == null ? l10n.ticketDetailUnassigned : l10n.ticketDetailAssignedTo(tecnicoLabel)}',
         status: DetailStatus(label: statusName),
         heroCopy: runningWorklog == null
             ? null
@@ -430,7 +432,7 @@ class _TicketDetailBody extends ConsumerWidget {
               // compartments below already read. The compartments keep the full detail.
               _TicketActivityTimeline(ticketId: ticket.id),
               _TicketCompartmentGrid(
-                labels: const ['Ore', 'Storico'],
+                labels: [l10n.ticketDetailTabOre, l10n.ticketDetailTabHistory],
                 contentBuilder: compartmentContent,
               ),
             ],
@@ -445,7 +447,7 @@ class _TicketDetailBody extends ConsumerWidget {
               DetailFactsGrid(facts: synthesisFacts),
               const SizedBox(height: AppSpacing.base),
               _TicketCompartmentGrid(
-                labels: const ['Dettagli'],
+                labels: [l10n.ticketDetailTabDetails],
                 contentBuilder: compartmentContent,
               ),
             ],
@@ -483,7 +485,7 @@ class _TicketDetailBody extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.md),
               ],
               _TicketCompartmentGrid(
-                labels: const ['Pianificazioni', 'Fabbisogno', 'Asset'],
+                labels: [domain.term('pianificazione').plural, l10n.ticketDetailTabNeeds, domain.term('asset').plural],
                 contentBuilder: compartmentContent,
               ),
             ],
@@ -524,7 +526,7 @@ class _TicketDetailBody extends ConsumerWidget {
                   ),
                 ),
               _TicketCompartmentGrid(
-                labels: const ['Report', 'Controllo'],
+                labels: [l10n.ticketDetailTabReport, domain.term('controllo').singular],
                 contentBuilder: compartmentContent,
               ),
               SizedBox(height: context.fabSafeBottom),
