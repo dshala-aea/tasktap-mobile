@@ -18,7 +18,7 @@ const Map<String, DomainTerm> domainTermDefaults = {
   'pianificazione': DomainTerm('Pianificazione', 'Pianificazioni'),
   'cantiere': DomainTerm('Cantiere', 'Cantieri'),
   'squadra': DomainTerm('Squadra', 'Squadre'),
-  'tecnico': DomainTerm('Tecnico', 'Tecnici'),
+  'tecnico': DomainTerm('Operatore', 'Operatori'),
   'controllo': DomainTerm('Controllo', 'Controlli'),
   'strumento': DomainTerm('Strumento', 'Strumenti'),
   'cliente': DomainTerm('Cliente', 'Clienti'),
