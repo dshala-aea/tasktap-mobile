@@ -87,7 +87,7 @@
   "navReports": "Reports",
   "navCalendario": "Calendario",
   "navAltro": "Altro",
-  "ticketListTitle": "Ticket",
+  "ticketListTitle": "Intervento",
   "ticketListSubtitle": "Il lavoro aperto adesso, non l’archivio degli {interventi}.",
   "@ticketListSubtitle": {
     "placeholders": {
@@ -96,7 +96,7 @@
       }
     }
   },
-  "ticketListSearchHint": "Cerca ticket, {cliente}, {sede}, numero o descrizione…",
+  "ticketListSearchHint": "Cerca interventi, {cliente}, {sede}, numero o descrizione…",
   "@ticketListSearchHint": {
     "placeholders": {
       "cliente": {
@@ -114,16 +114,16 @@
   "ticketListChipWaiting": "In attesa",
   "ticketListChipClosed": "Chiusi",
   "ticketListPendingGroup": "In sospeso",
-  "ticketListEmptyTitle": "Nessun ticket",
-  "ticketListEmptyBody": "Non ci sono ticket da mostrare.",
-  "ticketListNotDownloadedTitle": "Ticket non ancora scaricati",
-  "ticketListNotDownloadedBody": "Questo telefono non ha ancora completato una sincronizzazione: i ticket compariranno qui appena i dati saranno scaricati.",
+  "ticketListEmptyTitle": "Nessun intervento",
+  "ticketListEmptyBody": "Non ci sono interventi da mostrare.",
+  "ticketListNotDownloadedTitle": "Interventi non ancora scaricati",
+  "ticketListNotDownloadedBody": "Questo telefono non ha ancora completato una sincronizzazione: gli interventi compariranno qui appena i dati saranno scaricati.",
   "ticketListNoResultsTitle": "Nessun risultato",
-  "ticketListNoResultsBody": "Nessun ticket corrisponde ai filtri scelti.",
-  "ticketListUnavailableTitle": "Ticket non disponibili",
-  "ticketListUnavailableBody": "Non è stato possibile leggere i ticket salvati su questo dispositivo.",
+  "ticketListNoResultsBody": "Nessun intervento corrisponde ai filtri scelti.",
+  "ticketListUnavailableTitle": "Interventi non disponibili",
+  "ticketListUnavailableBody": "Non è stato possibile leggere gli interventi salvati su questo dispositivo.",
   "ticketListRetry": "Riprova",
-  "ticketListSummaryTotal": "{count} ticket",
+  "ticketListSummaryTotal": "{count} interventi",
   "@ticketListSummaryTotal": {
     "placeholders": {
       "count": {
@@ -139,10 +139,10 @@
       }
     }
   },
-  "ticketDetailScreenTitle": "Ticket",
-  "ticketDetailUnreadableTitle": "Ticket non leggibile",
+  "ticketDetailScreenTitle": "Intervento",
+  "ticketDetailUnreadableTitle": "Intervento non leggibile",
   "ticketDetailUnreadableReason": "I dati salvati sul telefono non si aprono. Torna indietro e riprova; se continua, sincronizza dalla Dashboard.",
-  "ticketDetailNotFoundTitle": "Ticket non trovato",
+  "ticketDetailNotFoundTitle": "Intervento non trovato",
   "ticketDetailNotFoundReason": "Il ticket richiesto non è disponibile in cache.",
   "ticketDetailEdit": "Modifica",
   "ticketDetailAssign": "Assegna",
@@ -171,5 +171,35 @@
   "ticketGroupInProgress": "In corso",
   "ticketGroupOtherOpen": "Altri aperti",
   "ticketGroupWaiting": "In attesa",
-  "ticketGroupClosed": "Chiusi"
+  "ticketGroupClosed": "Chiusi",
+  "pendingStatePending": "In sospeso",
+  "pendingStateSubmitting": "Invio",
+  "pendingStateFix": "Da correggere",
+  "pendingStateNotSent": "Non inviato",
+  "pendingStateSent": "Inviato",
+  "pendingSubtitlePending": "In attesa di connessione — verrà inviato automaticamente",
+  "pendingSubtitleSubmitting": "Invio in corso…",
+  "pendingSubtitleRepair": "Un riferimento non è più valido: correggi il ticket per inviarlo",
+  "pendingSubtitleSent": "Inviato",
+  "pendingActionFix": "Correggi",
+  "pendingActionRetry": "Riprova",
+  "pendingActionDelete": "Elimina",
+  "pendingDeleteTitle": "Eliminare l'intervento?",
+  "pendingDeletedToast": "Intervento eliminato",
+  "pendingSubtitleFailed": "Invio non riuscito: {error}",
+  "@pendingSubtitleFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "pendingDeleteMessage": "\"{title}\" verrà eliminato definitivamente da questo dispositivo.",
+  "@pendingDeleteMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  }
 }

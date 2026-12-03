@@ -199,7 +199,7 @@ abstract class AppLocalizations {
   /// No description provided for @ticketListTitle.
   ///
   /// In it, this message translates to:
-  /// **'Ticket'**
+  /// **'Intervento'**
   String get ticketListTitle;
 
   /// No description provided for @ticketListSubtitle.
@@ -211,7 +211,7 @@ abstract class AppLocalizations {
   /// No description provided for @ticketListSearchHint.
   ///
   /// In it, this message translates to:
-  /// **'Cerca ticket, {cliente}, {sede}, numero o descrizione…'**
+  /// **'Cerca interventi, {cliente}, {sede}, numero o descrizione…'**
   String ticketListSearchHint(String cliente, String sede);
 
   /// No description provided for @ticketListNew.
@@ -259,25 +259,25 @@ abstract class AppLocalizations {
   /// No description provided for @ticketListEmptyTitle.
   ///
   /// In it, this message translates to:
-  /// **'Nessun ticket'**
+  /// **'Nessun intervento'**
   String get ticketListEmptyTitle;
 
   /// No description provided for @ticketListEmptyBody.
   ///
   /// In it, this message translates to:
-  /// **'Non ci sono ticket da mostrare.'**
+  /// **'Non ci sono interventi da mostrare.'**
   String get ticketListEmptyBody;
 
   /// No description provided for @ticketListNotDownloadedTitle.
   ///
   /// In it, this message translates to:
-  /// **'Ticket non ancora scaricati'**
+  /// **'Interventi non ancora scaricati'**
   String get ticketListNotDownloadedTitle;
 
   /// No description provided for @ticketListNotDownloadedBody.
   ///
   /// In it, this message translates to:
-  /// **'Questo telefono non ha ancora completato una sincronizzazione: i ticket compariranno qui appena i dati saranno scaricati.'**
+  /// **'Questo telefono non ha ancora completato una sincronizzazione: gli interventi compariranno qui appena i dati saranno scaricati.'**
   String get ticketListNotDownloadedBody;
 
   /// No description provided for @ticketListNoResultsTitle.
@@ -289,19 +289,19 @@ abstract class AppLocalizations {
   /// No description provided for @ticketListNoResultsBody.
   ///
   /// In it, this message translates to:
-  /// **'Nessun ticket corrisponde ai filtri scelti.'**
+  /// **'Nessun intervento corrisponde ai filtri scelti.'**
   String get ticketListNoResultsBody;
 
   /// No description provided for @ticketListUnavailableTitle.
   ///
   /// In it, this message translates to:
-  /// **'Ticket non disponibili'**
+  /// **'Interventi non disponibili'**
   String get ticketListUnavailableTitle;
 
   /// No description provided for @ticketListUnavailableBody.
   ///
   /// In it, this message translates to:
-  /// **'Non è stato possibile leggere i ticket salvati su questo dispositivo.'**
+  /// **'Non è stato possibile leggere gli interventi salvati su questo dispositivo.'**
   String get ticketListUnavailableBody;
 
   /// No description provided for @ticketListRetry.
@@ -313,7 +313,7 @@ abstract class AppLocalizations {
   /// No description provided for @ticketListSummaryTotal.
   ///
   /// In it, this message translates to:
-  /// **'{count} ticket'**
+  /// **'{count} interventi'**
   String ticketListSummaryTotal(int count);
 
   /// No description provided for @ticketListSummaryInProgress.
@@ -325,13 +325,13 @@ abstract class AppLocalizations {
   /// No description provided for @ticketDetailScreenTitle.
   ///
   /// In it, this message translates to:
-  /// **'Ticket'**
+  /// **'Intervento'**
   String get ticketDetailScreenTitle;
 
   /// No description provided for @ticketDetailUnreadableTitle.
   ///
   /// In it, this message translates to:
-  /// **'Ticket non leggibile'**
+  /// **'Intervento non leggibile'**
   String get ticketDetailUnreadableTitle;
 
   /// No description provided for @ticketDetailUnreadableReason.
@@ -343,7 +343,7 @@ abstract class AppLocalizations {
   /// No description provided for @ticketDetailNotFoundTitle.
   ///
   /// In it, this message translates to:
-  /// **'Ticket non trovato'**
+  /// **'Intervento non trovato'**
   String get ticketDetailNotFoundTitle;
 
   /// No description provided for @ticketDetailNotFoundReason.
@@ -477,6 +477,102 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Chiusi'**
   String get ticketGroupClosed;
+
+  /// No description provided for @pendingStatePending.
+  ///
+  /// In it, this message translates to:
+  /// **'In sospeso'**
+  String get pendingStatePending;
+
+  /// No description provided for @pendingStateSubmitting.
+  ///
+  /// In it, this message translates to:
+  /// **'Invio'**
+  String get pendingStateSubmitting;
+
+  /// No description provided for @pendingStateFix.
+  ///
+  /// In it, this message translates to:
+  /// **'Da correggere'**
+  String get pendingStateFix;
+
+  /// No description provided for @pendingStateNotSent.
+  ///
+  /// In it, this message translates to:
+  /// **'Non inviato'**
+  String get pendingStateNotSent;
+
+  /// No description provided for @pendingStateSent.
+  ///
+  /// In it, this message translates to:
+  /// **'Inviato'**
+  String get pendingStateSent;
+
+  /// No description provided for @pendingSubtitlePending.
+  ///
+  /// In it, this message translates to:
+  /// **'In attesa di connessione — verrà inviato automaticamente'**
+  String get pendingSubtitlePending;
+
+  /// No description provided for @pendingSubtitleSubmitting.
+  ///
+  /// In it, this message translates to:
+  /// **'Invio in corso…'**
+  String get pendingSubtitleSubmitting;
+
+  /// No description provided for @pendingSubtitleRepair.
+  ///
+  /// In it, this message translates to:
+  /// **'Un riferimento non è più valido: correggi il ticket per inviarlo'**
+  String get pendingSubtitleRepair;
+
+  /// No description provided for @pendingSubtitleSent.
+  ///
+  /// In it, this message translates to:
+  /// **'Inviato'**
+  String get pendingSubtitleSent;
+
+  /// No description provided for @pendingActionFix.
+  ///
+  /// In it, this message translates to:
+  /// **'Correggi'**
+  String get pendingActionFix;
+
+  /// No description provided for @pendingActionRetry.
+  ///
+  /// In it, this message translates to:
+  /// **'Riprova'**
+  String get pendingActionRetry;
+
+  /// No description provided for @pendingActionDelete.
+  ///
+  /// In it, this message translates to:
+  /// **'Elimina'**
+  String get pendingActionDelete;
+
+  /// No description provided for @pendingDeleteTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Eliminare l\'intervento?'**
+  String get pendingDeleteTitle;
+
+  /// No description provided for @pendingDeletedToast.
+  ///
+  /// In it, this message translates to:
+  /// **'Intervento eliminato'**
+  String get pendingDeletedToast;
+
+  /// No description provided for @pendingSubtitleFailed.
+  ///
+  /// In it, this message translates to:
+  /// **'Invio non riuscito: {error}'**
+  String pendingSubtitleFailed(String error);
+
+  /// No description provided for @pendingDeleteMessage.
+  ///
+  /// In it, this message translates to:
+  /// **'\"{title}\" verrà eliminato definitivamente da questo dispositivo.'**
+  String pendingDeleteMessage(String title);
 }
 
 class _AppLocalizationsDelegate

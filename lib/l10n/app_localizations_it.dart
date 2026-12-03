@@ -81,7 +81,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get navAltro => 'Altro';
 
   @override
-  String get ticketListTitle => 'Ticket';
+  String get ticketListTitle => 'Intervento';
 
   @override
   String ticketListSubtitle(String interventi) {
@@ -90,7 +90,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String ticketListSearchHint(String cliente, String sede) {
-    return 'Cerca ticket, $cliente, $sede, numero o descrizione…';
+    return 'Cerca interventi, $cliente, $sede, numero o descrizione…';
   }
 
   @override
@@ -115,38 +115,38 @@ class AppLocalizationsIt extends AppLocalizations {
   String get ticketListPendingGroup => 'In sospeso';
 
   @override
-  String get ticketListEmptyTitle => 'Nessun ticket';
+  String get ticketListEmptyTitle => 'Nessun intervento';
 
   @override
-  String get ticketListEmptyBody => 'Non ci sono ticket da mostrare.';
+  String get ticketListEmptyBody => 'Non ci sono interventi da mostrare.';
 
   @override
-  String get ticketListNotDownloadedTitle => 'Ticket non ancora scaricati';
+  String get ticketListNotDownloadedTitle => 'Interventi non ancora scaricati';
 
   @override
   String get ticketListNotDownloadedBody =>
-      'Questo telefono non ha ancora completato una sincronizzazione: i ticket compariranno qui appena i dati saranno scaricati.';
+      'Questo telefono non ha ancora completato una sincronizzazione: gli interventi compariranno qui appena i dati saranno scaricati.';
 
   @override
   String get ticketListNoResultsTitle => 'Nessun risultato';
 
   @override
   String get ticketListNoResultsBody =>
-      'Nessun ticket corrisponde ai filtri scelti.';
+      'Nessun intervento corrisponde ai filtri scelti.';
 
   @override
-  String get ticketListUnavailableTitle => 'Ticket non disponibili';
+  String get ticketListUnavailableTitle => 'Interventi non disponibili';
 
   @override
   String get ticketListUnavailableBody =>
-      'Non è stato possibile leggere i ticket salvati su questo dispositivo.';
+      'Non è stato possibile leggere gli interventi salvati su questo dispositivo.';
 
   @override
   String get ticketListRetry => 'Riprova';
 
   @override
   String ticketListSummaryTotal(int count) {
-    return '$count ticket';
+    return '$count interventi';
   }
 
   @override
@@ -155,17 +155,17 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
-  String get ticketDetailScreenTitle => 'Ticket';
+  String get ticketDetailScreenTitle => 'Intervento';
 
   @override
-  String get ticketDetailUnreadableTitle => 'Ticket non leggibile';
+  String get ticketDetailUnreadableTitle => 'Intervento non leggibile';
 
   @override
   String get ticketDetailUnreadableReason =>
       'I dati salvati sul telefono non si aprono. Torna indietro e riprova; se continua, sincronizza dalla Dashboard.';
 
   @override
-  String get ticketDetailNotFoundTitle => 'Ticket non trovato';
+  String get ticketDetailNotFoundTitle => 'Intervento non trovato';
 
   @override
   String get ticketDetailNotFoundReason =>
@@ -235,4 +235,58 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get ticketGroupClosed => 'Chiusi';
+
+  @override
+  String get pendingStatePending => 'In sospeso';
+
+  @override
+  String get pendingStateSubmitting => 'Invio';
+
+  @override
+  String get pendingStateFix => 'Da correggere';
+
+  @override
+  String get pendingStateNotSent => 'Non inviato';
+
+  @override
+  String get pendingStateSent => 'Inviato';
+
+  @override
+  String get pendingSubtitlePending =>
+      'In attesa di connessione — verrà inviato automaticamente';
+
+  @override
+  String get pendingSubtitleSubmitting => 'Invio in corso…';
+
+  @override
+  String get pendingSubtitleRepair =>
+      'Un riferimento non è più valido: correggi il ticket per inviarlo';
+
+  @override
+  String get pendingSubtitleSent => 'Inviato';
+
+  @override
+  String get pendingActionFix => 'Correggi';
+
+  @override
+  String get pendingActionRetry => 'Riprova';
+
+  @override
+  String get pendingActionDelete => 'Elimina';
+
+  @override
+  String get pendingDeleteTitle => 'Eliminare l\'intervento?';
+
+  @override
+  String get pendingDeletedToast => 'Intervento eliminato';
+
+  @override
+  String pendingSubtitleFailed(String error) {
+    return 'Invio non riuscito: $error';
+  }
+
+  @override
+  String pendingDeleteMessage(String title) {
+    return '\"$title\" verrà eliminato definitivamente da questo dispositivo.';
+  }
 }
