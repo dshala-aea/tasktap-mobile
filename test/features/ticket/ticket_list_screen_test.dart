@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:tasktap_mobile/core/i18n/domain_lexicon.dart';
 import 'package:tasktap_mobile/core/time/business_time.dart' show BusinessTime, formatDateOnly;
 import 'package:tasktap_mobile/core/widgets/widgets.dart';
 import 'package:tasktap_mobile/data/api/dio_client.dart';
@@ -18,6 +19,7 @@ import 'package:tasktap_mobile/data/local/app_database.dart' hide Entitlement;
 import 'package:tasktap_mobile/data/sync/connectivity_provider.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart' show appDatabaseProvider;
 import 'package:tasktap_mobile/domain/auth/auth_user.dart';
+import 'package:tasktap_mobile/l10n/app_localizations.dart';
 import 'package:tasktap_mobile/domain/auth/i_auth_repository.dart';
 import 'package:tasktap_mobile/features/ticket/steps/blamed_field_notice.dart';
 import 'package:tasktap_mobile/features/ticket/ticket_list_screen.dart';
@@ -54,13 +56,19 @@ Widget _buildList({
       authRepositoryProvider.overrideWithValue(repo),
       appDatabaseProvider.overrideWithValue(db),
       dioProvider.overrideWithValue(MockDio()),
+      domainLexiconAsyncProvider.overrideWith((ref) async => const <String, DomainTerm>{}),
       connectivityProvider.overrideWith(() => _FakeConnectivity(online)),
       internalUserIdProvider.overrideWith((ref) async => myId),
       cachedEntitlementProvider.overrideWith(
         (ref) async => entitlement ?? _entitlementWith(const {'interventi.ticket.write'}),
       ),
     ],
-    child: const MaterialApp(home: TicketListScreen()),
+    child: MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('it'),
+      home: const TicketListScreen(),
+    ),
   );
 }
 

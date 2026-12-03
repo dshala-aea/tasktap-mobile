@@ -195,6 +195,132 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Altro'**
   String get navAltro;
+
+  /// No description provided for @ticketListTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Ticket'**
+  String get ticketListTitle;
+
+  /// No description provided for @ticketListSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Il lavoro aperto adesso, non l’archivio degli {interventi}.'**
+  String ticketListSubtitle(String interventi);
+
+  /// No description provided for @ticketListSearchHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Cerca ticket, {cliente}, {sede}, numero o descrizione…'**
+  String ticketListSearchHint(String cliente, String sede);
+
+  /// No description provided for @ticketListNew.
+  ///
+  /// In it, this message translates to:
+  /// **'Nuovo'**
+  String get ticketListNew;
+
+  /// No description provided for @ticketListChipAll.
+  ///
+  /// In it, this message translates to:
+  /// **'Tutti'**
+  String get ticketListChipAll;
+
+  /// No description provided for @ticketListChipToday.
+  ///
+  /// In it, this message translates to:
+  /// **'Oggi'**
+  String get ticketListChipToday;
+
+  /// No description provided for @ticketListChipInProgress.
+  ///
+  /// In it, this message translates to:
+  /// **'In corso'**
+  String get ticketListChipInProgress;
+
+  /// No description provided for @ticketListChipWaiting.
+  ///
+  /// In it, this message translates to:
+  /// **'In attesa'**
+  String get ticketListChipWaiting;
+
+  /// No description provided for @ticketListChipClosed.
+  ///
+  /// In it, this message translates to:
+  /// **'Chiusi'**
+  String get ticketListChipClosed;
+
+  /// No description provided for @ticketListPendingGroup.
+  ///
+  /// In it, this message translates to:
+  /// **'In sospeso'**
+  String get ticketListPendingGroup;
+
+  /// No description provided for @ticketListEmptyTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessun ticket'**
+  String get ticketListEmptyTitle;
+
+  /// No description provided for @ticketListEmptyBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Non ci sono ticket da mostrare.'**
+  String get ticketListEmptyBody;
+
+  /// No description provided for @ticketListNotDownloadedTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Ticket non ancora scaricati'**
+  String get ticketListNotDownloadedTitle;
+
+  /// No description provided for @ticketListNotDownloadedBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Questo telefono non ha ancora completato una sincronizzazione: i ticket compariranno qui appena i dati saranno scaricati.'**
+  String get ticketListNotDownloadedBody;
+
+  /// No description provided for @ticketListNoResultsTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessun risultato'**
+  String get ticketListNoResultsTitle;
+
+  /// No description provided for @ticketListNoResultsBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessun ticket corrisponde ai filtri scelti.'**
+  String get ticketListNoResultsBody;
+
+  /// No description provided for @ticketListUnavailableTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Ticket non disponibili'**
+  String get ticketListUnavailableTitle;
+
+  /// No description provided for @ticketListUnavailableBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Non è stato possibile leggere i ticket salvati su questo dispositivo.'**
+  String get ticketListUnavailableBody;
+
+  /// No description provided for @ticketListRetry.
+  ///
+  /// In it, this message translates to:
+  /// **'Riprova'**
+  String get ticketListRetry;
+
+  /// No description provided for @ticketListSummaryTotal.
+  ///
+  /// In it, this message translates to:
+  /// **'{count} ticket'**
+  String ticketListSummaryTotal(int count);
+
+  /// No description provided for @ticketListSummaryInProgress.
+  ///
+  /// In it, this message translates to:
+  /// **'{count} in corso'**
+  String ticketListSummaryInProgress(int count);
 }
 
 class _AppLocalizationsDelegate

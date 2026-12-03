@@ -86,5 +86,57 @@
   "navDashboard": "Dashboard",
   "navReports": "Reports",
   "navCalendario": "Calendario",
-  "navAltro": "Altro"
+  "navAltro": "Altro",
+  "ticketListTitle": "Ticket",
+  "ticketListSubtitle": "Il lavoro aperto adesso, non l’archivio degli {interventi}.",
+  "@ticketListSubtitle": {
+    "placeholders": {
+      "interventi": {
+        "type": "String"
+      }
+    }
+  },
+  "ticketListSearchHint": "Cerca ticket, {cliente}, {sede}, numero o descrizione…",
+  "@ticketListSearchHint": {
+    "placeholders": {
+      "cliente": {
+        "type": "String"
+      },
+      "sede": {
+        "type": "String"
+      }
+    }
+  },
+  "ticketListNew": "Nuovo",
+  "ticketListChipAll": "Tutti",
+  "ticketListChipToday": "Oggi",
+  "ticketListChipInProgress": "In corso",
+  "ticketListChipWaiting": "In attesa",
+  "ticketListChipClosed": "Chiusi",
+  "ticketListPendingGroup": "In sospeso",
+  "ticketListEmptyTitle": "Nessun ticket",
+  "ticketListEmptyBody": "Non ci sono ticket da mostrare.",
+  "ticketListNotDownloadedTitle": "Ticket non ancora scaricati",
+  "ticketListNotDownloadedBody": "Questo telefono non ha ancora completato una sincronizzazione: i ticket compariranno qui appena i dati saranno scaricati.",
+  "ticketListNoResultsTitle": "Nessun risultato",
+  "ticketListNoResultsBody": "Nessun ticket corrisponde ai filtri scelti.",
+  "ticketListUnavailableTitle": "Ticket non disponibili",
+  "ticketListUnavailableBody": "Non è stato possibile leggere i ticket salvati su questo dispositivo.",
+  "ticketListRetry": "Riprova",
+  "ticketListSummaryTotal": "{count} ticket",
+  "@ticketListSummaryTotal": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ticketListSummaryInProgress": "{count} in corso",
+  "@ticketListSummaryInProgress": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }
