@@ -447,6 +447,36 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Report'**
   String get ticketDetailTabReport;
+
+  /// No description provided for @ticketGroupToday.
+  ///
+  /// In it, this message translates to:
+  /// **'Oggi'**
+  String get ticketGroupToday;
+
+  /// No description provided for @ticketGroupInProgress.
+  ///
+  /// In it, this message translates to:
+  /// **'In corso'**
+  String get ticketGroupInProgress;
+
+  /// No description provided for @ticketGroupOtherOpen.
+  ///
+  /// In it, this message translates to:
+  /// **'Altri aperti'**
+  String get ticketGroupOtherOpen;
+
+  /// No description provided for @ticketGroupWaiting.
+  ///
+  /// In it, this message translates to:
+  /// **'In attesa'**
+  String get ticketGroupWaiting;
+
+  /// No description provided for @ticketGroupClosed.
+  ///
+  /// In it, this message translates to:
+  /// **'Chiusi'**
+  String get ticketGroupClosed;
 }
 
 class _AppLocalizationsDelegate

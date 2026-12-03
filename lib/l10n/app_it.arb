@@ -166,5 +166,10 @@
   "ticketDetailTabHistory": "Storico",
   "ticketDetailTabDetails": "Dettagli",
   "ticketDetailTabNeeds": "Fabbisogno",
-  "ticketDetailTabReport": "Report"
+  "ticketDetailTabReport": "Report",
+  "ticketGroupToday": "Oggi",
+  "ticketGroupInProgress": "In corso",
+  "ticketGroupOtherOpen": "Altri aperti",
+  "ticketGroupWaiting": "In attesa",
+  "ticketGroupClosed": "Chiusi"
 }
