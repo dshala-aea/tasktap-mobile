@@ -140,6 +140,16 @@ class _TicketListScreenState extends State<TicketListScreen> {
 /// filter — the prototype carries no closed example but does offer the filter.
 const _groupOrder = ['Oggi', 'In corso', 'Altri aperti', 'In attesa', 'Chiusi'];
 
+/// The bucket names double as matching keys; only the *display* title is localized.
+String _groupLabel(String key, AppLocalizations l10n) => switch (key) {
+  'Oggi' => l10n.ticketGroupToday,
+  'In corso' => l10n.ticketGroupInProgress,
+  'Altri aperti' => l10n.ticketGroupOtherOpen,
+  'In attesa' => l10n.ticketGroupWaiting,
+  'Chiusi' => l10n.ticketGroupClosed,
+  _ => key,
+};
+
 class _TicketListBody extends ConsumerWidget {
   const _TicketListBody({
     required this.filters,
@@ -337,7 +347,7 @@ class _TicketListBody extends ConsumerWidget {
 
     final regularGroups = [
       for (final name in _groupOrder)
-        if (buckets[name]!.isNotEmpty) (title: name, rows: buckets[name]!),
+        if (buckets[name]!.isNotEmpty) (title: _groupLabel(name, l10n), rows: buckets[name]!),
     ];
 
     // `rowBuilder` receives presentation data only; keep the entities behind each key so the

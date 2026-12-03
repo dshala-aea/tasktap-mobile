@@ -220,4 +220,19 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get ticketDetailTabReport => 'Report';
+
+  @override
+  String get ticketGroupToday => 'Oggi';
+
+  @override
+  String get ticketGroupInProgress => 'In corso';
+
+  @override
+  String get ticketGroupOtherOpen => 'Altri aperti';
+
+  @override
+  String get ticketGroupWaiting => 'In attesa';
+
+  @override
+  String get ticketGroupClosed => 'Chiusi';
 }
