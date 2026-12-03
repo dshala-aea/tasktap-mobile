@@ -23,7 +23,7 @@ const Map<String, DomainTerm> domainTermDefaults = {
   'strumento': DomainTerm('Strumento', 'Strumenti'),
   'cliente': DomainTerm('Cliente', 'Clienti'),
   'sede': DomainTerm('Sede', 'Sedi'),
-  'agente': DomainTerm('Agente', 'Agenti'),
+  'agente': DomainTerm('Riferimento', 'Riferimenti'),
   'asset': DomainTerm('Asset', 'Asset'),
   'materiale': DomainTerm('Materiale', 'Materiali'),
   'magazzino': DomainTerm('Magazzino', 'Magazzini'),

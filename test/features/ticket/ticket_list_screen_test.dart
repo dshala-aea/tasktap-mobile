@@ -195,8 +195,8 @@ void main() {
     testWidgets('a device that never synced says so, not "no tickets"', (tester) async {
       await pump(tester);
 
-      expect(find.text('Ticket non ancora scaricati'), findsOneWidget);
-      expect(find.text('Nessun ticket'), findsNothing);
+      expect(find.text('Interventi non ancora scaricati'), findsOneWidget);
+      expect(find.text('Nessun intervento'), findsNothing);
       await disposeScreen(tester);
     });
 
@@ -206,8 +206,8 @@ void main() {
       await db.setLastSync(DateTime.utc(2026, 10, 1));
       await pump(tester);
 
-      expect(find.text('Nessun ticket'), findsOneWidget);
-      expect(find.text('Ticket non ancora scaricati'), findsNothing);
+      expect(find.text('Nessun intervento'), findsOneWidget);
+      expect(find.text('Interventi non ancora scaricati'), findsNothing);
       await disposeScreen(tester);
     });
 
@@ -221,7 +221,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Nessun risultato'), findsOneWidget);
-      expect(find.text('Nessun ticket'), findsNothing);
+      expect(find.text('Nessun intervento'), findsNothing);
       await disposeScreen(tester);
     });
 
@@ -645,7 +645,7 @@ void main() {
           );
       await pump(tester);
 
-      expect(find.text('3 TICKET'), findsOneWidget);
+      expect(find.text('3 INTERVENTI'), findsOneWidget);
       expect(find.text('1 IN CORSO'), findsOneWidget);
       await disposeScreen(tester);
     });

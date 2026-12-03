@@ -408,7 +408,7 @@ void main() {
     ) async {
       await pump(tester, ticketId: 'nonexistent');
       expect(find.byType(UnavailableState), findsOneWidget);
-      expect(find.text('Ticket non trovato'), findsOneWidget);
+      expect(find.text('Intervento non trovato'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     });
@@ -418,7 +418,7 @@ void main() {
       (tester) async {
         await seedBase(db);
         await pump(tester);
-        expect(find.text('Ticket'), findsOneWidget);
+        expect(find.text('Intervento'), findsOneWidget);
         expect(find.text('Perdita idrica bagno'), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();
