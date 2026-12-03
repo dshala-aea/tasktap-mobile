@@ -405,6 +405,48 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Apri'**
   String get ticketDetailOpen;
+
+  /// No description provided for @ticketDetailUnassigned.
+  ///
+  /// In it, this message translates to:
+  /// **'Non assegnato'**
+  String get ticketDetailUnassigned;
+
+  /// No description provided for @ticketDetailAssignedTo.
+  ///
+  /// In it, this message translates to:
+  /// **'Assegnato a {name}'**
+  String ticketDetailAssignedTo(String name);
+
+  /// No description provided for @ticketDetailTabOre.
+  ///
+  /// In it, this message translates to:
+  /// **'Ore'**
+  String get ticketDetailTabOre;
+
+  /// No description provided for @ticketDetailTabHistory.
+  ///
+  /// In it, this message translates to:
+  /// **'Storico'**
+  String get ticketDetailTabHistory;
+
+  /// No description provided for @ticketDetailTabDetails.
+  ///
+  /// In it, this message translates to:
+  /// **'Dettagli'**
+  String get ticketDetailTabDetails;
+
+  /// No description provided for @ticketDetailTabNeeds.
+  ///
+  /// In it, this message translates to:
+  /// **'Fabbisogno'**
+  String get ticketDetailTabNeeds;
+
+  /// No description provided for @ticketDetailTabReport.
+  ///
+  /// In it, this message translates to:
+  /// **'Report'**
+  String get ticketDetailTabReport;
 }
 
 class _AppLocalizationsDelegate

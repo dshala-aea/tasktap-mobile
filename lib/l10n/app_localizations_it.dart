@@ -197,4 +197,27 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get ticketDetailOpen => 'Apri';
+
+  @override
+  String get ticketDetailUnassigned => 'Non assegnato';
+
+  @override
+  String ticketDetailAssignedTo(String name) {
+    return 'Assegnato a $name';
+  }
+
+  @override
+  String get ticketDetailTabOre => 'Ore';
+
+  @override
+  String get ticketDetailTabHistory => 'Storico';
+
+  @override
+  String get ticketDetailTabDetails => 'Dettagli';
+
+  @override
+  String get ticketDetailTabNeeds => 'Fabbisogno';
+
+  @override
+  String get ticketDetailTabReport => 'Report';
 }
