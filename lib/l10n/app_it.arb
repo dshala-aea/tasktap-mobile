@@ -201,5 +201,46 @@
         "type": "String"
       }
     }
+  },
+  "filterTitle": "Filtri",
+  "filterSubtitle": "Restringi per stato, contesto e periodo. Nessun identificativo interno.",
+  "filterStatus": "Stato",
+  "filterPriority": "Priorità",
+  "filterAllPriorities": "Tutte le priorità",
+  "filterPeriod": "Periodo",
+  "filterFrom": "Da",
+  "filterTo": "A",
+  "filterOnlyMine": "Solo i miei interventi",
+  "filterOnlyMineUnavailable": "Disponibile dopo la prima sincronizzazione",
+  "filterReset": "Azzera",
+  "filterApply": "Applica",
+  "filterAny": "Qualsiasi",
+  "priorityLow": "Bassa",
+  "priorityMedium": "Media",
+  "priorityHigh": "Alta",
+  "priorityUrgent": "Urgente",
+  "filterAllCustomers": "Tutti i {clienti}",
+  "@filterAllCustomers": {
+    "placeholders": {
+      "clienti": {
+        "type": "String"
+      }
+    }
+  },
+  "filterAllSites": "Tutte le {sedi}",
+  "@filterAllSites": {
+    "placeholders": {
+      "sedi": {
+        "type": "String"
+      }
+    }
+  },
+  "filterAllTechnicians": "Tutti gli {tecnici}",
+  "@filterAllTechnicians": {
+    "placeholders": {
+      "tecnici": {
+        "type": "String"
+      }
+    }
   }
 }

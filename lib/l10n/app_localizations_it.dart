@@ -289,4 +289,72 @@ class AppLocalizationsIt extends AppLocalizations {
   String pendingDeleteMessage(String title) {
     return '\"$title\" verrà eliminato definitivamente da questo dispositivo.';
   }
+
+  @override
+  String get filterTitle => 'Filtri';
+
+  @override
+  String get filterSubtitle =>
+      'Restringi per stato, contesto e periodo. Nessun identificativo interno.';
+
+  @override
+  String get filterStatus => 'Stato';
+
+  @override
+  String get filterPriority => 'Priorità';
+
+  @override
+  String get filterAllPriorities => 'Tutte le priorità';
+
+  @override
+  String get filterPeriod => 'Periodo';
+
+  @override
+  String get filterFrom => 'Da';
+
+  @override
+  String get filterTo => 'A';
+
+  @override
+  String get filterOnlyMine => 'Solo i miei interventi';
+
+  @override
+  String get filterOnlyMineUnavailable =>
+      'Disponibile dopo la prima sincronizzazione';
+
+  @override
+  String get filterReset => 'Azzera';
+
+  @override
+  String get filterApply => 'Applica';
+
+  @override
+  String get filterAny => 'Qualsiasi';
+
+  @override
+  String get priorityLow => 'Bassa';
+
+  @override
+  String get priorityMedium => 'Media';
+
+  @override
+  String get priorityHigh => 'Alta';
+
+  @override
+  String get priorityUrgent => 'Urgente';
+
+  @override
+  String filterAllCustomers(String clienti) {
+    return 'Tutti i $clienti';
+  }
+
+  @override
+  String filterAllSites(String sedi) {
+    return 'Tutte le $sedi';
+  }
+
+  @override
+  String filterAllTechnicians(String tecnici) {
+    return 'Tutti gli $tecnici';
+  }
 }

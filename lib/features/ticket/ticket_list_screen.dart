@@ -728,6 +728,8 @@ class _TicketFilterSheetState extends ConsumerState<_TicketFilterSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final domain = ref.watch(domainLexiconProvider);
     final customers = ref.watch(allCustomersProvider).value ?? const <Customer>[];
     final locations = ref.watch(allLocationsProvider).value ?? const <Location>[];
     final colleagues = ref.watch(allColleaguesProvider).value ?? const <Colleague>[];
@@ -755,14 +757,14 @@ class _TicketFilterSheetState extends ConsumerState<_TicketFilterSheet> {
               padding: EdgeInsets.only(bottom: AppSpacing.md),
               child: Center(child: SheetHandle()),
             ),
-            Text('Filtri', style: Theme.of(context).textTheme.titleMedium),
+            Text(l10n.filterTitle, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
-              'Restringi per stato, contesto e periodo. Nessun identificativo interno.',
+              l10n.filterSubtitle,
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: AppSpacing.lg),
-            const AppFieldLabel(label: 'Stato', enabled: true),
+            AppFieldLabel(label: l10n.filterStatus, enabled: true),
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,
@@ -778,12 +780,12 @@ class _TicketFilterSheetState extends ConsumerState<_TicketFilterSheet> {
             ),
             const SizedBox(height: AppSpacing.lg),
             AppFieldShell(
-              label: 'Cliente',
+              label: domain.term('cliente').singular,
               child: DropdownButtonFormField<String?>(
                 // ignore: deprecated_member_use — controlled field, needs value not initialValue
                 value: _customerId,
                 items: [
-                  const DropdownMenuItem(value: null, child: Text('Tutti i clienti')),
+                  DropdownMenuItem(value: null, child: Text(l10n.filterAllCustomers(domain.clienti.toLowerCase()))),
                   ...customers.map(
                     (c) => DropdownMenuItem(value: c.id, child: Text(c.companyName)),
                   ),
@@ -800,12 +802,12 @@ class _TicketFilterSheetState extends ConsumerState<_TicketFilterSheet> {
             ),
             const SizedBox(height: AppSpacing.md),
             AppFieldShell(
-              label: 'Sede',
+              label: domain.term('sede').singular,
               child: DropdownButtonFormField<String?>(
                 // ignore: deprecated_member_use — controlled field, needs value not initialValue
                 value: _locationId,
                 items: [
-                  const DropdownMenuItem(value: null, child: Text('Tutte le sedi')),
+                  DropdownMenuItem(value: null, child: Text(l10n.filterAllSites(domain.sedi.toLowerCase()))),
                   ...visibleLocations.map(
                     (l) =>
                         DropdownMenuItem(value: l.id, child: Text(_joinNonEmpty([l.name, l.city]))),
@@ -816,12 +818,12 @@ class _TicketFilterSheetState extends ConsumerState<_TicketFilterSheet> {
             ),
             const SizedBox(height: AppSpacing.md),
             AppFieldShell(
-              label: 'Tecnico',
+              label: domain.term('tecnico').singular,
               child: DropdownButtonFormField<String?>(
                 // ignore: deprecated_member_use — controlled field, needs value not initialValue
                 value: _technicianId,
                 items: [
-                  const DropdownMenuItem(value: null, child: Text('Tutti i tecnici')),
+                  DropdownMenuItem(value: null, child: Text(l10n.filterAllTechnicians(domain.term('tecnico').plural.toLowerCase()))),
                   ...colleagues.map(
                     (c) => DropdownMenuItem(value: c.id, child: Text(c.displayName)),
                   ),
@@ -831,25 +833,25 @@ class _TicketFilterSheetState extends ConsumerState<_TicketFilterSheet> {
             ),
             const SizedBox(height: AppSpacing.md),
             AppFieldShell(
-              label: 'Priorità',
+              label: l10n.filterPriority,
               child: DropdownButtonFormField<String?>(
                 // ignore: deprecated_member_use — controlled field, needs value not initialValue
                 value: _priority,
                 items: [
-                  const DropdownMenuItem(value: null, child: Text('Tutte le priorità')),
-                  ..._priorities.map((p) => DropdownMenuItem(value: p, child: Text(p))),
+                  DropdownMenuItem(value: null, child: Text(l10n.filterAllPriorities)),
+                  ..._priorities.map((p) => DropdownMenuItem(value: p, child: Text(_priorityLabel(p, l10n)))),
                 ],
                 onChanged: (v) => setState(() => _priority = v),
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            const AppFieldLabel(label: 'Periodo', enabled: true),
+            AppFieldLabel(label: l10n.filterPeriod, enabled: true),
             const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
                   child: _DateField(
-                    label: 'Da',
+                    label: l10n.filterFrom,
                     value: _dueFrom,
                     onTap: () => _pickDate(isFrom: true),
                   ),
@@ -857,7 +859,7 @@ class _TicketFilterSheetState extends ConsumerState<_TicketFilterSheet> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _DateField(
-                    label: 'A',
+                    label: l10n.filterTo,
                     value: _dueTo,
                     onTap: () => _pickDate(isFrom: false),
                   ),
@@ -867,9 +869,9 @@ class _TicketFilterSheetState extends ConsumerState<_TicketFilterSheet> {
             const SizedBox(height: AppSpacing.md),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Solo i miei ticket'),
+              title: Text(l10n.filterOnlyMine),
               subtitle: myId == null
-                  ? const Text('Disponibile dopo la prima sincronizzazione')
+                  ? Text(l10n.filterOnlyMineUnavailable)
                   : null,
               value: _onlyMine,
               onChanged: myId == null ? null : (v) => setState(() => _onlyMine = v),
@@ -879,14 +881,14 @@ class _TicketFilterSheetState extends ConsumerState<_TicketFilterSheet> {
               children: [
                 Expanded(
                   child: AppButton.ghost(
-                    label: 'Azzera',
+                    label: l10n.filterReset,
                     onPressed: () => Navigator.pop(context, const _TicketFilters()),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: AppButton(
-                    label: 'Applica',
+                    label: l10n.filterApply,
                     onPressed: () => Navigator.pop(
                       context,
                       _TicketFilters(
@@ -911,6 +913,14 @@ class _TicketFilterSheetState extends ConsumerState<_TicketFilterSheet> {
   }
 }
 
+String _priorityLabel(String value, AppLocalizations l10n) => switch (value) {
+  'Bassa' => l10n.priorityLow,
+  'Media' => l10n.priorityMedium,
+  'Alta' => l10n.priorityHigh,
+  'Urgente' => l10n.priorityUrgent,
+  _ => value,
+};
+
 class _DateField extends StatelessWidget {
   const _DateField({required this.label, required this.value, required this.onTap});
 
@@ -920,7 +930,7 @@ class _DateField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = value == null ? 'Qualsiasi' : formatWorkDate(value!, 'dd/MM/yyyy', locale: 'it');
+    final text = value == null ? AppLocalizations.of(context)!.filterAny : formatWorkDate(value!, 'dd/MM/yyyy', locale: 'it');
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(4),
