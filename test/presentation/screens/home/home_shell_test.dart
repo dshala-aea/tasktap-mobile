@@ -8,12 +8,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:tasktap_mobile/core/i18n/domain_lexicon.dart';
 import 'package:tasktap_mobile/core/widgets/widgets.dart';
 import 'package:tasktap_mobile/data/api/dio_client.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/sync/connectivity_provider.dart';
 import 'package:tasktap_mobile/data/sync/pending_sync_count_provider.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart' show appDatabaseProvider;
+import 'package:tasktap_mobile/l10n/app_localizations.dart';
 import 'package:tasktap_mobile/presentation/screens/home/home_shell.dart';
 
 class MockDio extends Mock implements Dio {}
@@ -85,10 +87,16 @@ void main() {
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
           dioProvider.overrideWithValue(dio),
+          domainLexiconAsyncProvider.overrideWith((ref) async => const <String, DomainTerm>{}),
           connectivityProvider.overrideWith(() => _FakeConnectivity(false)),
           pendingSyncCountProvider.overrideWith((ref) => Stream.value((pending: 0, failed: 0))),
         ],
-        child: MaterialApp.router(routerConfig: _buildTestRouter()),
+        child: MaterialApp.router(
+          routerConfig: _buildTestRouter(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('it'),
+        ),
       ),
     );
     // First frame mounts HomeShell and fires its postFrameCallback (sync + watcher init).
@@ -140,10 +148,16 @@ void main() {
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
           dioProvider.overrideWithValue(dio),
+          domainLexiconAsyncProvider.overrideWith((ref) async => const <String, DomainTerm>{}),
           connectivityProvider.overrideWith(() => _FakeConnectivity(false)),
           pendingSyncCountProvider.overrideWith((ref) => Stream.value((pending: 0, failed: 0))),
         ],
-        child: MaterialApp.router(routerConfig: _buildTestRouter()),
+        child: MaterialApp.router(
+          routerConfig: _buildTestRouter(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('it'),
+        ),
       ),
     );
     await tester.pump();

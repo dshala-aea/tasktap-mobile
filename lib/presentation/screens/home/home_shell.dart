@@ -6,8 +6,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/dictation/dictation_service.dart';
 import '../../../core/notifications/notification_service.dart';
+import '../../../core/i18n/domain_lexicon.dart';
 import '../../../core/theme/app_rack.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../../data/auth/auth_reconnect_watcher.dart';
 import '../../../data/entitlements/entitlement_providers.dart';
 import '../../../data/realtime/realtime_connection.dart';
@@ -245,9 +247,18 @@ class _HomeShellState extends ConsumerState<HomeShell>
       bottom: AppRack.navBarHeight,
       child: widget.navigationShell,
     );
+    final l10n = AppLocalizations.of(context)!;
+    final domain = ref.watch(domainLexiconProvider);
     final nav = AppBottomNav(
       currentIndex: widget.navigationShell.currentIndex,
       onTap: _onDestinationSelected,
+      items: [
+        AppBottomNavItem(icon: AppBottomNavIcons.dashboard, label: l10n.navDashboard),
+        AppBottomNavItem(icon: AppBottomNavIcons.reports, label: l10n.navReports),
+        AppBottomNavItem(icon: AppBottomNavIcons.cantieri, label: l10n.navCantieri(domain.cantieri)),
+        AppBottomNavItem(icon: AppBottomNavIcons.calendario, label: l10n.navCalendario),
+        AppBottomNavItem(icon: AppBottomNavIcons.altro, label: l10n.navAltro),
+      ],
     );
 
     // ≥AppBottomNav.wideBreakpoint (tablet/expanded window): AppBottomNav itself switches to a

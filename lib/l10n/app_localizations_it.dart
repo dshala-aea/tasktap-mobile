@@ -67,4 +67,90 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get navApprovazioni => 'Approvazioni';
+
+  @override
+  String get navDashboard => 'Dashboard';
+
+  @override
+  String get navReports => 'Reports';
+
+  @override
+  String get navCalendario => 'Calendario';
+
+  @override
+  String get navAltro => 'Altro';
+
+  @override
+  String get ticketListTitle => 'Ticket';
+
+  @override
+  String ticketListSubtitle(String interventi) {
+    return 'Il lavoro aperto adesso, non l’archivio degli $interventi.';
+  }
+
+  @override
+  String ticketListSearchHint(String cliente, String sede) {
+    return 'Cerca ticket, $cliente, $sede, numero o descrizione…';
+  }
+
+  @override
+  String get ticketListNew => 'Nuovo';
+
+  @override
+  String get ticketListChipAll => 'Tutti';
+
+  @override
+  String get ticketListChipToday => 'Oggi';
+
+  @override
+  String get ticketListChipInProgress => 'In corso';
+
+  @override
+  String get ticketListChipWaiting => 'In attesa';
+
+  @override
+  String get ticketListChipClosed => 'Chiusi';
+
+  @override
+  String get ticketListPendingGroup => 'In sospeso';
+
+  @override
+  String get ticketListEmptyTitle => 'Nessun ticket';
+
+  @override
+  String get ticketListEmptyBody => 'Non ci sono ticket da mostrare.';
+
+  @override
+  String get ticketListNotDownloadedTitle => 'Ticket non ancora scaricati';
+
+  @override
+  String get ticketListNotDownloadedBody =>
+      'Questo telefono non ha ancora completato una sincronizzazione: i ticket compariranno qui appena i dati saranno scaricati.';
+
+  @override
+  String get ticketListNoResultsTitle => 'Nessun risultato';
+
+  @override
+  String get ticketListNoResultsBody =>
+      'Nessun ticket corrisponde ai filtri scelti.';
+
+  @override
+  String get ticketListUnavailableTitle => 'Ticket non disponibili';
+
+  @override
+  String get ticketListUnavailableBody =>
+      'Non è stato possibile leggere i ticket salvati su questo dispositivo.';
+
+  @override
+  String get ticketListRetry => 'Riprova';
+
+  @override
+  String ticketListSummaryTotal(int count) {
+    return '$count ticket';
+  }
+
+  @override
+  String ticketListSummaryInProgress(int count) {
+    return '$count in corso';
+  }
 }

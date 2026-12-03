@@ -9,7 +9,9 @@ import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/time/business_time.dart' show formatWorkDate, parseDateOnly;
 import '../../core/time/business_time_providers.dart';
+import '../../core/i18n/domain_lexicon.dart';
 import '../../core/widgets/widgets.dart';
+import '../../l10n/app_localizations.dart';
 import '../../data/entitlements/entitlement_providers.dart' show cachedEntitlementProvider;
 import '../../data/local/app_database.dart';
 import '../../data/sync/sync_freshness_provider.dart';
@@ -301,29 +303,29 @@ class _TicketListBody extends ConsumerWidget {
     //  - an empty mirror on a device that has never synced is "not downloaded yet";
     //  - anything else is the tenant genuinely having no ticket in view.
     final neverSynced = ref.watch(hasSyncedAtLeastOnceProvider).value == false;
-    Widget empty = const EmptyState(
+    final l10n = AppLocalizations.of(context)!;
+    final domain = ref.watch(domainLexiconProvider);
+    Widget empty = EmptyState(
       key: ValueKey('empty'),
       icon: LucideIcons.ticket,
-      title: 'Nessun ticket',
-      body: 'Non ci sono ticket da mostrare.',
+      title: l10n.ticketListEmptyTitle,
+      body: l10n.ticketListEmptyBody,
     );
     if (allTickets.isEmpty) {
       if (neverSynced) {
-        empty = const EmptyState(
+        empty = EmptyState(
           key: ValueKey('empty-not-downloaded'),
           icon: LucideIcons.cloudOff,
-          title: 'Ticket non ancora scaricati',
-          body:
-              'Questo telefono non ha ancora completato una sincronizzazione: '
-              'i ticket compariranno qui appena i dati saranno scaricati.',
+          title: l10n.ticketListNotDownloadedTitle,
+          body: l10n.ticketListNotDownloadedBody,
         );
       }
     } else if (hasActiveFilter) {
-      empty = const EmptyState(
+      empty = EmptyState(
         key: ValueKey('empty-filter'),
         icon: LucideIcons.searchX,
-        title: 'Nessun risultato',
-        body: 'Nessun ticket corrisponde ai filtri scelti.',
+        title: l10n.ticketListNoResultsTitle,
+        body: l10n.ticketListNoResultsBody,
       );
     }
 
@@ -348,7 +350,7 @@ class _TicketListBody extends ConsumerWidget {
     final groups = <ListGroupData>[
       if (pendingTickets.isNotEmpty)
         ListGroupData(
-          title: 'In sospeso',
+          title: l10n.ticketListPendingGroup,
           count: pendingTickets.length,
           rows: [
             for (final ticket in pendingTickets)
@@ -373,14 +375,14 @@ class _TicketListBody extends ConsumerWidget {
     ];
 
     return ListShell(
-      title: 'Ticket',
-      subtitle: 'Il lavoro aperto adesso, non l’archivio degli interventi.',
+      title: l10n.ticketListTitle,
+      subtitle: l10n.ticketListSubtitle(domain.interventi.toLowerCase()),
       // Reached with `push` from Altro › Interventi, so there is something behind this screen —
       // in the shell it was tab 1 and no back affordance was wanted.
       showBack: Navigator.of(context).canPop(),
       action: canWrite
           ? ListHeaderAction(
-              label: 'Nuovo',
+              label: l10n.ticketListNew,
               onPressed: () async {
                 final created = await context.push<bool>('/ticket/new');
                 if (created == true && context.mounted) {
@@ -391,14 +393,17 @@ class _TicketListBody extends ConsumerWidget {
           : null,
       banner: const OfflineSyncBanner(),
       searchController: searchCtrl,
-      searchHint: 'Cerca ticket, cliente, sede, numero o descrizione…',
+      searchHint: l10n.ticketListSearchHint(
+        domain.term('cliente').singular.toLowerCase(),
+        domain.term('sede').singular.toLowerCase(),
+      ),
       onSearchChanged: onQueryChanged,
-      filters: const [
-        ListFilterChipData(label: 'Tutti', id: 'tutti'),
-        ListFilterChipData(label: 'Oggi', id: 'oggi'),
-        ListFilterChipData(label: 'In corso', id: 'inCorso'),
-        ListFilterChipData(label: 'In attesa', id: 'inAttesa'),
-        ListFilterChipData(label: 'Chiusi', id: 'chiusi'),
+      filters: [
+        ListFilterChipData(label: l10n.ticketListChipAll, id: 'tutti'),
+        ListFilterChipData(label: l10n.ticketListChipToday, id: 'oggi'),
+        ListFilterChipData(label: l10n.ticketListChipInProgress, id: 'inCorso'),
+        ListFilterChipData(label: l10n.ticketListChipWaiting, id: 'inAttesa'),
+        ListFilterChipData(label: l10n.ticketListChipClosed, id: 'chiusi'),
       ],
       activeFilterId: filters.status.name,
       onFilterSelected: (chip) {
@@ -411,16 +416,16 @@ class _TicketListBody extends ConsumerWidget {
           ? null
           : ListSummaryData(
               // Pending rows are visible above, so they belong in the total too.
-              left: '${filtered.length + pendingTickets.length} ticket',
-              right: '$inCorsoCount in corso',
+              left: l10n.ticketListSummaryTotal(filtered.length + pendingTickets.length),
+              right: l10n.ticketListSummaryInProgress(inCorsoCount),
             ),
       state: state,
       empty: empty,
       unavailable: UnavailableState(
         icon: LucideIcons.ticket,
-        titolo: 'Ticket non disponibili',
-        motivo: 'Non è stato possibile leggere i ticket salvati su questo dispositivo.',
-        action: AppButton(label: 'Riprova', onPressed: () => refreshWithFeedback(context, ref)),
+        titolo: l10n.ticketListUnavailableTitle,
+        motivo: l10n.ticketListUnavailableBody,
+        action: AppButton(label: l10n.ticketListRetry, onPressed: () => refreshWithFeedback(context, ref)),
       ),
       onRefresh: () => refreshWithFeedback(context, ref),
       rowBuilder: (context, row) {
