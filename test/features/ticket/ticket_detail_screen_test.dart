@@ -15,9 +15,11 @@ import 'package:intl/intl.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tasktap_mobile/core/auth/access.dart';
 import 'package:tasktap_mobile/core/files/capture_store.dart';
+import 'package:tasktap_mobile/core/i18n/domain_lexicon.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 import 'package:tasktap_mobile/core/location/geocoding_service.dart';
 import 'package:tasktap_mobile/core/router/app_router.dart';
+import 'package:tasktap_mobile/l10n/app_localizations.dart';
 import 'package:tasktap_mobile/core/widgets/app_map_card.dart';
 import 'package:tasktap_mobile/core/widgets/detail/detail_activity_timeline.dart';
 import 'package:tasktap_mobile/core/widgets/detail/detail_facts_grid.dart';
@@ -129,6 +131,7 @@ Widget _buildDetail({
       dioProvider.overrideWithValue(dio ?? MockDio()),
       isOnlineProvider.overrideWithValue(isOnline),
       geocodingServiceProvider.overrideWithValue(_NullGeocodingService()),
+      domainLexiconAsyncProvider.overrideWith((ref) async => const <String, DomainTerm>{}),
       if (captureStore != null)
         captureStoreProvider.overrideWith((ref) async => captureStore),
       if (attachmentCache != null)
@@ -141,7 +144,12 @@ Widget _buildDetail({
         (ref) async => entitlement ?? _ticketWriteEntitlement,
       ),
     ],
-    child: MaterialApp(home: TicketDetailScreen(ticketId: ticketId)),
+    child: MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('it'),
+      home: TicketDetailScreen(ticketId: ticketId),
+    ),
   );
 }
 
@@ -208,10 +216,16 @@ Widget _buildDetailWithRouter({
       dioProvider.overrideWithValue(dio ?? MockDio()),
       isOnlineProvider.overrideWithValue(isOnline),
       geocodingServiceProvider.overrideWithValue(_NullGeocodingService()),
+      domainLexiconAsyncProvider.overrideWith((ref) async => const <String, DomainTerm>{}),
       if (internalUserId != null)
         internalUserIdProvider.overrideWith((ref) async => internalUserId),
     ],
-    child: MaterialApp.router(routerConfig: router),
+    child: MaterialApp.router(
+      routerConfig: router,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('it'),
+    ),
   );
 }
 

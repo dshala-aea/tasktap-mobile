@@ -138,5 +138,19 @@
         "type": "int"
       }
     }
-  }
+  },
+  "ticketDetailScreenTitle": "Ticket",
+  "ticketDetailUnreadableTitle": "Ticket non leggibile",
+  "ticketDetailUnreadableReason": "I dati salvati sul telefono non si aprono. Torna indietro e riprova; se continua, sincronizza dalla Dashboard.",
+  "ticketDetailNotFoundTitle": "Ticket non trovato",
+  "ticketDetailNotFoundReason": "Il ticket richiesto non è disponibile in cache.",
+  "ticketDetailEdit": "Modifica",
+  "ticketDetailAssign": "Assegna",
+  "ticketDetailDelete": "Elimina",
+  "ticketDetailSectionActivity": "Attività",
+  "ticketDetailSectionSummary": "Sintesi",
+  "ticketDetailSectionRelations": "Relazioni",
+  "ticketDetailSectionAttachments": "Allegati",
+  "ticketDetailSectionDocsMap": "Documenti & mappa",
+  "ticketDetailOpen": "Apri"
 }

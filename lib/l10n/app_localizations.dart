@@ -321,6 +321,90 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'{count} in corso'**
   String ticketListSummaryInProgress(int count);
+
+  /// No description provided for @ticketDetailScreenTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Ticket'**
+  String get ticketDetailScreenTitle;
+
+  /// No description provided for @ticketDetailUnreadableTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Ticket non leggibile'**
+  String get ticketDetailUnreadableTitle;
+
+  /// No description provided for @ticketDetailUnreadableReason.
+  ///
+  /// In it, this message translates to:
+  /// **'I dati salvati sul telefono non si aprono. Torna indietro e riprova; se continua, sincronizza dalla Dashboard.'**
+  String get ticketDetailUnreadableReason;
+
+  /// No description provided for @ticketDetailNotFoundTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Ticket non trovato'**
+  String get ticketDetailNotFoundTitle;
+
+  /// No description provided for @ticketDetailNotFoundReason.
+  ///
+  /// In it, this message translates to:
+  /// **'Il ticket richiesto non è disponibile in cache.'**
+  String get ticketDetailNotFoundReason;
+
+  /// No description provided for @ticketDetailEdit.
+  ///
+  /// In it, this message translates to:
+  /// **'Modifica'**
+  String get ticketDetailEdit;
+
+  /// No description provided for @ticketDetailAssign.
+  ///
+  /// In it, this message translates to:
+  /// **'Assegna'**
+  String get ticketDetailAssign;
+
+  /// No description provided for @ticketDetailDelete.
+  ///
+  /// In it, this message translates to:
+  /// **'Elimina'**
+  String get ticketDetailDelete;
+
+  /// No description provided for @ticketDetailSectionActivity.
+  ///
+  /// In it, this message translates to:
+  /// **'Attività'**
+  String get ticketDetailSectionActivity;
+
+  /// No description provided for @ticketDetailSectionSummary.
+  ///
+  /// In it, this message translates to:
+  /// **'Sintesi'**
+  String get ticketDetailSectionSummary;
+
+  /// No description provided for @ticketDetailSectionRelations.
+  ///
+  /// In it, this message translates to:
+  /// **'Relazioni'**
+  String get ticketDetailSectionRelations;
+
+  /// No description provided for @ticketDetailSectionAttachments.
+  ///
+  /// In it, this message translates to:
+  /// **'Allegati'**
+  String get ticketDetailSectionAttachments;
+
+  /// No description provided for @ticketDetailSectionDocsMap.
+  ///
+  /// In it, this message translates to:
+  /// **'Documenti & mappa'**
+  String get ticketDetailSectionDocsMap;
+
+  /// No description provided for @ticketDetailOpen.
+  ///
+  /// In it, this message translates to:
+  /// **'Apri'**
+  String get ticketDetailOpen;
 }
 
 class _AppLocalizationsDelegate

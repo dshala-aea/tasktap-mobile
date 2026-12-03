@@ -58,6 +58,7 @@ import 'ticket_workflow_api_client.dart';
 import 'package:uuid/uuid.dart';
 import 'package:tasktap_mobile/core/theme/app_palette.dart';
 import 'package:tasktap_mobile/core/theme/app_spacing.dart';
+import '../../l10n/app_localizations.dart';
 
 class TicketDetailScreen extends ConsumerStatefulWidget {
   const TicketDetailScreen({super.key, required this.ticketId});
@@ -71,30 +72,29 @@ class TicketDetailScreen extends ConsumerStatefulWidget {
 class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final ticketAsync = ref.watch(ticketByIdProvider(widget.ticketId));
     final statusMap = ref.watch(ticketStatusMapProvider).value ?? {};
     final typeMap = ref.watch(ticketTypeMapProvider).value ?? {};
 
     return ticketAsync.when(
-      loading: () => const DetailScaffold.loading(screenTitle: 'Ticket'),
+      loading: () => DetailScaffold.loading(screenTitle: l10n.ticketDetailScreenTitle),
       // This reads the local mirror, so a failure here is the device's database, not the network.
       // It used to render `Errore: $e` — a Drift exception, full width, as the entire screen.
       // There is nothing a technician can do about it except back out, so say that.
-      error: (e, _) => const DetailScaffold.unavailable(
-        screenTitle: 'Ticket',
+      error: (e, _) => DetailScaffold.unavailable(
+        screenTitle: l10n.ticketDetailScreenTitle,
         icon: LucideIcons.alertTriangle,
-        title: 'Ticket non leggibile',
-        reason:
-            'I dati salvati sul telefono non si aprono. Torna indietro e riprova; se '
-            'continua, sincronizza dalla Dashboard.',
+        title: l10n.ticketDetailUnreadableTitle,
+        reason: l10n.ticketDetailUnreadableReason,
       ),
       data: (ticket) {
         if (ticket == null) {
-          return const DetailScaffold.unavailable(
-            screenTitle: 'Ticket',
+          return DetailScaffold.unavailable(
+            screenTitle: l10n.ticketDetailScreenTitle,
             icon: LucideIcons.xCircle,
-            title: 'Ticket non trovato',
-            reason: 'Il ticket richiesto non è disponibile in cache.',
+            title: l10n.ticketDetailNotFoundTitle,
+            reason: l10n.ticketDetailNotFoundReason,
           );
         }
         return _TicketDetailBody(
@@ -251,20 +251,21 @@ class _TicketDetailBody extends ConsumerWidget {
         ),
     ];
 
+    final l10n = AppLocalizations.of(context)!;
     return DetailScaffold(
-      screenTitle: 'Ticket',
+      screenTitle: l10n.ticketDetailScreenTitle,
       headerActions: [
         if (canWriteTicket)
           HeaderIconBtn(
             icon: LucideIcons.pencil,
-            label: 'Modifica',
+            label: l10n.ticketDetailEdit,
             glass: true,
             onTap: () => _openEditTicket(context, ticket),
           ),
         if (canWriteTicket)
           HeaderIconBtn(
             icon: LucideIcons.userCheck,
-            label: 'Assegna',
+            label: l10n.ticketDetailAssign,
             glass: true,
             onTap: () => _showAssignSheet(context, ref, ticket),
           ),
@@ -278,7 +279,7 @@ class _TicketDetailBody extends ConsumerWidget {
           capability: 'sistema.tenant.admin',
           child: HeaderIconBtn(
             icon: LucideIcons.trash2,
-            label: 'Elimina',
+            label: l10n.ticketDetailDelete,
             glass: true,
             onTap: () => _confirmDeleteServerTicket(context, ref, ticket),
           ),
@@ -413,9 +414,9 @@ class _TicketDetailBody extends ConsumerWidget {
         // technician's own path through a ticket; Pianificazioni, Fabbisogno, Asset and Storico are
         // office/lookup concerns and sit lower, not removed.
         DetailSectionData(
-          title: 'Attività',
+          title: l10n.ticketDetailSectionActivity,
           trailing: DetailSectionLink(
-            label: 'Apri',
+            label: l10n.ticketDetailOpen,
             onTap: () => openCompartmentSheet(
               context,
               label: 'Ore',
@@ -436,7 +437,7 @@ class _TicketDetailBody extends ConsumerWidget {
           ),
         ),
         DetailSectionData(
-          title: 'Sintesi',
+          title: l10n.ticketDetailSectionSummary,
           trailing: DetailSectionMeta('${synthesisFacts.length} campi'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -451,7 +452,7 @@ class _TicketDetailBody extends ConsumerWidget {
           ),
         ),
         DetailSectionData(
-          title: 'Relazioni',
+          title: l10n.ticketDetailSectionRelations,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -506,7 +507,7 @@ class _TicketDetailBody extends ConsumerWidget {
           child: _InlineAttachments(ticketId: ticket.id),
         ),
         DetailSectionData(
-          title: 'Documenti & mappa',
+          title: l10n.ticketDetailSectionDocsMap,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1425,6 +1426,7 @@ class _InlineAttachmentsMeta extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     final count = ref.watch(
       ticketAttachmentsMirrorProvider(ticketId).select((a) => a.value?.length),
     );
@@ -1432,7 +1434,7 @@ class _InlineAttachmentsMeta extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (count != null && count > 0) DetailSectionMeta('$count file'),
-        DetailSectionLink(label: 'Apri', onTap: onOpen),
+        DetailSectionLink(label: l10n.ticketDetailOpen, onTap: onOpen),
       ],
     );
   }
@@ -1947,6 +1949,7 @@ class _FabbisognoTabState extends ConsumerState<_FabbisognoTab> {
         final ticketKnown =
             ref.watch(ticketMirrorKnownProvider(widget.ticketId)).value !=
             false;
+        final l10n = AppLocalizations.of(context)!;
 
         return Padding(
           padding: const EdgeInsets.fromLTRB(
@@ -1961,7 +1964,7 @@ class _FabbisognoTabState extends ConsumerState<_FabbisognoTab> {
               Align(
                 alignment: Alignment.centerRight,
                 child: AppButton.secondary(
-                  label: 'Modifica',
+                  label: l10n.ticketDetailEdit,
                   icon: const Icon(LucideIcons.pencil, size: 16),
                   size: AppButtonSize.sm,
                   onPressed: () => setState(() => _editing = true),
