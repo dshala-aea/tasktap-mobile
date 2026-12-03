@@ -1,26 +1,90 @@
 {
   "@@locale": "it",
   "navInterventi": "{interventi}",
-  "@navInterventi": { "placeholders": { "interventi": { "type": "String" } } },
+  "@navInterventi": {
+    "placeholders": {
+      "interventi": {
+        "type": "String"
+      }
+    }
+  },
   "navClienti": "{clienti}",
-  "@navClienti": { "placeholders": { "clienti": { "type": "String" } } },
+  "@navClienti": {
+    "placeholders": {
+      "clienti": {
+        "type": "String"
+      }
+    }
+  },
   "navSedi": "{sedi}",
-  "@navSedi": { "placeholders": { "sedi": { "type": "String" } } },
+  "@navSedi": {
+    "placeholders": {
+      "sedi": {
+        "type": "String"
+      }
+    }
+  },
   "navCantieri": "{cantieri}",
-  "@navCantieri": { "placeholders": { "cantieri": { "type": "String" } } },
+  "@navCantieri": {
+    "placeholders": {
+      "cantieri": {
+        "type": "String"
+      }
+    }
+  },
   "navAsset": "{asset}",
-  "@navAsset": { "placeholders": { "asset": { "type": "String" } } },
+  "@navAsset": {
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  },
   "navMagazzino": "{magazzino}",
-  "@navMagazzino": { "placeholders": { "magazzino": { "type": "String" } } },
+  "@navMagazzino": {
+    "placeholders": {
+      "magazzino": {
+        "type": "String"
+      }
+    }
+  },
   "navContratti": "{contratti}",
-  "@navContratti": { "placeholders": { "contratti": { "type": "String" } } },
+  "@navContratti": {
+    "placeholders": {
+      "contratti": {
+        "type": "String"
+      }
+    }
+  },
   "navSquadre": "{squadre}",
-  "@navSquadre": { "placeholders": { "squadre": { "type": "String" } } },
+  "@navSquadre": {
+    "placeholders": {
+      "squadre": {
+        "type": "String"
+      }
+    }
+  },
   "navPianificazioni": "{pianificazioni}",
-  "@navPianificazioni": { "placeholders": { "pianificazioni": { "type": "String" } } },
+  "@navPianificazioni": {
+    "placeholders": {
+      "pianificazioni": {
+        "type": "String"
+      }
+    }
+  },
   "navFeriePermessi": "{ferie}",
-  "@navFeriePermessi": { "placeholders": { "ferie": { "type": "String" } } },
+  "@navFeriePermessi": {
+    "placeholders": {
+      "ferie": {
+        "type": "String"
+      }
+    }
+  },
   "navSmartWorking": "Smart working",
   "navTrasferta": "Trasferta",
-  "navApprovazioni": "Approvazioni"
+  "navApprovazioni": "Approvazioni",
+  "navDashboard": "Dashboard",
+  "navReports": "Reports",
+  "navCalendario": "Calendario",
+  "navAltro": "Altro"
 }

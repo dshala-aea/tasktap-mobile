@@ -171,6 +171,30 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Approvazioni'**
   String get navApprovazioni;
+
+  /// No description provided for @navDashboard.
+  ///
+  /// In it, this message translates to:
+  /// **'Dashboard'**
+  String get navDashboard;
+
+  /// No description provided for @navReports.
+  ///
+  /// In it, this message translates to:
+  /// **'Reports'**
+  String get navReports;
+
+  /// No description provided for @navCalendario.
+  ///
+  /// In it, this message translates to:
+  /// **'Calendario'**
+  String get navCalendario;
+
+  /// No description provided for @navAltro.
+  ///
+  /// In it, this message translates to:
+  /// **'Altro'**
+  String get navAltro;
 }
 
 class _AppLocalizationsDelegate

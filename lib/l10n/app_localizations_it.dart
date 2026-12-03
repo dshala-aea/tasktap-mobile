@@ -67,4 +67,16 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get navApprovazioni => 'Approvazioni';
+
+  @override
+  String get navDashboard => 'Dashboard';
+
+  @override
+  String get navReports => 'Reports';
+
+  @override
+  String get navCalendario => 'Calendario';
+
+  @override
+  String get navAltro => 'Altro';
 }
