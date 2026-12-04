@@ -494,10 +494,10 @@ void main() {
 
       expect(find.text('CLIENTE'), findsOneWidget);
       expect(find.text('SEDE'), findsOneWidget);
-      expect(find.text('TECNICO'), findsOneWidget);
+      expect(find.text('OPERATORE'), findsOneWidget);
       expect(find.text('PRIORITÀ'), findsOneWidget);
       expect(find.text('PERIODO'), findsOneWidget);
-      expect(find.text('Solo i miei ticket'), findsOneWidget);
+      expect(find.text('Solo i miei interventi'), findsOneWidget);
       expect(find.text('Applica'), findsOneWidget);
       expect(find.text('Azzera'), findsOneWidget);
       await disposeScreen(tester);
