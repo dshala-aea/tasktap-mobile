@@ -291,6 +291,31 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get newTicketRepairTitle => 'Correggi intervento';
+
+  @override
+  String get newTicketTitle => 'Nuovo intervento';
+
+  @override
+  String get newTicketSubmitRepair => 'Salva correzione';
+
+  @override
+  String get newTicketSubmit => 'Crea intervento';
+
+  @override
+  String get commonBack => 'Indietro';
+
+  @override
+  String get commonNext => 'Avanti';
+
+  @override
+  String get editTicketTitle => 'Modifica intervento';
+
+  @override
+  String get commonSaving => 'Salvataggio…';
+
+  @override
+  String get commonSave => 'Salva';
   String get filterTitle => 'Filtri';
 
   @override

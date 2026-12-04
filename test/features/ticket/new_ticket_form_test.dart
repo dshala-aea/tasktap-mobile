@@ -5,6 +5,8 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/localized_test_app.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tasktap_mobile/core/widgets/app_button.dart';
 import 'package:tasktap_mobile/data/api/dio_client.dart';
@@ -249,10 +251,11 @@ void main() {
     Widget buildScreen() {
       return ProviderScope(retry: (_, _) => null, 
         overrides: [
+          domainLexiconTestOverride,
           appDatabaseProvider.overrideWithValue(db),
           dioProvider.overrideWithValue(mockDio),
         ],
-        child: const MaterialApp(home: NewTicketFormScreen()),
+        child: localizedMaterialApp(home: NewTicketFormScreen()),
       );
     }
 
@@ -339,11 +342,12 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(retry: (_, _) => null, 
             overrides: [
+          domainLexiconTestOverride,
               appDatabaseProvider.overrideWithValue(db),
               dioProvider.overrideWithValue(mockDio),
               isOnlineProvider.overrideWithValue(true),
             ],
-            child: const MaterialApp(home: NewTicketFormScreen()),
+            child: localizedMaterialApp(home: NewTicketFormScreen()),
           ),
         );
         await tester.pumpAndSettle();
@@ -458,11 +462,12 @@ void main() {
     Widget buildLauncher({required bool isOnline}) {
       return ProviderScope(retry: (_, _) => null, 
         overrides: [
+          domainLexiconTestOverride,
           appDatabaseProvider.overrideWithValue(db),
           dioProvider.overrideWithValue(mockDio),
           isOnlineProvider.overrideWithValue(isOnline),
         ],
-        child: MaterialApp(
+        child: localizedMaterialApp(
           home: Builder(
             builder: (context) => Scaffold(
               body: Center(
@@ -537,11 +542,11 @@ void main() {
       // feature audit) added enough height that "Crea ticket" no longer falls inside that
       // window on the test surface without scrolling to it first.
       await tester.scrollUntilVisible(
-        find.widgetWithText(AppButton, 'Crea ticket'),
+        find.widgetWithText(AppButton, 'Crea intervento'),
         300,
       );
       final button = tester.widget<AppButton>(
-        find.widgetWithText(AppButton, 'Crea ticket'),
+        find.widgetWithText(AppButton, 'Crea intervento'),
       );
       button.onPressed!();
       await tester.pumpAndSettle();
@@ -762,7 +767,7 @@ void main() {
     Future<void> walkRepairToSave(WidgetTester tester) async {
       // Step 1: the Cliente field is empty — that is the field the server refused — and the notice
       // above it says as much.
-      expect(find.text('Correggi ticket'), findsOneWidget);
+      expect(find.text('Correggi intervento'), findsOneWidget);
       expect(
         find.text('Il riferimento non è più valido: scegline un altro'),
         findsOneWidget,
@@ -840,11 +845,12 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(retry: (_, _) => null, 
             overrides: [
+          domainLexiconTestOverride,
               appDatabaseProvider.overrideWithValue(db),
               dioProvider.overrideWithValue(mockDio),
               isOnlineProvider.overrideWithValue(true),
             ],
-            child: MaterialApp(home: NewTicketFormScreen(repairRow: rejected)),
+            child: localizedMaterialApp(home: NewTicketFormScreen(repairRow: rejected)),
           ),
         );
         await tester.pumpAndSettle();
@@ -947,11 +953,12 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(retry: (_, _) => null, 
             overrides: [
+          domainLexiconTestOverride,
               appDatabaseProvider.overrideWithValue(db),
               dioProvider.overrideWithValue(mockDio),
               isOnlineProvider.overrideWithValue(true),
             ],
-            child: MaterialApp(home: NewTicketFormScreen(repairRow: stale)),
+            child: localizedMaterialApp(home: NewTicketFormScreen(repairRow: stale)),
           ),
         );
         await tester.pumpAndSettle();
@@ -991,11 +998,12 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(retry: (_, _) => null, 
             overrides: [
+          domainLexiconTestOverride,
               appDatabaseProvider.overrideWithValue(db),
               dioProvider.overrideWithValue(mockDio),
               isOnlineProvider.overrideWithValue(false),
             ],
-            child: MaterialApp(home: NewTicketFormScreen(repairRow: rejected)),
+            child: localizedMaterialApp(home: NewTicketFormScreen(repairRow: rejected)),
           ),
         );
         await tester.pumpAndSettle();
@@ -1089,6 +1097,7 @@ void main() {
         final container = ProviderContainer(
           retry: (_, _) => null,
           overrides: [
+          domainLexiconTestOverride,
             appDatabaseProvider.overrideWithValue(db),
             dioProvider.overrideWithValue(mockDio),
           ],

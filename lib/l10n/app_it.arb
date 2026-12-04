@@ -202,6 +202,15 @@
       }
     }
   },
+  "newTicketRepairTitle": "Correggi intervento",
+  "newTicketTitle": "Nuovo intervento",
+  "newTicketSubmitRepair": "Salva correzione",
+  "newTicketSubmit": "Crea intervento",
+  "commonBack": "Indietro",
+  "commonNext": "Avanti",
+  "editTicketTitle": "Modifica intervento",
+  "commonSaving": "Salvataggio…",
+  "commonSave": "Salva",
   "filterTitle": "Filtri",
   "filterSubtitle": "Restringi per stato, contesto e periodo. Nessun identificativo interno.",
   "filterStatus": "Stato",

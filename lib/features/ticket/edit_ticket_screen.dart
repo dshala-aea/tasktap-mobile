@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/time/business_time.dart';
 import '../../core/utils/error_message.dart';
 import '../../core/widgets/widgets.dart';
+import '../../l10n/app_localizations.dart';
 import '../../data/local/app_database.dart';
 import '../../data/sync/sync_service.dart';
 import '../../presentation/providers/schedule_providers.dart';
@@ -246,6 +247,7 @@ class _EditTicketScreenState extends ConsumerState<EditTicketScreen> {
   @override
   Widget build(BuildContext context) {
     final s = _formState;
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       backgroundColor: context.colors.bg2,
       body: Column(
@@ -254,7 +256,7 @@ class _EditTicketScreenState extends ConsumerState<EditTicketScreen> {
             bottom: false,
             child: Column(
               children: [
-                const ScreenHeader(title: 'Modifica ticket', showBack: true),
+                ScreenHeader(title: l10n.editTicketTitle, showBack: true),
                 if (s != null)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
@@ -321,7 +323,7 @@ class _EditTicketScreenState extends ConsumerState<EditTicketScreen> {
                     if (_isLast) ...[
                       Expanded(
                         child: AppButton.secondary(
-                          label: 'Indietro',
+                          label: l10n.commonBack,
                           onPressed: _isSaving ? null : _goBack,
                           size: AppButtonSize.lg,
                         ),
@@ -330,7 +332,7 @@ class _EditTicketScreenState extends ConsumerState<EditTicketScreen> {
                     ],
                     Expanded(
                       child: AppButton(
-                        label: _isLast ? (_isSaving ? 'Salvataggio…' : 'Salva') : 'Avanti',
+                        label: _isLast ? (_isSaving ? l10n.commonSaving : l10n.commonSave) : l10n.commonNext,
                         onPressed: !_canProceed || _isSaving ? null : (_isLast ? _onSave : _goNext),
                         size: AppButtonSize.lg,
                       ),

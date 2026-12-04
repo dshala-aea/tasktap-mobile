@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/widgets/widgets.dart';
+import '../../l10n/app_localizations.dart';
 import '../../data/local/app_database.dart';
 import '../../data/sync/connectivity_provider.dart';
 import '../../data/sync/sync_service.dart';
@@ -297,6 +298,7 @@ class _NewTicketFormScreenState extends ConsumerState<NewTicketFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       backgroundColor: context.colors.bg2,
       body: Column(
@@ -309,7 +311,7 @@ class _NewTicketFormScreenState extends ConsumerState<NewTicketFormScreen> {
             bottom: false,
             child: Column(
               children: [
-                ScreenHeader(title: _isRepair ? 'Correggi ticket' : 'Nuovo ticket', showBack: true),
+                ScreenHeader(title: _isRepair ? l10n.newTicketRepairTitle : l10n.newTicketTitle, showBack: true),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.pagePadding,
@@ -335,7 +337,7 @@ class _NewTicketFormScreenState extends ConsumerState<NewTicketFormScreen> {
                   : const Duration(milliseconds: 200),
               switchInCurve: Curves.easeInOut,
               switchOutCurve: Curves.easeInOut,
-              child: _buildStep(key: ValueKey(_step)),
+              child: _buildStep(l10n: l10n, key: ValueKey(_step)),
             ),
           ),
 
@@ -364,7 +366,7 @@ class _NewTicketFormScreenState extends ConsumerState<NewTicketFormScreen> {
     };
   }
 
-  Widget _buildStep({required Key key}) {
+  Widget _buildStep({required Key key, required AppLocalizations l10n}) {
     return switch (_step) {
       _FormStep.clienteSede => StepClienteSede(
         key: key,
@@ -389,7 +391,7 @@ class _NewTicketFormScreenState extends ConsumerState<NewTicketFormScreen> {
         state: _formState,
         onSubmit: _onSubmit,
         isSubmitting: _isSubmitting,
-        submitLabel: _isRepair ? 'Salva correzione' : 'Crea ticket',
+        submitLabel: _isRepair ? l10n.newTicketSubmitRepair : l10n.newTicketSubmit,
       ),
     };
   }
@@ -416,6 +418,7 @@ class _BottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return SafeArea(
       top: false,
       child: Container(
@@ -429,7 +432,7 @@ class _BottomNavBar extends StatelessWidget {
             if (!isFirst) ...[
               Expanded(
                 child: AppButton.secondary(
-                  label: 'Indietro',
+                  label: l10n.commonBack,
                   onPressed: onBack,
                   size: AppButtonSize.lg,
                 ),
@@ -439,7 +442,7 @@ class _BottomNavBar extends StatelessWidget {
             if (!isLast)
               Expanded(
                 child: AppButton(
-                  label: 'Avanti',
+                  label: l10n.commonNext,
                   onPressed: canProceed ? onNext : null,
                   size: AppButtonSize.lg,
                 ),
