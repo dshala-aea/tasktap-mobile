@@ -573,6 +573,126 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'\"{title}\" verrà eliminato definitivamente da questo dispositivo.'**
   String pendingDeleteMessage(String title);
+
+  /// No description provided for @filterTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Filtri'**
+  String get filterTitle;
+
+  /// No description provided for @filterSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Restringi per stato, contesto e periodo. Nessun identificativo interno.'**
+  String get filterSubtitle;
+
+  /// No description provided for @filterStatus.
+  ///
+  /// In it, this message translates to:
+  /// **'Stato'**
+  String get filterStatus;
+
+  /// No description provided for @filterPriority.
+  ///
+  /// In it, this message translates to:
+  /// **'Priorità'**
+  String get filterPriority;
+
+  /// No description provided for @filterAllPriorities.
+  ///
+  /// In it, this message translates to:
+  /// **'Tutte le priorità'**
+  String get filterAllPriorities;
+
+  /// No description provided for @filterPeriod.
+  ///
+  /// In it, this message translates to:
+  /// **'Periodo'**
+  String get filterPeriod;
+
+  /// No description provided for @filterFrom.
+  ///
+  /// In it, this message translates to:
+  /// **'Da'**
+  String get filterFrom;
+
+  /// No description provided for @filterTo.
+  ///
+  /// In it, this message translates to:
+  /// **'A'**
+  String get filterTo;
+
+  /// No description provided for @filterOnlyMine.
+  ///
+  /// In it, this message translates to:
+  /// **'Solo i miei interventi'**
+  String get filterOnlyMine;
+
+  /// No description provided for @filterOnlyMineUnavailable.
+  ///
+  /// In it, this message translates to:
+  /// **'Disponibile dopo la prima sincronizzazione'**
+  String get filterOnlyMineUnavailable;
+
+  /// No description provided for @filterReset.
+  ///
+  /// In it, this message translates to:
+  /// **'Azzera'**
+  String get filterReset;
+
+  /// No description provided for @filterApply.
+  ///
+  /// In it, this message translates to:
+  /// **'Applica'**
+  String get filterApply;
+
+  /// No description provided for @filterAny.
+  ///
+  /// In it, this message translates to:
+  /// **'Qualsiasi'**
+  String get filterAny;
+
+  /// No description provided for @priorityLow.
+  ///
+  /// In it, this message translates to:
+  /// **'Bassa'**
+  String get priorityLow;
+
+  /// No description provided for @priorityMedium.
+  ///
+  /// In it, this message translates to:
+  /// **'Media'**
+  String get priorityMedium;
+
+  /// No description provided for @priorityHigh.
+  ///
+  /// In it, this message translates to:
+  /// **'Alta'**
+  String get priorityHigh;
+
+  /// No description provided for @priorityUrgent.
+  ///
+  /// In it, this message translates to:
+  /// **'Urgente'**
+  String get priorityUrgent;
+
+  /// No description provided for @filterAllCustomers.
+  ///
+  /// In it, this message translates to:
+  /// **'Tutti i {clienti}'**
+  String filterAllCustomers(String clienti);
+
+  /// No description provided for @filterAllSites.
+  ///
+  /// In it, this message translates to:
+  /// **'Tutte le {sedi}'**
+  String filterAllSites(String sedi);
+
+  /// No description provided for @filterAllTechnicians.
+  ///
+  /// In it, this message translates to:
+  /// **'Tutti gli {tecnici}'**
+  String filterAllTechnicians(String tecnici);
 }
 
 class _AppLocalizationsDelegate
