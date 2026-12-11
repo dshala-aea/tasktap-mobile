@@ -59,6 +59,13 @@ abstract final class Env {
     defaultValue: '',
   );
 
+  /// The office web app, used for links the mobile app cannot render itself (e.g. the billing
+  /// page from a limit upsell). Override with --dart-define=WEB_BASE_URL=... .
+  static const String webBaseUrl = String.fromEnvironment(
+    'WEB_BASE_URL',
+    defaultValue: 'https://app.tasktap.it',
+  );
+
   /// Sentry DSN for crash reporting.
   ///
   /// When empty (the default), Sentry is NOT initialised and [CrashReporter]
