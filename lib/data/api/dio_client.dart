@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/app_info_provider.dart';
 import '../../core/config/env.dart';
+import '../../core/widgets/limit_upsell_sheet.dart';
 import '../../core/update/update_required_state.dart';
 import '../../domain/auth/auth_failure.dart';
 import '../../domain/auth/auth_user.dart';
@@ -73,6 +74,18 @@ final dioProvider = Provider<Dio>((ref) {
           ref.read(updateRequiredProvider.notifier).markRequired(),
       onUpdateAvailable: () =>
           ref.read(updateAvailableProvider.notifier).markAvailable(),
+    ),
+  );
+
+  // EPIC 29: a plan/limit block returns one of three codes on the failed operation. Present the
+  // dismissible upsell there, from the shared error path, so no screen has to special-case it.
+  // Voice/transcription 429s carry no code and keep their existing inline handling.
+  dio.interceptors.add(
+    InterceptorsWrapper(
+      onError: (error, handler) {
+        maybeShowLimitUpsell(error.response?.data);
+        handler.next(error);
+      },
     ),
   );
 
