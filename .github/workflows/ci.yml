@@ -38,8 +38,8 @@ jobs:
   analyze:
     name: Analyze & Test
     runs-on: ubuntu-latest
-    # The suite outgrew the old 30-minute cap: runs were killed mid-pass with no failure.
-    timeout-minutes: 60
+    # The suite keeps growing: 30 then 60 minutes were both hit mid-run with no failure.
+    timeout-minutes: 90
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -60,7 +60,7 @@ jobs:
   tz-matrix:
     name: Device zone (${{ matrix.tz }})
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
