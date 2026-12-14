@@ -23,6 +23,7 @@ import '../../../data/sync/sync_freshness_provider.dart';
 import '../../../data/sync/sync_service.dart';
 import '../../../features/calendario/calendario_providers.dart' show scheduleStatusName;
 import '../../../presentation/providers/schedule_providers.dart';
+import 'crew_view.dart';
 
 /// Single schedule by id from Drift cache.
 final adminScheduleDetailProvider = StreamProvider.autoDispose.family<Schedule?, String>((ref, id) {
