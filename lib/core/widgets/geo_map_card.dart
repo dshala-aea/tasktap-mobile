@@ -173,7 +173,7 @@ class _EmbeddedMapState extends State<_EmbeddedMap> {
                     ),
                     // A real license requirement (OSM's attribution guideline), not decoration —
                     // flutter_map's own widget for it rather than hand-rolled text.
-                    const SimpleAttributionWidget(source: Text('OpenStreetMap contributors')),
+                    const SimpleAttributionLayer(source: Text('OpenStreetMap contributors')),
                   ],
                 ),
               ),

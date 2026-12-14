@@ -269,7 +269,7 @@ class _CantiereMapState extends State<_CantiereMap> {
             ),
           ],
         ),
-        const SimpleAttributionWidget(source: Text('OpenStreetMap contributors')),
+        const SimpleAttributionLayer(source: Text('OpenStreetMap contributors')),
       ],
     );
   }
