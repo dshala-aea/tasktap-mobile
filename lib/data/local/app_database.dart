@@ -1772,6 +1772,7 @@ class ChecklistOmittedTickets extends Table {
     Tickets,
     Schedules,
     ScheduleAssignees,
+    ScheduleAssigneeSources,
     Cantieri,
     TicketStatuses,
     TicketTypes,
