@@ -1,3 +1,4 @@
+import '../../data/timbratura/gps_enabled_flag.dart';
 // dart format width=100
 // lib/features/cantiere/cantiere_close_sheet.dart
 //
@@ -110,8 +111,8 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
       final clockDisagreement = await client.endCantiere(
         EndCantiereRequest(
           description: description,
-          departureLatitude: location?.lat,
-          departureLongitude: location?.lng,
+          departureLatitude: gpsAllowedNow(ref) ? location?.lat : null,
+          departureLongitude: gpsAllowedNow(ref) ? location?.lng : null,
           safetyNotes: safetyNotes,
           deviceUtc: DateTime.now().toUtc(),
         ),
@@ -130,8 +131,8 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
               eventType: 'uscita',
               description: description,
               safetyNotes: safetyNotes,
-              departureLatitude: location?.lat,
-              departureLongitude: location?.lng,
+              departureLatitude: gpsAllowedNow(ref) ? location?.lat : null,
+              departureLongitude: gpsAllowedNow(ref) ? location?.lng : null,
             );
         unawaited(ref.read(cantiereTimbraSyncServiceProvider).syncNow());
         _onEndedSuccessfully(offline: true);

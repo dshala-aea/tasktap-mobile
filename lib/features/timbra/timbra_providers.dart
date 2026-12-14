@@ -14,6 +14,7 @@ import '../../data/sync/connectivity_provider.dart' show isOnlineProvider;
 import '../../data/sync/sync_service.dart';
 import '../../data/timbratura/remote_shift.dart';
 import '../../data/timbratura/timbra_sync_service.dart';
+import '../../data/timbratura/gps_enabled_flag.dart';
 import '../../data/timbratura/punch_pipeline_flag.dart';
 import '../../data/timbratura/punch_snapshot_providers.dart';
 import 'punch_projection.dart';
@@ -412,6 +413,7 @@ class PunchNotifier extends StateNotifier<AsyncValue<void>> {
     this._confirmOnline,
     this._onShiftChanged,
     this._punchPipelineEnabled,
+    this._gpsEnabled,
   ]) : _locationService = locationService ?? const DisabledLocationService(),
        super(const AsyncData(null));
 
@@ -429,6 +431,9 @@ class PunchNotifier extends StateNotifier<AsyncValue<void>> {
   /// instant and the server judges it against what it holds, so the online-only rule below does not
   /// apply: a tap on a shift started elsewhere is queued like any other.
   final Future<bool> Function()? _punchPipelineEnabled;
+
+  /// Whether the tenant permits geolocation (Epic 15). Null = allow (older server).
+  final Future<bool> Function()? _gpsEnabled;
 
   /// Fine / Pausa / Ripresa on a shift started on ANOTHER device are online-only — the server
   /// stamps its own clock, so an offline tap would be recorded at delivery time. See
@@ -478,13 +483,14 @@ class PunchNotifier extends StateNotifier<AsyncValue<void>> {
       if (!current.isOnShift) {
         // Start shift
         final coords = await _captureGpsSilently();
+        final gps = await (_gpsEnabled?.call() ?? Future.value(true));
         await _repo.addEvent(
           id: _uuid.v4(),
           eventTime: now,
           eventType: _kIngresso,
-          latitude: coords?.lat,
-          longitude: coords?.lng,
-          gpsAccuracyMeters: coords?.accuracy,
+          latitude: gps ? coords?.lat : null,
+          longitude: gps ? coords?.lng : null,
+          gpsAccuracyMeters: gps ? coords?.accuracy : null,
         );
         _onShiftChanged?.call();
       } else {
@@ -521,13 +527,14 @@ class PunchNotifier extends StateNotifier<AsyncValue<void>> {
       final now = DateTime.now().toUtc();
       if (current.isOnPause) {
         final coords = await _captureGpsSilently();
+        final gps = await (_gpsEnabled?.call() ?? Future.value(true));
         await _repo.addEvent(
           id: _uuid.v4(),
           eventTime: now,
           eventType: _kRipresa,
-          latitude: coords?.lat,
-          longitude: coords?.lng,
-          gpsAccuracyMeters: coords?.accuracy,
+          latitude: gps ? coords?.lat : null,
+          longitude: gps ? coords?.lng : null,
+          gpsAccuracyMeters: gps ? coords?.accuracy : null,
         );
         _onShiftChanged?.call();
       } else {
@@ -577,5 +584,6 @@ final punchNotifierProvider = StateNotifierProvider<PunchNotifier, AsyncValue<vo
       ref.invalidate(serverDayProvider);
     },
     ref.read(punchPipelineEnabledReaderProvider),
+    ref.read(gpsEnabledReaderProvider),
   );
 });
