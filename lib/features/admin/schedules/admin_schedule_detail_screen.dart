@@ -155,6 +155,12 @@ class _ScheduleDetailBody extends ConsumerWidget {
     // the server sends for "nobody directly assigned". The squadra's own name is not synced, but
     // its members are, via `ScheduleAssignees`, so show who they are instead of a blank.
     final assignees = ref.watch(scheduleAssigneesProvider(scheduleId)).value ?? const [];
+    // Additive crew read contract (Plan C slice 2): plan model, planned-vs-effective and the
+    // canonical problem codes, read-only. Legacy-live rows derive to nothing, so today's screen
+    // stays byte-identical for an older server.
+    final crew = deriveCrewView(schedule: schedule, assignees: assignees);
+    String crewName(String id) => ref.watch(colleagueNameProvider(id)).value ?? id;
+    String crewNames(List<String> ids) => ids.map(crewName).join(', ');
     final teamMemberIds = assignees.where((a) => a.isTeam).map((a) => a.userId).toList();
     final teamMemberNames = teamMemberIds
         .map((id) => ref.watch(colleagueNameProvider(id)).value)
@@ -269,6 +275,44 @@ class _ScheduleDetailBody extends ConsumerWidget {
           ),
         ),
         DetailSectionData(
+          title: 'Squadra effettiva',
+          isEmpty: !crew.hasContent,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (crew.showPlannedBadge)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                  child: Text(
+                    'Pianificato',
+                    style: AppTextStyles.docCode.copyWith(
+                      fontSize: 10,
+                      color: colors.inkMuted,
+                    ),
+                  ),
+                ),
+              if (crew.plannedOnlyUserIds.isNotEmpty)
+                _CrewLine(
+                  label: 'Pianificati non effettivi',
+                  value: crewNames(crew.plannedOnlyUserIds),
+                ),
+              if (crew.effectiveOnlyUserIds.isNotEmpty)
+                _CrewLine(
+                  label: 'Effettivi non pianificati',
+                  value: crewNames(crew.effectiveOnlyUserIds),
+                ),
+              for (final label in crew.problemLabels)
+                _CrewLine(label: 'Problema', value: label, warning: true),
+              for (final substitution in crew.substitutions)
+                _CrewLine(
+                  label: 'Sostituzione',
+                  value: _substitutionLabel(substitution, crewName),
+                  warning: substitution.effectiveState == 'blocked',
+                ),
+            ],
+          ),
+        ),
+        DetailSectionData(
           title: 'Relazioni',
           isEmpty: relations.isEmpty,
           child: Column(
@@ -330,9 +374,60 @@ class _ScheduleDetailBody extends ConsumerWidget {
   static String _capitalise(String value) =>
       value.isEmpty ? value : '${value[0].toUpperCase()}${value.substring(1)}';
 
+  static String _substitutionLabel(
+    CrewSubstitutionViewRow substitution,
+    String Function(String) name,
+  ) {
+    final base = '${name(substitution.originalUserId)} → '
+        '${name(substitution.replacementUserId)}';
+    if (substitution.effectiveState != 'blocked') return base;
+    final reason = substitution.blockedReason;
+    return reason == null ? '$base (bloccata)' : '$base (bloccata: $reason)';
+  }
+
   static String _fmtTime(int minutes) {
     final h = minutes ~/ 60;
     final m = minutes % 60;
     return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
+  }
+}
+
+/// One read-only crew line: a small caption and its value, warning-toned when the server flagged
+/// a problem. Kept local to the detail screen — no other surface reads it yet.
+class _CrewLine extends StatelessWidget {
+  const _CrewLine({required this.label, required this.value, this.warning = false});
+
+  final String label;
+  final String value;
+  final bool warning;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 140,
+            child: Text(
+              label,
+              style: AppTextStyles.docCode.copyWith(fontSize: 9, color: colors.inkMuted),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: AppTextStyles.bodySmall.copyWith(
+                fontSize: 12,
+                height: 1.35,
+                color: warning ? colors.amberInk : colors.ink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
