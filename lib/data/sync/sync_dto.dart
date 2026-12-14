@@ -1428,6 +1428,29 @@ class ScheduleDto {
   /// fourth at all: a job assigned to a squadra named nobody the device could see.
   final List<ScheduleAssigneeDto> assignees;
 
+  /// `legacy-live` or `materialised` (API crew contract). Null when the server predates it —
+  /// read as the legacy model, which is exactly what such a server does.
+  final String? crewModel;
+
+  /// Frozen planned identities when the plan is materialised. **Null is not empty**: null means
+  /// the crew is resolved live (no frozen plan), `[]` means a materialised plan with nobody on it.
+  final List<String>? plannedUserIds;
+
+  /// Every team the plan intends (API crew contract §6.2). `[]` when none.
+  final List<String> squadraIds;
+
+  /// Canonical crew problem codes; an unknown code is carried through, never thrown on.
+  final List<String> crewProblems;
+
+  /// Substitution facts for the day, as sent. Kept raw: the read UI is a later slice.
+  final List<Map<String, dynamic>> substitutions;
+
+  /// The crew version and its instant, for the future conflict/delta work.
+  final int? crewVersion;
+  final DateTime? crewUpdatedAt;
+  final String? plannedLeadUserId;
+  final DateTime? materialisedAt;
+
   const ScheduleDto({
     required this.id,
     required this.tenantId,
@@ -1447,6 +1470,15 @@ class ScheduleDto {
     this.isBlockOccupied = false,
     this.absenceRequestId,
     this.assignees = const [],
+    this.crewModel,
+    this.plannedUserIds,
+    this.squadraIds = const [],
+    this.crewProblems = const [],
+    this.substitutions = const [],
+    this.crewVersion,
+    this.crewUpdatedAt,
+    this.plannedLeadUserId,
+    this.materialisedAt,
   });
 
   factory ScheduleDto.fromJson(Map<String, dynamic> j) {
@@ -1475,6 +1507,18 @@ class ScheduleDto {
       assignees: (j['assignees'] as List<dynamic>? ?? const [])
           .map((e) => ScheduleAssigneeDto.fromJson(e as Map<String, dynamic>))
           .toList(growable: false),
+      crewModel: j['crewModel'] as String?,
+      // Tri-state on purpose: keep null distinct from an empty list.
+      plannedUserIds: _nullableStrings(j['plannedUserIds']),
+      squadraIds: _strings(j['squadraIds']),
+      crewProblems: _strings(j['crewProblems']),
+      substitutions: (j['substitutions'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList(growable: false),
+      crewVersion: (j['crewVersion'] as num?)?.toInt(),
+      crewUpdatedAt: _dt(j['crewUpdatedAt']),
+      plannedLeadUserId: j['plannedLeadUserId'] as String?,
+      materialisedAt: _dt(j['materialisedAt']),
     );
   }
 
@@ -1516,6 +1560,18 @@ class ScheduleAssigneeDto {
   final bool isTeam;
   final bool isLegacyStaff;
 
+  /// Whether this identity belongs to the plan (API crew contract). False under legacy-live.
+  final bool isPlanned;
+
+  /// Whether this identity survives availability and substitutions.
+  final bool isEffective;
+
+  /// The substitution occupying this identity's slot, when one does.
+  final String? substitutionId;
+
+  /// Plan intents this identity comes from; empty for a live resolution.
+  final List<ScheduleAssigneeSourceDto> sources;
+
   const ScheduleAssigneeDto({
     required this.userId,
     this.isUserActive = true,
@@ -1523,6 +1579,10 @@ class ScheduleAssigneeDto {
     this.isLead = false,
     this.isTeam = false,
     this.isLegacyStaff = false,
+    this.isPlanned = false,
+    this.isEffective = false,
+    this.substitutionId,
+    this.sources = const [],
   });
 
   factory ScheduleAssigneeDto.fromJson(Map<String, dynamic> j) =>
@@ -1533,8 +1593,46 @@ class ScheduleAssigneeDto {
         isLead: j['isLead'] as bool? ?? false,
         isTeam: j['isTeam'] as bool? ?? false,
         isLegacyStaff: j['isLegacyStaff'] as bool? ?? false,
+        isPlanned: j['isPlanned'] as bool? ?? false,
+        isEffective: j['isEffective'] as bool? ?? false,
+        substitutionId: j['substitutionId'] as String?,
+        sources: (j['sources'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(ScheduleAssigneeSourceDto.fromJson)
+            .toList(growable: false),
       );
 }
+
+/// One provenance link from an assignee identity to a plan intent (API crew contract §3.2).
+class ScheduleAssigneeSourceDto {
+  final String intentId;
+  final String type;
+  final String? squadraId;
+  final String? squadraName;
+
+  const ScheduleAssigneeSourceDto({
+    required this.intentId,
+    required this.type,
+    this.squadraId,
+    this.squadraName,
+  });
+
+  factory ScheduleAssigneeSourceDto.fromJson(Map<String, dynamic> j) =>
+      ScheduleAssigneeSourceDto(
+        intentId: j['intentId'] as String,
+        type: j['type'] as String? ?? '',
+        squadraId: j['squadraId'] as String?,
+        squadraName: j['squadraName'] as String?,
+      );
+}
+
+/// A string list from the wire; missing/null becomes [] (a list the server always sends).
+List<String> _strings(dynamic raw) =>
+    (raw as List<dynamic>? ?? const []).whereType<String>().toList(growable: false);
+
+/// A string list whose null means "no frozen plan" — never collapse it to [].
+List<String>? _nullableStrings(dynamic raw) =>
+    raw == null ? null : _strings(raw);
 
 // ── Report (draft) ─────────────────────────────────────────────────────────────
 
