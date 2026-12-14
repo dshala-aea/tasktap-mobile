@@ -1,6 +1,6 @@
 {
-  "backendCommit": "59539eb7b173fe70c87118fcad3c12a0087b4982",
-  "backendBranch": "feat/ai-confirm-receipt",
-  "generatedAtUtc": "2026-11-29T15:57:38Z",
-  "snapshotSha256": "a5ffb11d4d38afdbd59d38b19199af8edc1c1459d6a3ca7ecc5de5ba538b0c12"
+  "backendCommit": "dc9cc1f933266e52fbc9398f178761309bf7d350",
+  "backendBranch": "master",
+  "generatedAtUtc": "2026-12-14T15:40:00Z",
+  "snapshotSha256": "ce84e719a8e43d553553379ce4c34d254216f9df27d76042d02e36ef1261845c"
 }

@@ -1055,6 +1055,19 @@ class SyncService {
               // absence came from. Both are read-only signals alongside `isAssenza`.
               isBlockOccupied: Value(s.isBlockOccupied),
               absenceRequestId: Value(s.absenceRequestId),
+              // Additive crew read contract (API PR #335). Null plannedUserIdsJson is the
+              // legacy-live "no frozen plan" state; '[]' is a materialised empty plan.
+              crewModel: Value(s.crewModel),
+              plannedUserIdsJson: Value(
+                s.plannedUserIds == null ? null : jsonEncode(s.plannedUserIds),
+              ),
+              squadraIdsJson: Value(jsonEncode(s.squadraIds)),
+              crewProblemsJson: Value(jsonEncode(s.crewProblems)),
+              substitutionsJson: Value(jsonEncode(s.substitutions)),
+              crewVersion: Value(s.crewVersion),
+              crewUpdatedAt: Value(s.crewUpdatedAt),
+              plannedLeadUserId: Value(s.plannedLeadUserId),
+              materialisedAt: Value(s.materialisedAt),
             ),
           );
 
@@ -1063,6 +1076,9 @@ class SyncService {
       // same way they stop appearing on the server.
       await (db.delete(
         db.scheduleAssignees,
+      )..where((t) => t.scheduleId.equals(s.id))).go();
+      await (db.delete(
+        db.scheduleAssigneeSources,
       )..where((t) => t.scheduleId.equals(s.id))).go();
 
       for (final a in s.assignees) {
@@ -1077,8 +1093,24 @@ class SyncService {
                 isLead: Value(a.isLead),
                 isTeam: Value(a.isTeam),
                 isLegacyStaff: Value(a.isLegacyStaff),
+                isPlanned: Value(a.isPlanned),
+                isEffective: Value(a.isEffective),
+                substitutionId: Value(a.substitutionId),
               ),
             );
+
+        for (final source in a.sources) {
+          await db.into(db.scheduleAssigneeSources).insertOnConflictUpdate(
+                ScheduleAssigneeSourcesCompanion.insert(
+                  scheduleId: s.id,
+                  userId: a.userId,
+                  intentId: source.intentId,
+                  type: source.type,
+                  squadraId: Value(source.squadraId),
+                  squadraName: Value(source.squadraName),
+                ),
+              );
+        }
       }
     }
   }

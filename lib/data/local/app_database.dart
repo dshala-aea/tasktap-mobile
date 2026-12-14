@@ -421,6 +421,20 @@ class Schedules extends Table {
   /// column instead would lock the wrong thing.
   TextColumn get absenceRequestId => text().nullable()();
 
+  // ── Additive crew read contract (API PR #335) ────────────────────────────────────────────
+  // Stored so the read UI can adopt the plan without another sync round; none of it changes a
+  // write path. `plannedUserIdsJson` distinguishes NULL (legacy-live, no frozen plan) from '[]'
+  // (materialised with nobody) — the distinction the contract calls load-bearing.
+  TextColumn get crewModel => text().nullable()();
+  TextColumn get plannedUserIdsJson => text().nullable()();
+  TextColumn get squadraIdsJson => text().withDefault(const Constant('[]'))();
+  TextColumn get crewProblemsJson => text().withDefault(const Constant('[]'))();
+  TextColumn get substitutionsJson => text().withDefault(const Constant('[]'))();
+  IntColumn get crewVersion => integer().nullable()();
+  DateTimeColumn get crewUpdatedAt => dateTime().nullable()();
+  TextColumn get plannedLeadUserId => text().nullable()();
+  DateTimeColumn get materialisedAt => dateTime().nullable()();
+
   // Who is on this schedule lives in [ScheduleAssignees]. teamLeadId, staffIds and squadraId
   // were dropped server-side (backend ADR-0009) and stopped arriving; keeping them here would
   // have left three columns that are null forever and a staffIds blob that never parses to
@@ -445,8 +459,34 @@ class ScheduleAssignees extends Table {
   BoolColumn get isTeam => boolean().withDefault(const Constant(false))();
   BoolColumn get isLegacyStaff => boolean().withDefault(const Constant(false))();
 
+  /// Whether this identity belongs to the plan (API crew contract). False under legacy-live.
+  BoolColumn get isPlanned => boolean().withDefault(const Constant(false))();
+
+  /// Whether this identity survives availability and substitutions.
+  BoolColumn get isEffective => boolean().withDefault(const Constant(false))();
+
+  /// The substitution occupying this identity's slot, when one does.
+  TextColumn get substitutionId => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {scheduleId, userId};
+}
+
+/// One provenance link: why a person is on a schedule (API crew contract §3.2).
+///
+/// A separate table because provenance is a set per identity — a user in two planned teams has
+/// two links for one [ScheduleAssignees] row — and the device will need to answer "which team put
+/// this person here" without parsing a blob.
+class ScheduleAssigneeSources extends Table {
+  TextColumn get scheduleId => text().references(Schedules, #id)();
+  TextColumn get userId => text()();
+  TextColumn get intentId => text()();
+  TextColumn get type => text()();
+  TextColumn get squadraId => text().nullable()();
+  TextColumn get squadraName => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {scheduleId, userId, intentId};
 }
 
 // ── cantieri ──────────────────────────────────────────────────────────────────
@@ -1778,7 +1818,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 64;
+  int get schemaVersion => 65;
 
   @override
   MigrationStrategy get migration {
@@ -2600,6 +2640,53 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(draftReports, draftReports.confirmReceipt);
           }
         }
+        if (from < 65) {
+          // The additive crew read contract (API PR #335): plan model, frozen identities, teams,
+          // problem codes, substitutions and versions on the schedule row, plus per-assignee
+          // provenance. Read-only mirror — no write path consumes it yet, so an older schema
+          // opening this database sees the same app behaviour it had.
+          //
+          // Guarded per column like 59-64: the older-schema fixtures rewind `user_version` on the
+          // CURRENT schema, which already declares these columns. The new tables are created with
+          // `IF NOT EXISTS` by Drift, so they are safe to re-create.
+          if (!await _columnExists(m.database, 'schedules', 'crew_model')) {
+            await m.addColumn(schedules, schedules.crewModel);
+          }
+          if (!await _columnExists(m.database, 'schedules', 'planned_user_ids_json')) {
+            await m.addColumn(schedules, schedules.plannedUserIdsJson);
+          }
+          if (!await _columnExists(m.database, 'schedules', 'squadra_ids_json')) {
+            await m.addColumn(schedules, schedules.squadraIdsJson);
+          }
+          if (!await _columnExists(m.database, 'schedules', 'crew_problems_json')) {
+            await m.addColumn(schedules, schedules.crewProblemsJson);
+          }
+          if (!await _columnExists(m.database, 'schedules', 'substitutions_json')) {
+            await m.addColumn(schedules, schedules.substitutionsJson);
+          }
+          if (!await _columnExists(m.database, 'schedules', 'crew_version')) {
+            await m.addColumn(schedules, schedules.crewVersion);
+          }
+          if (!await _columnExists(m.database, 'schedules', 'crew_updated_at')) {
+            await m.addColumn(schedules, schedules.crewUpdatedAt);
+          }
+          if (!await _columnExists(m.database, 'schedules', 'planned_lead_user_id')) {
+            await m.addColumn(schedules, schedules.plannedLeadUserId);
+          }
+          if (!await _columnExists(m.database, 'schedules', 'materialised_at')) {
+            await m.addColumn(schedules, schedules.materialisedAt);
+          }
+          if (!await _columnExists(m.database, 'schedule_assignees', 'is_planned')) {
+            await m.addColumn(scheduleAssignees, scheduleAssignees.isPlanned);
+          }
+          if (!await _columnExists(m.database, 'schedule_assignees', 'is_effective')) {
+            await m.addColumn(scheduleAssignees, scheduleAssignees.isEffective);
+          }
+          if (!await _columnExists(m.database, 'schedule_assignees', 'substitution_id')) {
+            await m.addColumn(scheduleAssignees, scheduleAssignees.substitutionId);
+          }
+          await m.createTable(scheduleAssigneeSources);
+        }
       },
     );
   }
@@ -2741,7 +2828,13 @@ class AppDatabase extends _$AppDatabase {
   ///      would offer edits the server refuses. Same blind spot as v3/v4/v6/v8/v10/v12/v13/v15/
   ///      v16/v17. (Schema 58's `isAssenza` shipped without a bump on the technician-only reading;
   ///      that was the same mistake, left alone because it is already on devices.)
-  static const String syncCursorGeneration = 'v18';
+  /// v19 — 2026-12-14, schema 65 added the additive crew read contract columns on `schedules` and
+  ///      `schedule_assignees`, plus `schedule_assignee_sources`. Office/admin callers take the
+  ///      `fullScope` branch, where schedules stay delta-filtered, so an unedited day would keep
+  ///      null/[] crew leaves until something else touched it. Same blind spot as
+  ///      v3/v4/v6/v8/v10/v12/v13/v15/v16/v17/v18. A technician's schedules are re-sent in full,
+  ///      but the provenance table travels with them whole, so the bump serves the office branch.
+  static const String syncCursorGeneration = 'v19';
 
   static const String _cursorId = 'default:$syncCursorGeneration';
 
