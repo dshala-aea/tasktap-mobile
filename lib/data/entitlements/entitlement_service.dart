@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../timbratura/gps_enabled_flag.dart';
 import '../timbratura/punch_pipeline_flag.dart';
 import 'entitlement_repository.dart';
 
@@ -28,7 +29,9 @@ class EntitlementService {
     this.onTenantTimeZone,
     this.currentSessionId,
     PunchPipelineFlag? punchPipelineFlag,
+    GpsEnabledFlag? gpsEnabledFlag,
   }) : _dio = dio,
+       _gpsEnabledFlag = gpsEnabledFlag,
        _repository = repository,
        _punchPipelineFlag = punchPipelineFlag;
 
@@ -37,6 +40,9 @@ class EntitlementService {
 
   /// Where `/auth/me`'s `punchPipeline` is kept for the sync (EPIC 29). Null in tests that do not care.
   final PunchPipelineFlag? _punchPipelineFlag;
+
+  /// Where `/auth/me`'s `gpsEnabled` is kept (Epic 15). Null in tests that do not care.
+  final GpsEnabledFlag? _gpsEnabledFlag;
 
   /// Receives the raw `tenantTimeZone` of every successfully parsed `/auth/me` (null when the key
   /// is absent or not a string) so the receiver can adopt it or fall back to the default. Called
@@ -117,6 +123,13 @@ class EntitlementService {
     final flag = _punchPipelineFlag;
     if (flag != null && sessionAtRequest != null) {
       await flag.write(sessionAtRequest, body['punchPipeline'] == true);
+      if (!_stillCurrent(sessionAtRequest)) return false;
+    }
+
+    // The tenant's geolocation switch: a missing key is TRUE — the old behaviour.
+    final gpsFlag = _gpsEnabledFlag;
+    if (gpsFlag != null && sessionAtRequest != null) {
+      await gpsFlag.write(sessionAtRequest, body['gpsEnabled'] != false);
       if (!_stillCurrent(sessionAtRequest)) return false;
     }
 

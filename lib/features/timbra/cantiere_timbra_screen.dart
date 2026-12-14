@@ -38,6 +38,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../data/timbratura/gps_enabled_flag.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 import 'package:uuid/uuid.dart';
 
@@ -767,8 +768,8 @@ class _CantiereTimbraScreenState extends ConsumerState<CantiereTimbraScreen> {
           workOrderNumber: _workOrderNumber,
           equipmentUsed: _equipmentUsed,
           teamSize: _teamSize,
-          arrivalLatitude: location?.lat,
-          arrivalLongitude: location?.lng,
+          arrivalLatitude: gpsAllowedNow(ref) ? location?.lat : null,
+          arrivalLongitude: gpsAllowedNow(ref) ? location?.lng : null,
           weatherConditions: _weatherConditions,
           // The tap is the event: the server records this instant and measures the gap from its
           // own receipt time, so a phone with a wrong clock produces a flagged row rather than a
@@ -817,8 +818,8 @@ class _CantiereTimbraScreenState extends ConsumerState<CantiereTimbraScreen> {
               customerId: customerId,
               ticketId: widget.ticketId,
               description: _description,
-              latitude: location?.lat,
-              longitude: location?.lng,
+              latitude: gpsAllowedNow(ref) ? location?.lat : null,
+              longitude: gpsAllowedNow(ref) ? location?.lng : null,
               workOrderNumber: _workOrderNumber,
               equipmentUsed: _equipmentUsed,
               teamSize: _teamSize,
@@ -897,8 +898,8 @@ class _CantiereTimbraScreenState extends ConsumerState<CantiereTimbraScreen> {
           workOrderNumber: _workOrderNumber,
           equipmentUsed: _equipmentUsed,
           teamSize: _teamSize,
-          arrivalLatitude: location?.lat,
-          arrivalLongitude: location?.lng,
+          arrivalLatitude: gpsAllowedNow(ref) ? location?.lat : null,
+          arrivalLongitude: gpsAllowedNow(ref) ? location?.lng : null,
           weatherConditions: _weatherConditions,
         ),
       );

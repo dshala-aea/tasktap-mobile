@@ -25,6 +25,7 @@ import 'dart:async' show unawaited;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../data/timbratura/gps_enabled_flag.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 import 'package:uuid/uuid.dart';
 
@@ -124,8 +125,8 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
       final clockDisagreement = await client.endCantiere(
         EndCantiereRequest(
           description: description,
-          departureLatitude: location?.lat,
-          departureLongitude: location?.lng,
+          departureLatitude: gpsAllowedNow(ref) ? location?.lat : null,
+          departureLongitude: gpsAllowedNow(ref) ? location?.lng : null,
           safetyNotes: safetyNotes,
           // See StartCantiereRequest.deviceUtc — the same instant-as-witness, gap-as-evidence rule.
           deviceUtc: DateTime.now().toUtc(),
@@ -150,8 +151,8 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
               // safety note, no departure fix. They queue on the 'uscita' row and the batch
               // upsert carries them (CantiereMobileSessionDto.departureLatitude/…).
               safetyNotes: safetyNotes,
-              departureLatitude: location?.lat,
-              departureLongitude: location?.lng,
+              departureLatitude: gpsAllowedNow(ref) ? location?.lat : null,
+              departureLongitude: gpsAllowedNow(ref) ? location?.lng : null,
             );
         unawaited(ref.read(cantiereTimbraSyncServiceProvider).syncNow());
         _onEndedSuccessfully(offline: true);
