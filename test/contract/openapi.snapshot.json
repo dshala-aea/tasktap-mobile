@@ -21127,6 +21127,29 @@
         }
       }
     },
+    "/api/admin/SuperUser/outbox/dead-letters/{id}/replay": {
+      "post": {
+        "tags": [
+          "SuperUser"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/Sync/mobile": {
       "get": {
         "tags": [
