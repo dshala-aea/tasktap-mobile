@@ -23,6 +23,7 @@ import 'package:tasktap_mobile/core/theme/app_vetro_palette.dart';
 /// ```
 enum StampSize { small, medium, large }
 
+import '../theme/app_motion.dart';
 class StatusStamp extends StatelessWidget {
   const StatusStamp({
     super.key,
@@ -341,7 +342,7 @@ class _StampingEntranceState extends State<_StampingEntrance>
     super.initState();
     _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 220),
+      duration: AppMotion.base,
     );
     _scale = TweenSequence<double>([
       TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.18), weight: 35),

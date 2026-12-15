@@ -67,6 +67,7 @@ import 'package:tasktap_mobile/core/theme/app_text_styles.dart';
 ///     The punch control moved out of the scrolling content into a docked deck above the safe
 ///     area: the one action the technician came here to take should not be able to scroll away,
 ///     and the rail needs the vertical room more than the controls do.
+import '../../core/theme/app_motion.dart';
 class TimbraScreen extends ConsumerWidget {
   const TimbraScreen({super.key});
 
@@ -146,9 +147,9 @@ class TimbraScreen extends ConsumerWidget {
       for (final guard in [punchGuard, pauseGuard])
         if (guard.blocked && guard.reason != null) ...[
           AnimatedSize(
-            duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+            duration: reducedMotion ? Duration.zero : AppMotion.base,
             alignment: Alignment.topCenter,
-            curve: Curves.easeInOut,
+            curve: AppMotion.standard,
             child: _GuardBanner(reason: guard.reason!),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -963,12 +964,12 @@ class _PunchKeyState extends State<_PunchKey> {
         onTap: enabled ? widget.onTap : null,
         child: AnimatedScale(
           scale: _pressed ? 0.97 : 1.0,
-          duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 120),
+          duration: reducedMotion ? Duration.zero : AppMotion.fast,
           curve: Curves.easeOut,
           child: Opacity(
             opacity: blocked ? 0.4 : 1,
             child: AnimatedContainer(
-              duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 220),
+              duration: reducedMotion ? Duration.zero : AppMotion.base,
               height: _deckKeyHeight(context),
               alignment: Alignment.center,
               decoration: BoxDecoration(borderRadius: AppRack.freeShape, color: fillColor),
@@ -1057,7 +1058,7 @@ class _PauseKeyState extends State<_PauseKey> {
         onTap: enabled ? widget.onTap : null,
         child: AnimatedScale(
           scale: _pressed ? 0.97 : 1.0,
-          duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 120),
+          duration: reducedMotion ? Duration.zero : AppMotion.fast,
           curve: Curves.easeOut,
           child: Opacity(
             opacity: blocked ? 0.4 : 1,

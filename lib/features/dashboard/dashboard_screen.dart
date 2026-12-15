@@ -30,6 +30,7 @@ import 'package:tasktap_mobile/core/theme/app_spacing.dart';
 /// quick-action row: two things worth starting from here, plus "Le mie timbrature" — a view, not
 /// a start action, grouped in anyway as the personal-Timbra home now that its bottom-nav tab is
 /// gone. The stat grid that used to sit above all of it is gone — see the Oggi section.
+import '../../core/theme/app_motion.dart';
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
@@ -111,9 +112,7 @@ class _DashboardView extends ConsumerWidget {
                 // MediaQuery.disableAnimations check collapses it to an instant cut, matching
                 // TimbraScreen's own reduced-motion handling for its pulse.
                 child: AnimatedSwitcher(
-                  duration: MediaQuery.of(context).disableAnimations
-                      ? Duration.zero
-                      : const Duration(milliseconds: 280),
+                  duration: AppMotion.duration(context, AppMotion.slow),
                   switchInCurve: Curves.easeOut,
                   switchOutCurve: Curves.easeIn,
                   transitionBuilder: (child, animation) =>

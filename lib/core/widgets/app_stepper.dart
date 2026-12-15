@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_palette.dart';
 
 /// A single stepper step.
+import '../theme/app_motion.dart';
 class StepperStep {
   const StepperStep({required this.label});
 
@@ -120,8 +121,8 @@ class _Segment extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 22),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOut,
+            duration: AppMotion.duration(context, AppMotion.base),
+            curve: AppMotion.curve(context, AppMotion.standard),
             height: 4,
             decoration: BoxDecoration(
               color: reached ? context.colors.accent : context.colors.borderMedium,

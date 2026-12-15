@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 
+import '../theme/app_motion.dart';
 import '../theme/app_rack.dart';
 import '../theme/app_spacing.dart';
 
@@ -203,7 +204,7 @@ class AppBottomNav extends StatelessWidget {
                               : inactiveWidth,
                           duration: reduceMotion
                               ? Duration.zero
-                              : AppRack.drawerOut,
+                              : AppMotion.base,
                           child: _NavTab(
                             item: tabs[i],
                             active: i == currentIndex,
@@ -306,7 +307,7 @@ class _AnimatedNavSlot extends StatelessWidget {
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(end: width),
       duration: duration,
-      curve: AppRack.slideOut,
+      curve: AppMotion.standard,
       builder: (context, animatedWidth, child) {
         return ClipRect(
           child: SizedBox(width: animatedWidth, child: child),
@@ -404,7 +405,7 @@ class _NavTab extends StatelessWidget {
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
               : AppRack.drawerOut,
-          curve: AppRack.slideOut,
+          curve: AppMotion.standard,
           constraints: const BoxConstraints(
             minWidth: 48,
             minHeight: 48,

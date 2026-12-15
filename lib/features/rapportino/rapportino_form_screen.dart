@@ -63,6 +63,7 @@ import 'package:tasktap_mobile/core/theme/app_text_styles.dart';
 // now the only trigger, so there's nothing to race or double-fire.
 // ══════════════════════════════════════════════════════════════════════════════
 
+import '../../core/theme/app_motion.dart';
 class RapportinoFormScreen extends ConsumerStatefulWidget {
   const RapportinoFormScreen({super.key, required this.reportId});
 
@@ -189,9 +190,7 @@ class _RapportinoFormScreenState extends ConsumerState<RapportinoFormScreen> {
                   : 'Rapporto di intervento salvato',
               liveRegion: true,
               child: AnimatedSwitcher(
-                duration: MediaQuery.of(context).disableAnimations
-                    ? Duration.zero
-                    : const Duration(milliseconds: 200),
+                duration: AppMotion.duration(context, AppMotion.base),
                 transitionBuilder: (child, animation) =>
                     FadeTransition(opacity: animation, child: child),
                 child: editorState.isSaving
@@ -404,7 +403,7 @@ class _CompletionCard extends StatelessWidget {
                   // crossfade) reads as the count ticking over rather than two different cards
                   // being swapped.
                   AnimatedSwitcher(
-                    duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 220),
+                    duration: reducedMotion ? Duration.zero : AppMotion.base,
                     transitionBuilder: (child, animation) =>
                         FadeTransition(opacity: animation, child: child),
                     child: Text(
@@ -425,7 +424,7 @@ class _CompletionCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   AnimatedSwitcher(
-                    duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 220),
+                    duration: reducedMotion ? Duration.zero : AppMotion.base,
                     transitionBuilder: (child, animation) =>
                         FadeTransition(opacity: animation, child: child),
                     child: Row(
@@ -577,9 +576,7 @@ class _StepTile extends StatelessWidget {
           // no transition at all. A scale+fade reads as the tile "catching" the checkmark rather
           // than silently being a different icon on the next frame.
           child: AnimatedSwitcher(
-            duration: MediaQuery.of(context).disableAnimations
-                ? Duration.zero
-                : const Duration(milliseconds: 220),
+            duration: AppMotion.duration(context, AppMotion.base),
             transitionBuilder: (child, animation) => ScaleTransition(
               scale: animation,
               child: FadeTransition(opacity: animation, child: child),

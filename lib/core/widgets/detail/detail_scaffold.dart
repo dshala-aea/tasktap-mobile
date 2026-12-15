@@ -31,6 +31,7 @@ enum _DetailScaffoldMode { content, loading, unavailable }
 /// Owns the generic header, the scroll frame, pull-to-refresh, page padding and max width. Screens
 /// supply a [DetailHeroData] and an ordered list of [DetailSectionData]; the frame stays agnostic
 /// about what each section means and never reads from a provider or the network.
+import '../../theme/app_motion.dart';
 class DetailScaffold extends StatefulWidget {
   const DetailScaffold({
     super.key,
@@ -229,9 +230,7 @@ class _DetailScaffoldState extends State<DetailScaffold> {
       ],
     );
 
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 150);
+    final duration = AppMotion.duration(context, AppMotion.fast);
 
     return NotificationListener<ScrollNotification>(
       onNotification: _handleScrollNotification,
