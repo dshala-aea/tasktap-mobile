@@ -12,6 +12,7 @@ import 'package:tasktap_mobile/core/theme/app_palette.dart';
 ///   onChanged: (v) => setState(() => _enabled = v),
 /// );
 /// ```
+import '../theme/app_motion.dart';
 class AppToggle extends StatelessWidget {
   const AppToggle({super.key, required this.value, required this.onChanged});
 
@@ -22,7 +23,6 @@ class AppToggle extends StatelessWidget {
   static const double _trackH = 22;
   static const double _knobSize = 16;
   static const double _knobTravel = _trackW - _knobSize - 6; // 16
-  static const Duration _duration = Duration(milliseconds: 200);
 
   @override
   Widget build(BuildContext context) {
@@ -39,8 +39,8 @@ class AppToggle extends StatelessWidget {
           height: 44,
           child: Center(
             child: AnimatedContainer(
-              duration: _duration,
-              curve: Curves.easeInOut,
+              duration: AppMotion.duration(context, AppMotion.base),
+              curve: AppMotion.curve(context, AppMotion.standard),
               width: _trackW,
               height: _trackH,
               decoration: BoxDecoration(
@@ -51,8 +51,8 @@ class AppToggle extends StatelessWidget {
                 alignment: Alignment.center,
                 children: [
                   AnimatedPositioned(
-                    duration: _duration,
-                    curve: Curves.easeInOut,
+                    duration: AppMotion.duration(context, AppMotion.base),
+                    curve: AppMotion.curve(context, AppMotion.standard),
                     left: value ? _knobTravel + 3 : 3,
                     child: Container(
                       width: _knobSize,

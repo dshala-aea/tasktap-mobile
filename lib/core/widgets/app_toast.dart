@@ -96,6 +96,7 @@ void _dismissCurrentToast() {
 // _ToastCard
 // ══════════════════════════════════════════════════════════════════════════════
 
+import '../theme/app_motion.dart';
 class _ToastCard extends StatefulWidget {
   const _ToastCard({
     super.key,
@@ -139,10 +140,16 @@ class _ToastCardState extends State<_ToastCard> with SingleTickerProviderStateMi
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
-    final curved = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+    _controller = AnimationController(vsync: this, duration: AppMotion.base);
+    final curved = CurvedAnimation(parent: _controller, curve: AppMotion.standard);
     _fade = curved;
     _slide = Tween<Offset>(begin: const Offset(0, 0.3), end: Offset.zero).animate(curved);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _controller.duration = AppMotion.duration(context, AppMotion.base);
   }
 
   // MediaQuery.of needs an established inherited-widget dependency, which isn't safe to read in

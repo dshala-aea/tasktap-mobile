@@ -35,6 +35,7 @@ const _kSteps = [
 // NewTicketFormScreen
 // ══════════════════════════════════════════════════════════════════════════════
 
+import '../../core/theme/app_motion.dart';
 class NewTicketFormScreen extends ConsumerStatefulWidget {
   const NewTicketFormScreen({super.key, this.repairRow});
 
@@ -332,11 +333,9 @@ class _NewTicketFormScreenState extends ConsumerState<NewTicketFormScreen> {
           // ── Step content ─────────────────────────────────────────────────
           Expanded(
             child: AnimatedSwitcher(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 200),
-              switchInCurve: Curves.easeInOut,
-              switchOutCurve: Curves.easeInOut,
+              duration: AppMotion.duration(context, AppMotion.base),
+              switchInCurve: AppMotion.curve(context, AppMotion.standard),
+              switchOutCurve: AppMotion.curve(context, AppMotion.exit),
               child: _buildStep(l10n: l10n, key: ValueKey(_step)),
             ),
           ),
