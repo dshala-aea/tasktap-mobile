@@ -6243,6 +6243,264 @@
         }
       }
     },
+    "/api/email-templates": {
+      "get": {
+        "tags": [
+          "EmailTemplates"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/email-templates/{key}/{locale}": {
+      "get": {
+        "tags": [
+          "EmailTemplates"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "EmailTemplates"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailTemplateOverrideDocument"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailTemplateOverrideDocument"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailTemplateOverrideDocument"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "EmailTemplates"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/email-templates/{key}/{locale}/preview": {
+      "post": {
+        "tags": [
+          "EmailTemplates"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EmailTemplatePreviewRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EmailTemplatePreviewRequest"
+                  }
+                ]
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EmailTemplatePreviewRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/email-templates/{key}/{locale}/test-send": {
+      "post": {
+        "tags": [
+          "EmailTemplates"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EmailTemplatePreviewRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EmailTemplatePreviewRequest"
+                  }
+                ]
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EmailTemplatePreviewRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/extension-fields/definitions": {
       "get": {
         "tags": [
@@ -9648,6 +9906,104 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/NotificationPolicyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notification-policy/email-defaults": {
+      "get": {
+        "tags": [
+          "NotificationPolicy"
+        ],
+        "summary": "Optional email switches: the weekly digest and the staff notification mirrors.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantEmailDefaultsResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantEmailDefaultsResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantEmailDefaultsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "NotificationPolicy"
+        ],
+        "summary": "Sets only the supplied keys; \u0060enabled=null\u0060 clears a notification preference back to\nthe code default. The digest is stored on TenantSettings, the notification mirrors in\nTenantEmailPreferences. Audited like the policy PUT.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTenantEmailDefaultsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTenantEmailDefaultsRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTenantEmailDefaultsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantEmailDefaultsResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantEmailDefaultsResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantEmailDefaultsResponse"
                 }
               }
             }
@@ -17306,6 +17662,153 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/Schedules/{id}/substitutions": {
+      "post": {
+        "tags": [
+          "Schedules"
+        ],
+        "summary": "An explicit replacement for one planned technician on this schedule\u0027s day.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubstitutionRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubstitutionRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SubstitutionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/Schedules/{id}/substitutions/{substitutionId}": {
+      "put": {
+        "tags": [
+          "Schedules"
+        ],
+        "summary": "Changes one active substitution.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "substitutionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSubstitutionRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSubstitutionRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSubstitutionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Schedules"
+        ],
+        "summary": "Cancels one substitution; the original returns only if available.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "substitutionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "expectedCrewVersion",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "force",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -32881,6 +33384,17 @@
             ],
             "description": "A squadra on the block. Members are resolved at read time, never expanded into rows.",
             "format": "uuid"
+          },
+          "squadraIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The explicit team set. When present it replaces the planned teams and \u0060[]\u0060 clears\nthem. See \u0060CreateScheduleRequest.SquadraIds\u0060."
           }
         },
         "description": "The create body. The range is date-only on purpose: a block owns whole local days, and the\ntenant\u0027s zone decides where each day begins and ends \u2014 a client cannot supply that."
@@ -32984,6 +33498,27 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "squadraIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The explicit team set. When present it replaces the planned teams and \u0060[]\u0060 clears\nthem; a contradictory Guid? CreateScheduleRequest.SquadraId is rejected rather than guessed. An old\nclient that only writes the scalar cannot silently drop a second team \u2014 the server\nrefuses that write with \u0060409 crew_write_incomplete\u0060."
+          },
+          "expectedCrewVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The crew version this edit was based on. A mismatch is a \u0060409\u0060 carrying the current\nversion; omitted means no optimistic guarantee.",
+            "format": "int64"
           },
           "intervalDays": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -33527,6 +34062,239 @@
         },
         "description": "Request body for creating a report template from a shipped base."
       },
+      "CrewAssigneeDto": {
+        "required": [
+          "userId",
+          "isUserActive",
+          "isDirect",
+          "isLead",
+          "isTeam",
+          "isLegacyStaff",
+          "isPlanned",
+          "isEffective",
+          "substitutionId",
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "isUserActive": {
+            "type": "boolean"
+          },
+          "isDirect": {
+            "type": "boolean"
+          },
+          "isLead": {
+            "type": "boolean"
+          },
+          "isTeam": {
+            "type": "boolean"
+          },
+          "isLegacyStaff": {
+            "type": "boolean"
+          },
+          "isPlanned": {
+            "type": "boolean"
+          },
+          "isEffective": {
+            "type": "boolean"
+          },
+          "substitutionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrewAssigneeSourceDto"
+            }
+          }
+        },
+        "description": "One effective assignee with the existing flags plus plan provenance."
+      },
+      "CrewAssigneeSourceDto": {
+        "required": [
+          "intentId",
+          "type",
+          "squadraId",
+          "squadraName"
+        ],
+        "type": "object",
+        "properties": {
+          "intentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string"
+          },
+          "squadraId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "squadraName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "One provenance link from an assignee identity to a plan intent."
+      },
+      "CrewIntentDto": {
+        "required": [
+          "id",
+          "sourceType",
+          "userId",
+          "squadraId",
+          "squadraName",
+          "roleHint",
+          "state",
+          "live",
+          "hasActiveMembers"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceType": {
+            "type": "string"
+          },
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "squadraId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "squadraName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "roleHint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "live": {
+            "type": "boolean"
+          },
+          "hasActiveMembers": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        },
+        "description": "One planned intent as the additive crew read exposes it (ADR-0026 \u00A7A)."
+      },
+      "CrewSquadraDto": {
+        "required": [
+          "intentId",
+          "squadraId",
+          "name",
+          "hasActiveMembers"
+        ],
+        "type": "object",
+        "properties": {
+          "intentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "squadraId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasActiveMembers": {
+            "type": "boolean"
+          }
+        },
+        "description": "The team-intent view; a zero-member team is present with \u0060HasActiveMembers = false\u0060."
+      },
+      "CrewSubstitutionDto": {
+        "required": [
+          "id",
+          "date",
+          "originalUserId",
+          "replacementUserId",
+          "leadUserId",
+          "status",
+          "effectiveState",
+          "blockedReason"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "originalUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "replacementUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "leadUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "effectiveState": {
+            "type": "string"
+          },
+          "blockedReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "One substitution outcome. No absence type or reason ever crosses this boundary."
+      },
       "Customer": {
         "type": "object",
         "properties": {
@@ -34036,6 +34804,103 @@
         },
         "description": "One material in a technician\u0027s personal kit, resolved against the material catalogue. Shared\nshape between Task\u0026lt;IActionResult\u0026gt; UsersController.GetDotazione(Guid id, CancellationToken ct) (the admin picker) and\nTask\u0026lt;IActionResult\u0026gt; TicketsController.GetMaterialiDotazione(Guid id, CancellationToken ct) (the ticket materials/collaudi section)."
       },
+      "EmailBlockOverride": {
+        "required": [
+          "index"
+        ],
+        "type": "object",
+        "properties": {
+          "index": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "hidden": {
+            "type": "boolean",
+            "default": false
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "One override entry, addressed by the built-in block\u0027s index."
+      },
+      "EmailDocumentStyle": {
+        "type": "object",
+        "properties": {
+          "accentColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fontFamily": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fontScale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Optional per-document presentation overrides set by a tenant. Null fields keep the kit default."
+      },
+      "EmailImageOverride": {
+        "required": [
+          "url",
+          "alt"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "alt": {
+            "type": "string"
+          },
+          "widthPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 100
+          },
+          "link": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "align": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "afterIndex": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "An image the tenant inserts after a built-in block (-1 = start, null = end)."
+      },
       "EmailLastSendDto": {
         "required": [
           "at",
@@ -34102,6 +34967,92 @@
               },
               {
                 "$ref": "#/components/schemas/EmailLastSendDto"
+              }
+            ]
+          }
+        }
+      },
+      "EmailTemplateOverrideDocument": {
+        "required": [
+          "schemaVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "preheader": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "order": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          "blocks": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/EmailBlockOverride"
+            }
+          },
+          "images": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/EmailImageOverride"
+            }
+          },
+          "style": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EmailDocumentStyle"
+              }
+            ]
+          }
+        },
+        "description": "A tenant\u0027s partial override of a built-in customer email (EPIC 29 Phase 2). Never HTML: it can\nchange the subject/preheader, hide or reorder built-in blocks, and replace the text of the\nbuilt-in text-bearing blocks. Anything absent falls back to the built-in document."
+      },
+      "EmailTemplatePreviewRequest": {
+        "type": "object",
+        "properties": {
+          "override": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EmailTemplateOverrideDocument"
               }
             ]
           }
@@ -39953,6 +40904,28 @@
               "null",
               "string"
             ]
+          },
+          "textHash": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "SHA-256 hex of the exact policy text the client showed; optional."
+          },
+          "clientEventId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Client idempotency key so a retried mobile event writes nothing twice.",
+            "format": "uuid"
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "\u0022web\u0022 (default) or \u0022mobile\u0022."
           }
         }
       },
@@ -41753,6 +42726,34 @@
           "role": {
             "type": "string",
             "description": "\u0060\u0022Participant\u0022\u0060 or \u0060\u0022Lead\u0022\u0060. A string, not the enum: this API has no global\n        \u0060JsonStringEnumConverter\u0060, so an enum here would reach the wire as \u00600\u0060/\u00601\u0060."
+          },
+          "isPlanned": {
+            "type": "boolean",
+            "description": "Whether this identity belongs to the plan. False under \u0060legacy-live\u0060, where the crew is a\nlive resolution rather than a frozen snapshot.",
+            "default": false
+          },
+          "isEffective": {
+            "type": "boolean",
+            "description": "Whether this identity survives availability and substitutions.",
+            "default": false
+          },
+          "substitutionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The substitution occupying this identity\u0027s slot, when one does.",
+            "format": "uuid"
+          },
+          "sources": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CrewAssigneeSourceDto"
+            },
+            "description": "Plan intents this identity comes from; empty for a live resolution."
           }
         },
         "description": "One crew entry on a block. Exactly one of UserId / SquadraId\nis set, mirroring ScheduleBlockAssignment."
@@ -41972,6 +42973,98 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ScheduleBlockDayAbsenceDto"
+            }
+          },
+          "plannedIntents": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CrewIntentDto"
+            }
+          },
+          "plannedSquadre": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CrewSquadraDto"
+            }
+          },
+          "squadraIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "plannedUserIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "plannedLeadUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "crewModel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "materialisedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "crewVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "crewUpdatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "crewProblems": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "substitutions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CrewSubstitutionDto"
             }
           }
         },
@@ -42242,6 +43335,88 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "plannedIntents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrewIntentDto"
+            }
+          },
+          "plannedSquadre": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrewSquadraDto"
+            }
+          },
+          "squadraIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "plannedUserIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "plannedLeadUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "crewModel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "materialisedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "crewVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "crewUpdatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "crewProblems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "substitutions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrewSubstitutionDto"
+            }
+          },
+          "assignees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrewAssigneeDto"
             }
           }
         },
@@ -43027,6 +44202,16 @@
           "force": {
             "type": "boolean",
             "description": "Proceed past conflicts for the operators the request puts on the day."
+          },
+          "expectedCrewVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The block crew version this edit was based on. A mismatch is a \u0060409\u0060 carrying the\ncurrent version; omitted means no optimistic guarantee.",
+            "format": "int64"
           }
         },
         "description": "The day-crew body. Absent lists are empty lists, and an absent \u0060leadUserId\u0060 means the day\nkeeps the block lead. A request that removes nobody, adds nobody and names no lead is rejected\nas \u0060override_empty\u0060 \u2014 clearing an override is the DELETE."
@@ -44452,6 +45637,62 @@
           }
         },
         "description": "The tenant\u0027s subscription as it stands."
+      },
+      "SubstitutionRequest": {
+        "type": "object",
+        "properties": {
+          "originalUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "replacementUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "leadUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "absenceRequestId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "expectedCrewVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "idempotencyKey": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "force": {
+            "type": "boolean"
+          }
+        },
+        "description": "Create body for an explicit substitution (ratification \u00A76.5)."
       },
       "SyncAbsenceRequestDto": {
         "required": [
@@ -45900,6 +47141,30 @@
           },
           "isLegacyStaff": {
             "type": "boolean"
+          },
+          "isPlanned": {
+            "type": "boolean",
+            "default": false
+          },
+          "isEffective": {
+            "type": "boolean",
+            "default": false
+          },
+          "substitutionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "sources": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CrewAssigneeSourceDto"
+            }
           }
         },
         "description": "One person on a schedule, carrying every reason they are on it rather than only the strongest\n(ADR-0009 \u00A75). A client asking \u0022may this person write the rapportino\u0022 tests\nbool SyncScheduleAssigneeDto.IsLead; one asking \u0022who is on the squadra\u0022 tests bool SyncScheduleAssigneeDto.IsTeam. Collapsing\nto a single source would make the second question unanswerable."
@@ -46031,6 +47296,115 @@
             ],
             "description": "The absence request owning this row, or null when none does. Carried so a client can group the\ndays of one request; bool SyncScheduleDto.IsAssenza remains the \u0022may I edit this\u0022 flag.",
             "format": "uuid"
+          },
+          "leadUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "directUserIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "plannedIntents": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CrewIntentDto"
+            }
+          },
+          "plannedSquadre": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CrewSquadraDto"
+            }
+          },
+          "squadraIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "plannedUserIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "plannedLeadUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "crewModel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "materialisedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "crewVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64",
+            "default": 0
+          },
+          "crewUpdatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "crewProblems": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "substitutions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CrewSubstitutionDto"
+            }
           }
         },
         "description": "A schedule as the device sees it.\n\nThe sync payload used to serialise Schedule entities directly, which is how an\ninternal schema change was able to break a client: dropping the assignment columns (ADR-0009)\nremoved \u0060userId\u0060 from the wire, and the Flutter client casts it non-nullably. An entity is\na storage shape and will keep changing; this DTO is the contract, and it changes only when the\ncontract is meant to.\n\nGuid SyncScheduleDto.UserId is preserved as the directly assigned technician \u2014 the same value the\ndropped column held \u2014 so the existing client keeps working unchanged.\nIReadOnlyList\u0026lt;SyncScheduleAssigneeDto\u0026gt; SyncScheduleDto.Assignees is what it should move to: it carries everyone on the schedule,\nincluding squadra-mediated members the old column could never express."
@@ -47041,6 +48415,56 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "TenantEmailDefaultChangeDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True/false sets it; null clears a notification preference to the code default."
+          }
+        }
+      },
+      "TenantEmailDefaultDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "defaultEnabled": {
+            "type": "boolean"
+          },
+          "tenantEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Null = no explicit tenant choice, so bool TenantEmailDefaultDto.DefaultEnabled applies."
+          }
+        }
+      },
+      "TenantEmailDefaultsResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantEmailDefaultDto"
+            }
           }
         }
       },
@@ -49867,6 +51291,27 @@
             "description": "A squadra on the block. Omit to leave the current one alone.",
             "format": "uuid"
           },
+          "squadraIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The explicit team set. See \u0060CreateScheduleRequest.SquadraIds\u0060."
+          },
+          "expectedCrewVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The block crew version this edit was based on. A mismatch is a \u0060409\u0060 carrying the\ncurrent version; omitted means no optimistic guarantee.",
+            "format": "int64"
+          },
           "subjectTicketId": {
             "type": [
               "null",
@@ -50001,6 +51446,27 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "squadraIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The explicit team set. See List\u0026lt;Guid\u0026gt;? CreateScheduleRequest.SquadraIds."
+          },
+          "expectedCrewVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The crew version this edit was based on. See\nlong? CreateScheduleRequest.ExpectedCrewVersion.",
+            "format": "int64"
           },
           "technicianIds": {
             "type": [
@@ -50255,6 +51721,60 @@
         },
         "description": "Null = leave as is; the Clear* flags remove a nullable value (same convention as UpdateProdottoAssistenzaRequest)."
       },
+      "UpdateSubstitutionRequest": {
+        "type": "object",
+        "properties": {
+          "replacementUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "leadUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expectedCrewVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "force": {
+            "type": "boolean"
+          }
+        },
+        "description": "Update body; omitted fields are left alone."
+      },
+      "UpdateTenantEmailDefaultsRequest": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TenantEmailDefaultChangeDto"
+            }
+          }
+        }
+      },
       "UpdateTenantRequest": {
         "type": "object",
         "properties": {
@@ -50319,7 +51839,7 @@
               "null",
               "string"
             ],
-            "description": "Regime Fiscale \u2014 one of the FatturaPA RF01-RF20 codes. Empty string clears it."
+            "description": "Regime Fiscale \u2014 one of the FatturaPA RF01-RF21 codes. Empty string clears it."
           },
           "provincia": {
             "type": [
@@ -50369,6 +51889,13 @@
               "string"
             ],
             "description": "Tenant-wide clock-in method default: \u0022Both\u0022 (default)/\u0022QrOnly\u0022/\u0022ButtonOnly\u0022, case-insensitive.\nNull/absent leaves the current value unchanged. An unrecognized value is a 400."
+          },
+          "gpsEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether geolocation on punches is allowed. Null means no change."
           },
           "nextDayVisibleFrom": {
             "type": [
@@ -50459,6 +51986,13 @@
               "null",
               "string"
             ]
+          },
+          "gpsEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Null means \u0022not provided in this update\u0022; an admin can switch geolocation off."
           }
         }
       },
@@ -52305,6 +53839,9 @@
     },
     {
       "name": "DomainLexicon"
+    },
+    {
+      "name": "EmailTemplates"
     },
     {
       "name": "ExtensionFields"
