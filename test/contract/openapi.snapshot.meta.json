@@ -1,6 +1,6 @@
 {
-  "backendCommit": "dc9cc1f933266e52fbc9398f178761309bf7d350",
-  "backendBranch": "master",
-  "generatedAtUtc": "2026-12-14T15:40:00Z",
-  "snapshotSha256": "ce84e719a8e43d553553379ce4c34d254216f9df27d76042d02e36ef1261845c"
+  "backendCommit": "ad4ece227256b32ea4e7fd0a8b8e8a0b29eb75e7",
+  "backendBranch": "feat/adaptive-shell",
+  "generatedAtUtc": "2026-12-15T11:48:21Z",
+  "snapshotSha256": "0408e17a7fbff26937d7faf6345b90f64a4ee25ad90cb16f4560db49f5bd9be9"
 }
