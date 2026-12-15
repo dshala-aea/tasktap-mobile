@@ -11,7 +11,9 @@ import '../../../core/theme/app_rack.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../data/auth/auth_reconnect_watcher.dart';
+import '../../../core/navigation/module_tabs.dart';
 import '../../../data/entitlements/entitlement_providers.dart';
+import '../../../data/entitlements/entitlement_repository.dart';
 import '../../../data/realtime/realtime_connection.dart';
 import '../../../data/realtime/realtime_event_router.dart';
 import '../../../data/sync/connectivity_provider.dart';
@@ -249,15 +251,50 @@ class _HomeShellState extends ConsumerState<HomeShell>
     );
     final l10n = AppLocalizations.of(context)!;
     final domain = ref.watch(domainLexiconProvider);
+    final cachedEntitlement = ref.watch(cachedEntitlementProvider).value;
+    final tabs = visibleModuleTabs(
+      (module) => moduleIsOffered(module, cachedEntitlement),
+    );
+    final currentIndex = tabPositionForBranch(
+      tabs,
+      widget.navigationShell.currentIndex,
+    );
+
+    // The branch currently mounted is no longer offered (entitlement changed while the tab was
+    // open): move to Dashboard rather than leaving the user on a tab that is not in the bar.
+    if (!tabs.any((tab) => tab.branchIndex == widget.navigationShell.currentIndex)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.navigationShell.goBranch(0);
+      });
+    }
+
     final nav = AppBottomNav(
-      currentIndex: widget.navigationShell.currentIndex,
-      onTap: _onDestinationSelected,
+      currentIndex: currentIndex,
+      onTap: (position) => _onDestinationSelected(tabs[position].branchIndex),
       items: [
-        AppBottomNavItem(icon: AppBottomNavIcons.dashboard, label: l10n.navDashboard),
-        AppBottomNavItem(icon: AppBottomNavIcons.reports, label: l10n.navReports),
-        AppBottomNavItem(icon: AppBottomNavIcons.cantieri, label: l10n.navCantieri(domain.cantieri)),
-        AppBottomNavItem(icon: AppBottomNavIcons.calendario, label: l10n.navCalendario),
-        AppBottomNavItem(icon: AppBottomNavIcons.altro, label: l10n.navAltro),
+        for (final tab in tabs)
+          switch (tab.id) {
+            'reports' => AppBottomNavItem(
+                icon: AppBottomNavIcons.reports,
+                label: l10n.navReports,
+              ),
+            'cantieri' => AppBottomNavItem(
+                icon: AppBottomNavIcons.cantieri,
+                label: l10n.navCantieri(domain.cantieri),
+              ),
+            'calendario' => AppBottomNavItem(
+                icon: AppBottomNavIcons.calendario,
+                label: l10n.navCalendario,
+              ),
+            'altro' => AppBottomNavItem(
+                icon: AppBottomNavIcons.altro,
+                label: l10n.navAltro,
+              ),
+            _ => AppBottomNavItem(
+                icon: AppBottomNavIcons.dashboard,
+                label: l10n.navDashboard,
+              ),
+          },
       ],
     );
 
