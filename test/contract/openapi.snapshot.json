@@ -27115,6 +27115,38 @@
         }
       }
     },
+    "/api/settings/modules": {
+      "put": {
+        "tags": [
+          "WorkspaceModules"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkspaceModulesRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkspaceModulesRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkspaceModulesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/app/clienti/{id}/overview": {
       "get": {
         "tags": [
@@ -40872,6 +40904,28 @@
               "null",
               "string"
             ]
+          },
+          "textHash": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "SHA-256 hex of the exact policy text the client showed; optional."
+          },
+          "clientEventId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Client idempotency key so a retried mobile event writes nothing twice.",
+            "format": "uuid"
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "\u0022web\u0022 (default) or \u0022mobile\u0022."
           }
         }
       },
@@ -51836,6 +51890,13 @@
             ],
             "description": "Tenant-wide clock-in method default: \u0022Both\u0022 (default)/\u0022QrOnly\u0022/\u0022ButtonOnly\u0022, case-insensitive.\nNull/absent leaves the current value unchanged. An unrecognized value is a 400."
           },
+          "gpsEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether geolocation on punches is allowed. Null means no change."
+          },
           "nextDayVisibleFrom": {
             "type": [
               "null",
@@ -51925,6 +51986,13 @@
               "null",
               "string"
             ]
+          },
+          "gpsEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Null means \u0022not provided in this update\u0022; an admin can switch geolocation off."
           }
         }
       },
@@ -52265,6 +52333,21 @@
           }
         },
         "description": "Request body for renaming and/or enabling/disabling a report template. Absent fields are left\nuntouched, so a rename never re-enables and a toggle never renames."
+      },
+      "UpdateWorkspaceModulesRequest": {
+        "required": [
+          "hiddenModules"
+        ],
+        "type": "object",
+        "properties": {
+          "hiddenModules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "Body of \u0060PUT /api/settings/modules\u0060."
       },
       "UpsertCantiereContactRequest": {
         "type": "object",
@@ -53903,6 +53986,9 @@
     },
     {
       "name": "WorklogCorrection"
+    },
+    {
+      "name": "WorkspaceModules"
     },
     {
       "name": "AppClienti"
