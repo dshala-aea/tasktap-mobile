@@ -1,0 +1,154 @@
+{
+  "registryVersion": 1,
+  "notes": [
+    "Canonical module keys shared by the API (ModuleKeys), the web catalog and the mobile registry.",
+    "hiddenMode: never | allowed | conditional:no-field-seats.",
+    "shellClass: field | backoffice | utility | alwaysOn. Only field/backoffice affect the shell profile; utility never does; alwaysOn stays visible and is excluded from the profile decision."
+  ],
+  "modules": [
+    {
+      "key": "clienti",
+      "labelKey": "nav.clienti",
+      "tier": "always",
+      "alwaysOn": true,
+      "hiddenMode": "never",
+      "shellClass": "alwaysOn",
+      "dependsOn": []
+    },
+    {
+      "key": "team",
+      "labelKey": "nav.team",
+      "tier": "always",
+      "alwaysOn": true,
+      "hiddenMode": "never",
+      "shellClass": "alwaysOn",
+      "dependsOn": []
+    },
+    {
+      "key": "sistema",
+      "labelKey": "nav.sistema",
+      "tier": "always",
+      "alwaysOn": true,
+      "hiddenMode": "never",
+      "shellClass": "alwaysOn",
+      "dependsOn": []
+    },
+    {
+      "key": "interventi",
+      "labelKey": "nav.interventi",
+      "tier": "starter",
+      "alwaysOn": false,
+      "hiddenMode": "allowed",
+      "shellClass": "field",
+      "dependsOn": []
+    },
+    {
+      "key": "rapportini",
+      "labelKey": "nav.rapportini",
+      "tier": "starter",
+      "alwaysOn": false,
+      "hiddenMode": "conditional:no-field-seats",
+      "shellClass": "field",
+      "dependsOn": []
+    },
+    {
+      "key": "presenze",
+      "labelKey": "nav.presenze",
+      "tier": "starter",
+      "alwaysOn": false,
+      "hiddenMode": "conditional:no-field-seats",
+      "shellClass": "field",
+      "dependsOn": []
+    },
+    {
+      "key": "pianificazione",
+      "labelKey": "nav.pianificazione",
+      "tier": "starter",
+      "alwaysOn": false,
+      "hiddenMode": "allowed",
+      "shellClass": "field",
+      "dependsOn": []
+    },
+    {
+      "key": "presenze_kiosk",
+      "labelKey": "nav.presenzeKiosk",
+      "tier": "pro",
+      "alwaysOn": false,
+      "hiddenMode": "allowed",
+      "shellClass": "utility",
+      "dependsOn": ["presenze"]
+    },
+    {
+      "key": "fatturazione",
+      "labelKey": "nav.fatturazione",
+      "tier": "pro",
+      "alwaysOn": false,
+      "hiddenMode": "allowed",
+      "shellClass": "backoffice",
+      "dependsOn": []
+    },
+    {
+      "key": "magazzino",
+      "labelKey": "nav.magazzino",
+      "tier": "pro",
+      "alwaysOn": false,
+      "hiddenMode": "allowed",
+      "shellClass": "backoffice",
+      "dependsOn": []
+    },
+    {
+      "key": "commesse",
+      "labelKey": "nav.commesse",
+      "tier": "pro",
+      "alwaysOn": false,
+      "hiddenMode": "allowed",
+      "shellClass": "backoffice",
+      "dependsOn": []
+    },
+    {
+      "key": "cantieri",
+      "labelKey": "nav.cantieri",
+      "tier": "pro",
+      "alwaysOn": false,
+      "hiddenMode": "allowed",
+      "shellClass": "field",
+      "dependsOn": []
+    },
+    {
+      "key": "analytics_base",
+      "labelKey": "nav.analyticsBase",
+      "tier": "pro",
+      "alwaysOn": false,
+      "hiddenMode": "allowed",
+      "shellClass": "utility",
+      "dependsOn": []
+    },
+    {
+      "key": "contratti",
+      "labelKey": "nav.contratti",
+      "tier": "business",
+      "alwaysOn": false,
+      "hiddenMode": "allowed",
+      "shellClass": "backoffice",
+      "dependsOn": []
+    },
+    {
+      "key": "prodotti",
+      "labelKey": "nav.prodotti",
+      "tier": "business",
+      "alwaysOn": false,
+      "hiddenMode": "allowed",
+      "shellClass": "backoffice",
+      "dependsOn": []
+    },
+    {
+      "key": "analytics_extended",
+      "labelKey": "nav.analyticsExtended",
+      "tier": "business",
+      "alwaysOn": false,
+      "hiddenMode": "allowed",
+      "shellClass": "utility",
+      "dependsOn": ["analytics_base"]
+    }
+  ]
+}

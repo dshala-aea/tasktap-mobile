@@ -457,6 +457,7 @@ final _routeRequirements =
         const RouteRequirement.capability('interventi.ticket.write'),
       ),
       ('/cantieri', const RouteRequirement.module('cantieri'), null),
+      ('/calendario', const RouteRequirement.module('pianificazione'), null),
     ];
 
 /// Leaf path segments that mean "this specific visit is a write attempt" — checked against
