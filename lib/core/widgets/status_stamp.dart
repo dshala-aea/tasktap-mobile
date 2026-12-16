@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_rack.dart';
 import '../theme/status_colors.dart';
+import '../theme/app_motion.dart';
 
 import 'package:tasktap_mobile/core/theme/app_palette.dart';
 import 'package:tasktap_mobile/core/theme/app_vetro_palette.dart';
@@ -23,7 +24,7 @@ import 'package:tasktap_mobile/core/theme/app_vetro_palette.dart';
 /// ```
 enum StampSize { small, medium, large }
 
-import '../theme/app_motion.dart';
+
 class StatusStamp extends StatelessWidget {
   const StatusStamp({
     super.key,

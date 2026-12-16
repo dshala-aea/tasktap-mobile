@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 
 import '../theme/app_rack.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_vetro_palette.dart';
 import 'app_tappable.dart';
@@ -96,7 +97,7 @@ void _dismissCurrentToast() {
 // _ToastCard
 // ══════════════════════════════════════════════════════════════════════════════
 
-import '../theme/app_motion.dart';
+
 class _ToastCard extends StatefulWidget {
   const _ToastCard({
     super.key,
@@ -146,12 +147,6 @@ class _ToastCardState extends State<_ToastCard> with SingleTickerProviderStateMi
     _slide = Tween<Offset>(begin: const Offset(0, 0.3), end: Offset.zero).animate(curved);
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _controller.duration = AppMotion.duration(context, AppMotion.base);
-  }
-
   // MediaQuery.of needs an established inherited-widget dependency, which isn't safe to read in
   // initState (throws — dependOnInheritedWidgetOfExactType before initState completes). This runs
   // right after, with the same one-shot guard so a later dependency change (e.g. the OS setting
@@ -159,6 +154,7 @@ class _ToastCardState extends State<_ToastCard> with SingleTickerProviderStateMi
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _controller.duration = AppMotion.duration(context, AppMotion.base);
     if (_entranceStarted) return;
     _entranceStarted = true;
     if (MediaQuery.of(context).disableAnimations) {
