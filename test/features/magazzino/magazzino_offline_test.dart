@@ -105,6 +105,69 @@ void main() {
     ],
   );
 
+  group('giacenzeProvider', () {
+    test('offline answers from the synced stock mirror', () async {
+      await db
+          .into(db.giacenze)
+          .insert(
+            GiacenzeCompanion.insert(
+              magazzinoId: 'w-van',
+              materialeId: 'm1',
+              magazzinoNome: 'Furgone Rossi',
+              materialeNome: 'Tassello',
+              materialeCodice: const Value('SKU-1'),
+              quantita: 4,
+              unitaDiMisura: const Value('pz'),
+              stockMinimo: const Value(2),
+              lastSyncedAt: DateTime.utc(2026, 12, 16, 9),
+            ),
+          );
+
+      final api = _FakeApiClient();
+      final container = buildContainer(online: false, api: api);
+      addTearDown(container.dispose);
+
+      final page = await container.read(
+        giacenzeProvider(const GiacenzeQuery()).future,
+      );
+
+      expect(api.calls, 0);
+      expect(page.elementi, hasLength(1));
+      final row = page.elementi.single;
+      expect(row.materialeNome, 'Tassello');
+      expect(row.magazzinoNome, 'Furgone Rossi');
+      expect(row.quantita, 4);
+      expect(row.stockMinimo, 2);
+      expect(row.sottoScorta, isFalse);
+    });
+
+    test('the mirror timestamp is available for the offline label', () async {
+      await db
+          .into(db.giacenze)
+          .insert(
+            GiacenzeCompanion.insert(
+              magazzinoId: 'w-van',
+              materialeId: 'm1',
+              magazzinoNome: 'Furgone Rossi',
+              materialeNome: 'Tassello',
+              quantita: 4,
+              lastSyncedAt: DateTime.utc(2026, 12, 16, 9),
+            ),
+          );
+
+      final container = buildContainer(online: false, api: _FakeApiClient());
+      addTearDown(container.dispose);
+
+      final syncedAt = await container.read(
+        giacenzeMirrorSyncedAtProvider.future,
+      );
+      expect(
+        syncedAt?.toUtc(),
+        DateTime.utc(2026, 12, 16, 9),
+      );
+    });
+  });
+
   group('magazziniProvider', () {
     test(
       'offline lists the mirror alphabetically and never calls the API',

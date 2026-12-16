@@ -35,15 +35,172 @@ final materialiCatalogProvider =
 /// page alive behind the new one.
 final giacenzeProvider = FutureProvider.autoDispose
     .family<PagedResult<GiacenzaDto>, GiacenzeQuery>((ref, query) async {
-      if (!ref.watch(isOnlineProvider)) throw const MagazzinoOfflineException();
-      final client = ref.watch(magazzinoApiClientProvider);
-      return client.getGiacenze(
-        q: query.q,
-        magazzinoId: query.magazzinoId,
-        sottoScorta: query.soloSottoScorta ? true : null,
-        pageSize: query.pageSize,
-      );
+      PagedResult<GiacenzaDto> page;
+      if (ref.watch(isOnlineProvider)) {
+        final client = ref.watch(magazzinoApiClientProvider);
+        try {
+          page = await client.getGiacenze(
+            q: query.q,
+            magazzinoId: query.magazzinoId,
+            // Never let the server's pre-netting verdict decide which rows exist: a draft scarico
+            // can push a line below its minimum after the server computed `sottoScorta`.
+            sottoScorta: null,
+            pageSize: query.pageSize,
+          );
+        } catch (e) {
+          // A transport/server fault falls back to the last synced mirror; a 4xx (permission,
+          // validation) must surface, because the mirror would hide a real refusal.
+          if (!isTransportOrServerFault(e)) rethrow;
+          page = await _giacenzeFromMirror(ref, query);
+        }
+      } else {
+        page = await _giacenzeFromMirror(ref, query);
+      }
+      final netted = await _netPendingDrafts(ref, page);
+      return query.soloSottoScorta ? _onlyShort(netted) : netted;
     });
+
+/// Timestamp of the last stock payload applied to this device, for the offline "aggiornato alle
+/// HH:MM" label. Null when the device has never synced stock.
+final giacenzeMirrorSyncedAtProvider = FutureProvider.autoDispose<DateTime?>((ref) async {
+  final db = ref.watch(appDatabaseProvider);
+  final row = await (db.selectOnly(db.giacenze)
+        ..addColumns([db.giacenze.lastSyncedAt.max()])
+        ..limit(1))
+      .getSingleOrNull();
+  return row?.read(db.giacenze.lastSyncedAt.max());
+});
+
+Future<PagedResult<GiacenzaDto>> _giacenzeFromMirror(
+  Ref ref,
+  GiacenzeQuery query,
+) async {
+  final db = ref.watch(appDatabaseProvider);
+  var select = db.select(db.giacenze);
+  if (query.magazzinoId != null) {
+    select = select..where((g) => g.magazzinoId.equals(query.magazzinoId!));
+  }
+  // The shortage filter is applied after draft netting, never here: a line can fall below its
+  // minimum only once the unsent scarico is subtracted.
+  final rows = await (select
+        ..orderBy([
+          (g) => OrderingTerm.asc(g.materialeNome),
+          (g) => OrderingTerm.asc(g.magazzinoNome),
+        ]))
+      .get();
+
+  final q = query.q?.trim().toLowerCase();
+  final filtered = q == null || q.isEmpty
+      ? rows
+      : rows
+            .where(
+              (g) =>
+                  g.materialeNome.toLowerCase().contains(q) ||
+                  (g.materialeCodice?.toLowerCase().contains(q) ?? false) ||
+                  g.magazzinoNome.toLowerCase().contains(q),
+            )
+            .toList();
+
+  final page = filtered.take(query.pageSize).map((g) {
+    final min = g.stockMinimo;
+    return GiacenzaDto(
+      id: '${g.magazzinoId}:${g.materialeId}',
+      magazzinoId: g.magazzinoId,
+      materialeId: g.materialeId,
+      quantita: g.quantita,
+      sottoScorta: min != null && g.quantita < min,
+      magazzinoNome: g.magazzinoNome,
+      materialeNome: g.materialeNome,
+      unitOfMeasure: g.unitaDiMisura,
+      stockMinimo: min,
+    );
+  }).toList();
+
+  return PagedResult(
+    elementi: page,
+    pagina: 1,
+    dimensionePagina: query.pageSize,
+    totaleElementi: filtered.length,
+    totalePagine: filtered.isEmpty
+        ? 0
+        : (filtered.length + query.pageSize - 1) ~/ query.pageSize,
+  );
+}
+
+/// Draft report lines have not reached `/submit`, so the server has not created their scarico
+/// yet. The screen shows the server/mirror quantity net of them, flagged "in attesa di invio".
+Future<PagedResult<GiacenzaDto>> _netPendingDrafts(
+  Ref ref,
+  PagedResult<GiacenzaDto> page,
+) async {
+  final db = ref.watch(appDatabaseProvider);
+  final drafts = await (db.select(db.draftReports)
+        ..where(
+          (d) =>
+              d.stato.equals('Bozza') &
+              d.submissionState.isNotValue('submitted'),
+        ))
+      .get();
+  if (drafts.isEmpty) return page;
+
+  final reportIds = drafts.map((d) => d.id).toSet();
+  final lines = await (db.select(db.reportMateriali)
+        ..where(
+          (m) => m.reportId.isIn(reportIds) & m.magazzinoId.isNotNull(),
+        ))
+      .get();
+  if (lines.isEmpty) return page;
+
+  final pending = <String, double>{};
+  for (final line in lines) {
+    final magazzinoId = line.magazzinoId;
+    if (magazzinoId == null || line.materialeId == null) continue;
+    final key = '$magazzinoId:${line.materialeId}';
+    pending[key] = (pending[key] ?? 0) + line.quantity;
+  }
+  if (pending.isEmpty) return page;
+
+  final items = page.elementi.map((g) {
+    final deducted = pending['${g.magazzinoId}:${g.materialeId}'];
+    if (deducted == null || deducted <= 0) return g;
+    final net = g.quantita - deducted;
+    final min = g.stockMinimo;
+    return GiacenzaDto(
+      id: g.id,
+      magazzinoId: g.magazzinoId,
+      materialeId: g.materialeId,
+      quantita: net,
+      // Never clear the server's own shortage verdict with client arithmetic; local netting may
+      // only escalate it.
+      sottoScorta: g.sottoScorta || (min != null && net < min),
+      magazzinoNome: g.magazzinoNome,
+      magazzinoTipo: g.magazzinoTipo,
+      materialeNome: g.materialeNome,
+      unitOfMeasure: g.unitOfMeasure,
+      stockMinimo: min,
+      inAttesaDiInvio: true,
+    );
+  }).toList();
+
+  return PagedResult(
+    elementi: items,
+    pagina: page.pagina,
+    dimensionePagina: page.dimensionePagina,
+    totaleElementi: page.totaleElementi,
+    totalePagine: page.totalePagine,
+  );
+}
+
+PagedResult<GiacenzaDto> _onlyShort(PagedResult<GiacenzaDto> page) {
+  final items = page.elementi.where((g) => g.sottoScorta).toList();
+  return PagedResult(
+    elementi: items,
+    pagina: page.pagina,
+    dimensionePagina: page.dimensionePagina,
+    totaleElementi: items.length,
+    totalePagine: items.isEmpty ? 0 : 1,
+  );
+}
 
 /// The arguments the giacenze list is keyed on.
 ///

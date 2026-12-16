@@ -727,7 +727,26 @@ class Magazzini extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-// ── ticket_materiali ─────────────────────────────────────────────────────────
+// ── giacenze ─────────────────────────────────────────────────────────────────
+// EPIC 25 M0-8: the last server-known stock per warehouse × material, for offline reads.
+// Replaced whole on every sync (no delta): a movement changes the quantity, and a row absent from
+// the payload is gone. `lastSyncedAt` is stamped when the device applies the payload, so the UI
+// can say "aggiornato alle HH:MM" instead of presenting an old number as current.
+class Giacenze extends Table {
+  TextColumn get magazzinoId => text()();
+  TextColumn get materialeId => text()();
+  TextColumn get magazzinoNome => text()();
+  TextColumn get materialeNome => text()();
+  TextColumn get materialeCodice => text().nullable()();
+  RealColumn get quantita => real()();
+  TextColumn get unitaDiMisura => text().nullable()();
+  RealColumn get stockMinimo => real().nullable()();
+  DateTimeColumn get ultimoAggiornamento => dateTime().nullable()();
+  DateTimeColumn get lastSyncedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {magazzinoId, materialeId};
+}
 // Fabbisogno: a ticket's planned/required materials. Mirrors the backend `TicketMateriale`
 // entity 1:1 (raw field names, not the Italian-translated shape the per-ticket detail REST
 // endpoint's own response DTO uses — that endpoint stays as the online source of truth; this
@@ -1810,6 +1829,7 @@ class ChecklistOmittedTickets extends Table {
     CantiereCrewAssignments,
     ExtensionFieldDefinitions,
     Magazzini,
+    Giacenze,
     TicketHistory,
     CantiereWorkLogs,
     AbsenceRequests,
@@ -1819,7 +1839,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 65;
+  int get schemaVersion => 66;
 
   @override
   MigrationStrategy get migration {
@@ -2687,6 +2707,12 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(scheduleAssignees, scheduleAssignees.substitutionId);
           }
           await m.createTable(scheduleAssigneeSources);
+        }
+        if (from < 66) {
+          // EPIC 25 M0-8: offline stock mirror. Additive table only; an older build opening this
+          // database ignores it. `IF NOT EXISTS` is Drift's createTable behaviour, so the rewind
+          // fixtures that replay this step on the current schema stay safe.
+          await m.createTable(giacenze);
         }
       },
     );

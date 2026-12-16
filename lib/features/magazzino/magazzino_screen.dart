@@ -15,6 +15,7 @@ import '../../data/local/app_database.dart';
 import '../../data/magazzino/magazzino_api_client.dart';
 import '../../data/materiali/materiale_barcode_lookup.dart';
 import '../../data/sync/sync_freshness_provider.dart';
+import '../../data/sync/connectivity_provider.dart' show isOnlineProvider;
 import 'magazzino_providers.dart';
 
 import 'package:tasktap_mobile/core/theme/app_palette.dart';
@@ -359,10 +360,32 @@ class _MagazzinoBody extends ConsumerWidget {
           ),
         ),
       ),
+      if (!ref.watch(isOnlineProvider))
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.pagePadding,
+              0,
+              AppSpacing.pagePadding,
+              AppSpacing.sm,
+            ),
+            child: Text(
+              ref.watch(giacenzeMirrorSyncedAtProvider).maybeWhen(
+                    data: (at) => at == null
+                        ? 'Offline · nessuna giacenza sincronizzata'
+                        : 'Offline · aggiornato alle ${DateFormat.Hm().format(at.toLocal())}',
+                    orElse: () => 'Offline · ultimo dato sincronizzato',
+                  ),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: context.colors.inkMuted,
+              ),
+            ),
+          ),
+        ),
       async.when(
         loading: () => const SliverToBoxAdapter(child: _Spinner()),
-        // Stock is the one figure worth refusing to guess at. No cached fallback, and the reason
-        // is named rather than dressed as an empty list.
+        // Only a server refusal (permission/validation) reaches this branch: transport failures
+        // fall back to the last synced mirror above, with its own timestamp.
         error: (e, _) => SliverToBoxAdapter(
           child: UnavailableState(
             icon: LucideIcons.wifiOff,
@@ -551,6 +574,15 @@ class _GiacenzaRow extends ConsumerWidget {
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
                 color: c.red,
+              ),
+            ),
+          if (giacenza.inAttesaDiInvio)
+            Text(
+              'in attesa di invio',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: c.amber,
               ),
             ),
         ],
