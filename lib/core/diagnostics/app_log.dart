@@ -68,9 +68,13 @@ class AppLog {
   static void warn(String tag, String message) =>
       _add(AppLogLevel.warn, tag, message);
 
-  static void error(String tag, String message, [Object? error]) {
+  static void error(String tag, String message, [Object? error, StackTrace? stack]) {
     final suffix = error == null ? '' : ' — $error';
-    _add(AppLogLevel.error, tag, '$message$suffix');
+    // First frames only: enough to name the DTO/field that threw, short enough for a support log.
+    final frames = stack == null
+        ? ''
+        : '\n${stack.toString().split('\n').take(6).join('\n')}';
+    _add(AppLogLevel.error, tag, '$message$suffix$frames');
   }
 
   static void _add(AppLogLevel level, String tag, String message) {

@@ -1828,7 +1828,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
         );
       }
     } catch (e, st) {
-      AppLog.error('sync', 'performSync failed', e);
+      AppLog.error('sync', 'performSync failed', e, st);
       if (kDebugMode) debugPrint('$st');
       state = state.copyWith(
         status: SyncStatus.error,
