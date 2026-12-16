@@ -576,6 +576,15 @@ class _GiacenzaRow extends ConsumerWidget {
                 color: c.red,
               ),
             ),
+          if (giacenza.inAttesaDiInvio)
+            Text(
+              'in attesa di invio',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: c.amber,
+              ),
+            ),
         ],
       ),
       // Gap 3/4 of the feature audit: this row used to be read-only — the app could show a

@@ -35,10 +35,11 @@ final materialiCatalogProvider =
 /// page alive behind the new one.
 final giacenzeProvider = FutureProvider.autoDispose
     .family<PagedResult<GiacenzaDto>, GiacenzeQuery>((ref, query) async {
+      PagedResult<GiacenzaDto> page;
       if (ref.watch(isOnlineProvider)) {
         final client = ref.watch(magazzinoApiClientProvider);
         try {
-          return await client.getGiacenze(
+          page = await client.getGiacenze(
             q: query.q,
             magazzinoId: query.magazzinoId,
             sottoScorta: query.soloSottoScorta ? true : null,
@@ -48,9 +49,12 @@ final giacenzeProvider = FutureProvider.autoDispose
           // A transport/server fault falls back to the last synced mirror; a 4xx (permission,
           // validation) must surface, because the mirror would hide a real refusal.
           if (!isTransportOrServerFault(e)) rethrow;
+          page = await _giacenzeFromMirror(ref, query);
         }
+      } else {
+        page = await _giacenzeFromMirror(ref, query);
       }
-      return _giacenzeFromMirror(ref, query);
+      return _netPendingDrafts(ref, page);
     });
 
 /// Timestamp of the last stock payload applied to this device, for the offline "aggiornato alle
@@ -123,6 +127,64 @@ Future<PagedResult<GiacenzaDto>> _giacenzeFromMirror(
     totalePagine: filtered.isEmpty
         ? 0
         : (filtered.length + query.pageSize - 1) ~/ query.pageSize,
+  );
+}
+
+/// Draft report lines have not reached `/submit`, so the server has not created their scarico
+/// yet. The screen shows the server/mirror quantity net of them, flagged "in attesa di invio".
+Future<PagedResult<GiacenzaDto>> _netPendingDrafts(
+  Ref ref,
+  PagedResult<GiacenzaDto> page,
+) async {
+  final db = ref.watch(appDatabaseProvider);
+  final drafts = await (db.select(db.draftReports)
+        ..where((d) => d.submissionState.isNotValue('submitted')))
+      .get();
+  if (drafts.isEmpty) return page;
+
+  final reportIds = drafts.map((d) => d.id).toSet();
+  final lines = await (db.select(db.reportMateriali)
+        ..where(
+          (m) => m.reportId.isIn(reportIds) & m.magazzinoId.isNotNull(),
+        ))
+      .get();
+  if (lines.isEmpty) return page;
+
+  final pending = <String, double>{};
+  for (final line in lines) {
+    final magazzinoId = line.magazzinoId;
+    if (magazzinoId == null || line.materialeId == null) continue;
+    final key = '$magazzinoId:${line.materialeId}';
+    pending[key] = (pending[key] ?? 0) + line.quantity;
+  }
+  if (pending.isEmpty) return page;
+
+  final items = page.elementi.map((g) {
+    final deducted = pending['${g.magazzinoId}:${g.materialeId}'];
+    if (deducted == null || deducted <= 0) return g;
+    final net = g.quantita - deducted;
+    final min = g.stockMinimo;
+    return GiacenzaDto(
+      id: g.id,
+      magazzinoId: g.magazzinoId,
+      materialeId: g.materialeId,
+      quantita: net,
+      sottoScorta: min != null && net < min,
+      magazzinoNome: g.magazzinoNome,
+      magazzinoTipo: g.magazzinoTipo,
+      materialeNome: g.materialeNome,
+      unitOfMeasure: g.unitOfMeasure,
+      stockMinimo: min,
+      inAttesaDiInvio: true,
+    );
+  }).toList();
+
+  return PagedResult(
+    elementi: items,
+    pagina: page.pagina,
+    dimensionePagina: page.dimensionePagina,
+    totaleElementi: page.totaleElementi,
+    totalePagine: page.totalePagine,
   );
 }
 

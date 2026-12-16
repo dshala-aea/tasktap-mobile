@@ -34,6 +34,7 @@ class GiacenzaDto {
     this.materialeNome,
     this.unitOfMeasure,
     this.stockMinimo,
+    this.inAttesaDiInvio = false,
   });
 
   final String id;
@@ -53,6 +54,10 @@ class GiacenzaDto {
   final String? materialeNome;
   final String? unitOfMeasure;
   final double? stockMinimo;
+
+  /// True when unsent draft report materials explain part of the difference from the server
+  /// quantity (EPIC 25 M0-8). The shown number is already net of them.
+  final bool inAttesaDiInvio;
 
   factory GiacenzaDto.fromJson(Map<String, dynamic> json) => GiacenzaDto(
     id: json['id'] as String? ?? '',
