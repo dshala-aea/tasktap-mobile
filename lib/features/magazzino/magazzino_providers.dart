@@ -42,7 +42,9 @@ final giacenzeProvider = FutureProvider.autoDispose
           page = await client.getGiacenze(
             q: query.q,
             magazzinoId: query.magazzinoId,
-            sottoScorta: query.soloSottoScorta ? true : null,
+            // Never let the server's pre-netting verdict decide which rows exist: a draft scarico
+            // can push a line below its minimum after the server computed `sottoScorta`.
+            sottoScorta: null,
             pageSize: query.pageSize,
           );
         } catch (e) {
@@ -54,7 +56,8 @@ final giacenzeProvider = FutureProvider.autoDispose
       } else {
         page = await _giacenzeFromMirror(ref, query);
       }
-      return _netPendingDrafts(ref, page);
+      final netted = await _netPendingDrafts(ref, page);
+      return query.soloSottoScorta ? _onlyShort(netted) : netted;
     });
 
 /// Timestamp of the last stock payload applied to this device, for the offline "aggiornato alle
@@ -77,14 +80,8 @@ Future<PagedResult<GiacenzaDto>> _giacenzeFromMirror(
   if (query.magazzinoId != null) {
     select = select..where((g) => g.magazzinoId.equals(query.magazzinoId!));
   }
-  if (query.soloSottoScorta) {
-    select = select
-      ..where(
-        (g) =>
-            g.stockMinimo.isNotNull() &
-            g.quantita.isSmallerThan(g.stockMinimo),
-      );
-  }
+  // The shortage filter is applied after draft netting, never here: a line can fall below its
+  // minimum only once the unsent scarico is subtracted.
   final rows = await (select
         ..orderBy([
           (g) => OrderingTerm.asc(g.materialeNome),
@@ -138,7 +135,11 @@ Future<PagedResult<GiacenzaDto>> _netPendingDrafts(
 ) async {
   final db = ref.watch(appDatabaseProvider);
   final drafts = await (db.select(db.draftReports)
-        ..where((d) => d.submissionState.isNotValue('submitted')))
+        ..where(
+          (d) =>
+              d.stato.equals('Bozza') &
+              d.submissionState.isNotValue('submitted'),
+        ))
       .get();
   if (drafts.isEmpty) return page;
 
@@ -169,7 +170,9 @@ Future<PagedResult<GiacenzaDto>> _netPendingDrafts(
       magazzinoId: g.magazzinoId,
       materialeId: g.materialeId,
       quantita: net,
-      sottoScorta: min != null && net < min,
+      // Never clear the server's own shortage verdict with client arithmetic; local netting may
+      // only escalate it.
+      sottoScorta: g.sottoScorta || (min != null && net < min),
       magazzinoNome: g.magazzinoNome,
       magazzinoTipo: g.magazzinoTipo,
       materialeNome: g.materialeNome,
@@ -185,6 +188,17 @@ Future<PagedResult<GiacenzaDto>> _netPendingDrafts(
     dimensionePagina: page.dimensionePagina,
     totaleElementi: page.totaleElementi,
     totalePagine: page.totalePagine,
+  );
+}
+
+PagedResult<GiacenzaDto> _onlyShort(PagedResult<GiacenzaDto> page) {
+  final items = page.elementi.where((g) => g.sottoScorta).toList();
+  return PagedResult(
+    elementi: items,
+    pagina: page.pagina,
+    dimensionePagina: page.dimensionePagina,
+    totaleElementi: items.length,
+    totalePagine: items.isEmpty ? 0 : 1,
   );
 }
 
