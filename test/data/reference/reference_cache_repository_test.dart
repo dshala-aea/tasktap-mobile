@@ -121,4 +121,38 @@ void main() {
 
     expect((await repo.contractsForCustomer('cu1')).map((r) => r.id), ['c1']);
   });
+
+  CommessaSyncDto commessa(
+    String id,
+    String customerId, {
+    String? stato,
+    bool active = true,
+  }) => CommessaSyncDto(
+    id: id,
+    tenantId: 't',
+    createdAt: DateTime.now(),
+    codice: id,
+    customerId: customerId,
+    isActive: active,
+    stato: stato,
+  );
+
+  test(
+    'commesseForCustomer excludes closed and suspended jobs from new consumption',
+    () async {
+      await repo.upsertCommesse([
+        commessa('m1', 'cu1', stato: 'Aperta'),
+        commessa('m2', 'cu1', stato: 'In corso'),
+        commessa('m3', 'cu1', stato: 'Sospesa'),
+        commessa('m4', 'cu1', stato: 'Chiusa'),
+        commessa('m5', 'cu1'),
+        commessa('m6', 'cu1', stato: 'Aperta', active: false),
+        commessa('m7', 'cu2', stato: 'Aperta'),
+      ]);
+
+      final rows = await repo.commesseForCustomer('cu1');
+
+      expect(rows.map((r) => r.id), ['m1', 'm2', 'm5']);
+    },
+  );
 }

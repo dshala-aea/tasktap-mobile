@@ -219,9 +219,16 @@ class ReferenceCacheRepository {
   Future<List<Contract>> allContracts() =>
       (_db.select(_db.contracts)..orderBy([(c) => OrderingTerm.asc(c.name)])).get();
 
+  /// Active commesse a technician can still consume. Closed and suspended jobs are excluded:
+  /// the ticket wizard must not offer them for new material/work consumption (EPIC 25 M0-3).
   Future<List<CommesseData>> commesseForCustomer(String customerId) =>
       (_db.select(_db.commesse)
-            ..where((c) => c.customerId.equals(customerId) & c.isActive.equals(true))
+            ..where(
+              (c) =>
+                  c.customerId.equals(customerId) &
+                  c.isActive.equals(true) &
+                  (c.stato.isNull() | c.stato.isNotIn(const ['Chiusa', 'Sospesa'])),
+            )
             ..orderBy([(c) => OrderingTerm.asc(c.codice)]))
           .get();
 
