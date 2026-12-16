@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/widgets/widgets.dart';
+import '../../core/theme/app_motion.dart';
 import '../../l10n/app_localizations.dart';
 import '../../data/local/app_database.dart';
 import '../../data/sync/connectivity_provider.dart';
@@ -35,7 +36,7 @@ const _kSteps = [
 // NewTicketFormScreen
 // ══════════════════════════════════════════════════════════════════════════════
 
-import '../../core/theme/app_motion.dart';
+
 class NewTicketFormScreen extends ConsumerStatefulWidget {
   const NewTicketFormScreen({super.key, this.repairRow});
 
