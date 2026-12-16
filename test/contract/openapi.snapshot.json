@@ -6828,6 +6828,1005 @@
         }
       }
     },
+    "/api/fleet/vehicles": {
+      "get": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "isActive",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Fleet"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/vehicles/{id}": {
+      "get": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVehicleRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVehicleRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVehicleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/vehicles/{id}/return-to-service": {
+      "post": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/checklist-templates": {
+      "get": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Fleet"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertChecklistTemplateRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertChecklistTemplateRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertChecklistTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/checklists": {
+      "post": {
+        "tags": [
+          "Fleet"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitChecklistRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitChecklistRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitChecklistRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/vehicles/{id}/checklists": {
+      "get": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/vehicles/{id}/defects": {
+      "get": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/DefectStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/vehicles/{id}/defects/{defectId}/resolve": {
+      "post": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "defectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/vehicles/{id}/odometer": {
+      "get": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordOdometerRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordOdometerRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordOdometerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/vehicles/{id}/maintenance-plans": {
+      "get": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMaintenancePlanRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMaintenancePlanRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMaintenancePlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/vehicles/{id}/maintenance-plans/{planId}": {
+      "delete": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "planId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/vehicles/{id}/maintenance-jobs": {
+      "get": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenMaintenanceJobRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenMaintenanceJobRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenMaintenanceJobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/vehicles/{id}/maintenance-jobs/{jobId}/close": {
+      "post": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseMaintenanceJobRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseMaintenanceJobRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseMaintenanceJobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/bookings": {
+      "get": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Fleet"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TryBookRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TryBookRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/TryBookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/bookings/{id}": {
+      "delete": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/vehicles/{id}/documents": {
+      "get": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleDocumentRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleDocumentRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleDocumentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/vehicles/{id}/documents/{documentId}": {
+      "put": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVehicleDocumentRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVehicleDocumentRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVehicleDocumentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/drivers": {
+      "get": {
+        "tags": [
+          "Fleet"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/drivers/{userId}": {
+      "put": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertDriverAuthorisationRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertDriverAuthorisationRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertDriverAuthorisationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fleet/vehicles/{id}/drivers": {
+      "get": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Fleet"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "text/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/Gdpr/consent": {
       "get": {
         "tags": [
@@ -9192,6 +10191,46 @@
         }
       }
     },
+    "/api/Materiali/{id}/aggiorna-costo-acquisto": {
+      "post": {
+        "tags": [
+          "Materiali"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/Materiali/{id}/barcodes": {
       "get": {
         "tags": [
@@ -11443,6 +12482,147 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/Qualifiche": {
+      "get": {
+        "tags": [
+          "Qualifiche"
+        ],
+        "parameters": [
+          {
+            "name": "isActive",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Qualifica"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Qualifica"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Qualifica"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Qualifiche"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QualificaRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QualificaRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/QualificaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/Qualifiche/{id}": {
+      "put": {
+        "tags": [
+          "Qualifiche"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QualificaRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QualificaRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/QualificaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Qualifiche"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
           }
         }
       }
@@ -22814,7 +23994,6 @@
         "tags": [
           "TicketStatuses"
         ],
-        "summary": "List all ticket statuses for this tenant.",
         "parameters": [
           {
             "name": "Page",
@@ -22891,17 +24070,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedResultOfTicketStatus"
+                  "$ref": "#/components/schemas/PaginatedResultOfTicketStatusDto"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedResultOfTicketStatus"
+                  "$ref": "#/components/schemas/PaginatedResultOfTicketStatusDto"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedResultOfTicketStatus"
+                  "$ref": "#/components/schemas/PaginatedResultOfTicketStatusDto"
                 }
               }
             }
@@ -22912,7 +24091,6 @@
         "tags": [
           "TicketStatuses"
         ],
-        "summary": "Create a new ticket status.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -22945,7 +24123,6 @@
         "tags": [
           "TicketStatuses"
         ],
-        "summary": "Get a ticket status by ID.",
         "parameters": [
           {
             "name": "id",
@@ -22968,7 +24145,6 @@
         "tags": [
           "TicketStatuses"
         ],
-        "summary": "Update an existing ticket status.",
         "parameters": [
           {
             "name": "id",
@@ -23011,7 +24187,6 @@
         "tags": [
           "TicketStatuses"
         ],
-        "summary": "Delete a ticket status.",
         "parameters": [
           {
             "name": "id",
@@ -31359,6 +32534,81 @@
           }
         }
       },
+      "ChecklistAnswerInput": {
+        "required": [
+          "templateItemId",
+          "result",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "templateItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ChecklistResult"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ChecklistDefectInput": {
+        "required": [
+          "templateItemId",
+          "severity",
+          "description",
+          "photoAllegatoId"
+        ],
+        "type": "object",
+        "properties": {
+          "templateItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/DefectSeverity"
+          },
+          "description": {
+            "type": "string"
+          },
+          "photoAllegatoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "ChecklistKind": {
+        "type": "integer"
+      },
+      "ChecklistResult": {
+        "type": "integer"
+      },
+      "ChecklistTemplateItemInput": {
+        "required": [
+          "label",
+          "isCritical"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "isCritical": {
+            "type": "boolean"
+          }
+        }
+      },
       "CheckoutRequest": {
         "type": "object",
         "properties": {
@@ -31750,6 +33000,47 @@
           null
         ]
       },
+      "CloseMaintenanceJobRequest": {
+        "required": [
+          "vendor",
+          "cost",
+          "odometerAtService",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "vendor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "odometerAtService": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "Commessa": {
         "type": "object",
         "properties": {
@@ -31774,7 +33065,8 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "Legacy provenance from the old MySQL system (ADR-0007). Not an integration identity:\nnew integrations use CommessaExternalRef. Kept on the wire until deployed\nmobile builds stop requiring the member; removing it is a versioned client-contract\nchange, not a sync-payload change."
           },
           "customerId": {
             "type": [
@@ -31793,11 +33085,8 @@
             "type": "boolean"
           },
           "stato": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Free-text lifecycle status (e.g. \u0022aperta\u0022, \u0022in corso\u0022, \u0022chiusa\u0022). No enum \u2014\n            matches the free-text convention already used for Materiale.Category/Tipo elsewhere."
+            "description": "Controlled lifecycle status (EPIC 25 M0-3).",
+            "$ref": "#/components/schemas/CommessaStatoEnum"
           },
           "dataApertura": {
             "type": [
@@ -31823,6 +33112,36 @@
               "string"
             ],
             "description": "Contract value in EUR.",
+            "format": "double"
+          },
+          "budgetMateriali": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Optional material budget in EUR; null means unbudgeted.",
+            "format": "double"
+          },
+          "budgetOre": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Optional labour budget in hours; null means unbudgeted.",
+            "format": "double"
+          },
+          "sogliaAvvisoPercentuale": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Per-commessa warning threshold percentage (0-100); null falls back to\ndecimal TenantSettings.CommessaSogliaAvvisoPercentuale.",
             "format": "double"
           },
           "extensionValues": {
@@ -31855,6 +33174,15 @@
             "format": "date-time"
           }
         }
+      },
+      "CommessaStatoEnum": {
+        "enum": [
+          "Aperta",
+          "In corso",
+          "Sospesa",
+          "Chiusa"
+        ],
+        "description": "Controlled lifecycle of a Commessa (EPIC 25, decision D11). Stored as\ntext via EF \u0060HasConversion\u0026lt;string\u0026gt;()\u0060 and serialized to clients by name."
       },
       "CompositeBindingDto": {
         "required": [
@@ -32203,7 +33531,7 @@
           "TrueFalse",
           "Options"
         ],
-        "description": "Defines how a Control renders its input and stores its value in a TicketControl/\nReportControlObservation row."
+        "description": "Defines how a Control renders its input and stores its value in a \u003Csee cref=\u0022!:Entities.TicketControl\u0022 /\u003E/\nReportControlObservation row."
       },
       "CreateAbsenceRequestBody": {
         "type": "object",
@@ -32419,9 +33747,13 @@
             ]
           },
           "stato": {
-            "type": [
-              "null",
-              "string"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CommessaStatoEnum"
+              }
             ]
           },
           "dataApertura": {
@@ -32439,6 +33771,33 @@
             "format": "date-time"
           },
           "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "budgetMateriali": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "budgetOre": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "sogliaAvvisoPercentuale": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
               "null",
@@ -32863,6 +34222,41 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CreateMaintenancePlanRequest": {
+        "required": [
+          "kind",
+          "intervalKm",
+          "intervalMonths",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/MaintenanceKind"
+          },
+          "intervalKm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "intervalMonths": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "label": {
+            "type": "string"
           }
         }
       },
@@ -34085,6 +35479,143 @@
         },
         "description": "Request body for creating a report template from a shipped base."
       },
+      "CreateVehicleDocumentRequest": {
+        "required": [
+          "type",
+          "reference",
+          "issuedAt",
+          "expiresAt",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/VehicleDocumentType"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issuedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CreateVehicleRequest": {
+        "required": [
+          "plate",
+          "displayName",
+          "make",
+          "model",
+          "category",
+          "fuelType",
+          "massKg",
+          "seats",
+          "ownership",
+          "leaseEndsAt",
+          "stockLocationId",
+          "defaultDriverUserId",
+          "isProfessionalTransport",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "plate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "make": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "category": {
+            "$ref": "#/components/schemas/VehicleCategory"
+          },
+          "fuelType": {
+            "$ref": "#/components/schemas/FuelType"
+          },
+          "massKg": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "seats": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ownership": {
+            "$ref": "#/components/schemas/VehicleOwnership"
+          },
+          "leaseEndsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "stockLocationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "defaultDriverUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "isProfessionalTransport": {
+            "type": "boolean"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CrewAssigneeDto": {
         "required": [
           "userId",
@@ -34688,6 +36219,12 @@
             ]
           }
         }
+      },
+      "DefectSeverity": {
+        "type": "integer"
+      },
+      "DefectStatus": {
+        "type": "integer"
       },
       "DeleteAccountRequest": {
         "type": "object",
@@ -35355,6 +36892,10 @@
           }
         },
         "description": "Request for saving the customer signature as a base64 PNG."
+      },
+      "FuelType": {
+        "type": "integer",
+        "description": "Fuel kind shown in the registry; no consumption is derived from it in C1."
       },
       "GeneraScheduleRequest": {
         "type": "object",
@@ -37264,6 +38805,10 @@
           null
         ]
       },
+      "MaintenanceKind": {
+        "type": "integer",
+        "description": "Maintenance plan family; due when either km or months threshold is crossed."
+      },
       "MaintenanceTemplateOrigin": {
         "enum": [
           "System",
@@ -37345,6 +38890,33 @@
             ],
             "description": "Customer-facing sale price in EUR.",
             "format": "double"
+          },
+          "ultimoPrezzoAcquisto": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Most recent priced load for this article (EPIC 25).",
+            "format": "double"
+          },
+          "costoMedio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Cached movement-derived average cost; the ledger remains authoritative.",
+            "format": "double"
+          },
+          "costoMedioAggiornatoIl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           },
           "aliquotaIVA": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
@@ -37889,6 +39461,36 @@
             },
             "description": "The authenticated technician\u0027s schedules in [today, today\u002B7d].\n\nA DTO rather than the entity: serialising \u003Csee cref=\u0022!:Schedule\u0022 /\u003E directly is what let the\nADR-0009 column drop change the wire shape underneath the client. See\nSyncScheduleDto."
           },
+          "fleetVehicles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SyncFleetVehicleDto"
+            },
+            "description": "Active fleet vehicles, read-only on the device (pickers, critical-defect blocking)."
+          },
+          "fleetDocuments": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SyncFleetDocumentDto"
+            },
+            "description": "Active vehicle documents; expiry only, never the file."
+          },
+          "fleetBookings": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SyncFleetBookingDto"
+            },
+            "description": "Bookings from today through the next 30 days."
+          },
           "draftReports": {
             "type": "array",
             "items": {
@@ -37965,6 +39567,13 @@
               "$ref": "#/components/schemas/SyncMagazzinoDto"
             },
             "description": "Every active warehouse of the tenant \u2014 the rapportino material picker\u0027s sources.\n\nNot delta-filtered and not permission-gated, matching IReadOnlyList\u0026lt;Materiale\u0026gt; MobileUserSyncResult.Materiali: the set is a\nhandful of rows, office-set, and a warehouse the phone does not hold is a material line it\nrecords with no provenance (and therefore no stock movement). The whole list is re-sent\nevery sync and the device replaces its mirror with it, so it needs no scope manifest \u2014 a\nmanifest would be a second definition of a set that is never filtered."
+          },
+          "giacenze": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncGiacenzaDto"
+            },
+            "description": "Stock rows for every active warehouse, mirrored on the phone (EPIC 25 M0-8).\n\nNot delta-filtered: quantities change with every movement, and the set is a warehouse\u0027s\narticle list, not a growing log. The device replaces its mirror whole on each payload; rows\nabsent from the payload are removed. The client stamps its own \u0060lastSyncedAt\u0060 when applying\nthe payload, so the screen can say how old an offline reading is."
           },
           "cantieri": {
             "type": "array",
@@ -38154,7 +39763,7 @@
             "description": "Tickets whose checklist, assets and groups were NOT sent this time (whole tickets only). The phone keeps whatever it\nalready holds for them; nothing here implies a deletion."
           }
         },
-        "description": "Shape returned by Task\u0026lt;MobileUserSyncResult\u0026gt; MobileUserSyncService.GetDeltaAsync(Guid tenantId, Guid userId, DateTime? since, bool fullScope = false, bool includeStrumenti = true, bool includeMaintenanceTemplates = true, Func\u0026lt;string, Task\u0026lt;bool\u0026gt;\u0026gt;? canReadExtensionEntityType = null, IReadOnlyCollection\u0026lt;Guid\u0026gt;? checklistTicketIds = null).\nContains the technician\u0027s own schedules (today..today\u002B7d) and the linked\nreference entities they need for offline work, plus their draft reports."
+        "description": "Shape returned by Task\u0026lt;MobileUserSyncResult\u0026gt; MobileUserSyncService.GetDeltaAsync(Guid tenantId, Guid userId, DateTime? since, bool fullScope = false, bool includeStrumenti = true, bool includeMaintenanceTemplates = true, Func\u0026lt;string, Task\u0026lt;bool\u0026gt;\u0026gt;? canReadExtensionEntityType = null, IReadOnlyCollection\u0026lt;Guid\u0026gt;? checklistTicketIds = null, bool includeFleet = true).\nContains the technician\u0027s own schedules (today..today\u002B7d) and the linked\nreference entities they need for offline work, plus their draft reports."
       },
       "ModelRole": {
         "type": "integer",
@@ -38885,6 +40494,63 @@
         "type": "integer",
         "description": "Defines the types of notifications in the system."
       },
+      "OdometerSource": {
+        "type": "integer",
+        "description": "Where an odometer reading came from; the reading itself is append-only."
+      },
+      "OpenMaintenanceJobRequest": {
+        "required": [
+          "planId",
+          "vendor",
+          "cost",
+          "odometerAtService",
+          "blocksVehicle",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "vendor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "odometerAtService": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "blocksVehicle": {
+            "type": "boolean"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "PagedResultOfTenantActivityEntry": {
         "required": [
           "items",
@@ -39573,13 +41239,13 @@
         },
         "description": "Paginated result wrapper."
       },
-      "PaginatedResultOfTicketStatus": {
+      "PaginatedResultOfTicketStatusDto": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TicketStatus"
+              "$ref": "#/components/schemas/TicketStatusDto"
             },
             "description": "Items for current page."
           },
@@ -40374,6 +42040,85 @@
         ],
         "description": "The four things a person can do to their attendance, whatever device or method sends them."
       },
+      "Qualifica": {
+        "type": "object",
+        "properties": {
+          "updatedByUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "tariffaVendita": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Sell rate per hour in EUR; null means \u0022fall through to the tenant default\u0022.",
+            "format": "double"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "tenantId": {
+            "type": "string",
+            "description": "Tenant identifier for schema-per-tenant isolation.",
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "description": "Unique identifier for the entity.",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Date and time when the entity was created.",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Date and time when the entity was last updated.",
+            "format": "date-time"
+          }
+        },
+        "description": "Tenant-defined professional qualification carrying the sell rate for its members (EPIC 25 M0-4).\nA user\u0027s own decimal? User.HourlySellRate still wins; this is the middle fallback."
+      },
+      "QualificaRequest": {
+        "required": [
+          "nome",
+          "tariffaVendita"
+        ],
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "tariffaVendita": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
       "QueueSummaryDto": {
         "required": [
           "count",
@@ -40867,6 +42612,33 @@
           }
         }
       },
+      "RecordOdometerRequest": {
+        "required": [
+          "km",
+          "source",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "km": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "source": {
+            "$ref": "#/components/schemas/OdometerSource"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "RegisterDeviceRequest": {
         "type": "object",
         "properties": {
@@ -41160,7 +42932,7 @@
           },
           "importato": {
             "type": "boolean",
-            "description": "ERP-import provenance flag: true when this report originated from a legacy ERP\nimport rather than being created interactively. Same shape as bool Ticket.Importato\n\u2014 import-tooling-only, deliberately absent from the interactive request DTOs."
+            "description": "ERP-import provenance flag: true when this report originated from a legacy ERP\nimport rather than being created interactively. Same shape as \u003Csee cref=\u0022!:Ticket.Importato\u0022 /\u003E\n\u2014 import-tooling-only, deliberately absent from the interactive request DTOs."
           },
           "externalId": {
             "type": [
@@ -42186,6 +43958,21 @@
               "string"
             ],
             "description": "Vehicle used for travel (\u0022Furgone\u0022, \u0022Auto aziendale\u0022, \u0022Mezzo proprio\u0022). Optional."
+          },
+          "vehicleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fleet vehicle used for this report line; null for legacy/free-text rows.",
+            "format": "uuid"
+          },
+          "vehicleLabel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Frozen display label of Guid? ReportStaff.VehicleId at the time the row was written. A later\nrename of the vehicle must not rewrite history on a signed report."
           },
           "costPerKm": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
@@ -44826,6 +46613,51 @@
         },
         "description": "What the client states per instrument. It never states \u0060expiredAtUse\u0060: the server recomputes it."
       },
+      "SubmitChecklistRequest": {
+        "required": [
+          "vehicleId",
+          "templateId",
+          "kind",
+          "odometerKm",
+          "answers",
+          "defects"
+        ],
+        "type": "object",
+        "properties": {
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "templateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ChecklistKind"
+          },
+          "odometerKm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistAnswerInput"
+            }
+          },
+          "defects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistDefectInput"
+            }
+          }
+        }
+      },
       "SubmitReportControlloDto": {
         "type": "object",
         "properties": {
@@ -46303,6 +48135,190 @@
           }
         },
         "description": "One tenant-defined custom field (\u0022campi aggiuntivi\u0022) of an extensible entity, mirrored so the\nphone can render the section with no network \u2014 and so a value the office set is still readable\non a building site with no signal."
+      },
+      "SyncFleetBookingDto": {
+        "required": [
+          "id",
+          "vehicleId",
+          "startsAt",
+          "endsAt",
+          "driverUserId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "driverUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "SyncFleetDocumentDto": {
+        "required": [
+          "id",
+          "vehicleId",
+          "type",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "SyncFleetVehicleDto": {
+        "required": [
+          "id",
+          "displayName",
+          "plate",
+          "category",
+          "isProfessionalTransport",
+          "outOfService",
+          "odometerKm"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "plate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "category": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "isProfessionalTransport": {
+            "type": "boolean"
+          },
+          "outOfService": {
+            "type": "boolean"
+          },
+          "odometerKm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "Read-only Fleet rows in the mobile payload (selection and expiry, no writes)."
+      },
+      "SyncGiacenzaDto": {
+        "required": [
+          "magazzinoId",
+          "magazzinoNome",
+          "materialeId",
+          "materialeNome",
+          "materialeCodice",
+          "quantita",
+          "unitaDiMisura",
+          "stockMinimo",
+          "ultimoAggiornamento"
+        ],
+        "type": "object",
+        "properties": {
+          "magazzinoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "magazzinoNome": {
+            "type": "string"
+          },
+          "materialeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "materialeNome": {
+            "type": "string"
+          },
+          "materialeCodice": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantita": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitaDiMisura": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stockMinimo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "ultimoAggiornamento": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "One stock row (warehouse \u00D7 material) mirrored on the phone for offline reads (EPIC 25 M0-8).\n\nCarries names as well as ids so the offline Giacenze screen can render without a second\nlookup against \u003Csee cref=\u0022!:SyncMaterialeDto\u0022 /\u003E (an article archived since the last material\nsync would otherwise disappear from the mirror). \u003Csee cref=\u0022!:LastSyncedAt\u0022 /\u003E is the per-row\ntimestamp the UI shows as \u0022aggiornato alle HH:MM\u0022; it is stamped by the client when it applies\nthe payload, not by the server, so a delayed sync cannot claim fresher data than it delivered."
       },
       "SyncMagazzinoDto": {
         "required": [
@@ -49498,6 +51514,63 @@
         },
         "description": "Represents a ticket status (StatoIntervento)."
       },
+      "TicketStatusDto": {
+        "required": [
+          "id",
+          "tenantId",
+          "name",
+          "isDefault",
+          "isClosed",
+          "color",
+          "requiresFollowUp",
+          "isInProgress",
+          "officeOnly",
+          "adminOnly"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "isClosed": {
+            "type": "boolean"
+          },
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requiresFollowUp": {
+            "type": "boolean"
+          },
+          "isInProgress": {
+            "type": "boolean"
+          },
+          "officeOnly": {
+            "type": "boolean"
+          },
+          "adminOnly": {
+            "type": "boolean"
+          }
+        },
+        "description": "Wire shape of a ticket status; mirrors the entity\u0027s serialisation."
+      },
       "TicketStatusRequest": {
         "type": "object",
         "properties": {
@@ -49523,22 +51596,19 @@
             "type": [
               "null",
               "boolean"
-            ],
-            "description": "Marks this status as the one a ticket moves to automatically when work starts on it\n(first work log or rapportino). At most one per tenant; setting it here clears any other."
+            ]
           },
           "officeOnly": {
             "type": [
               "null",
               "boolean"
-            ],
-            "description": "Marks this status as \u0022Solo ufficio\u0022: a technician can neither move a ticket into it nor\nmove a ticket out of it. Any number of statuses may carry it."
+            ]
           },
           "adminOnly": {
             "type": [
               "null",
               "boolean"
-            ],
-            "description": "\u0022Solo amministratori\u0022: only holders of \u0060interventi.adminstatus.use\u0060 may move a ticket\ninto or out of this status. Implies bool? TicketStatusRequest.OfficeOnly. Same \u0022absent means\nunchanged\u0022 rule on Update. Setting it, clearing it, or editing a status that carries it\nneeds that same permission."
+            ]
           }
         }
       },
@@ -49627,7 +51697,6 @@
               "null",
               "string"
             ],
-            "description": "The checklist a ticket of this type resolves by default, when no contract\n    overrides it. Null means this type has no default checklist.",
             "format": "uuid"
           }
         }
@@ -49735,6 +51804,59 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "TryBookRequest": {
+        "required": [
+          "vehicleId",
+          "startsAt",
+          "endsAt",
+          "driverUserId",
+          "scheduleId",
+          "blockId",
+          "purpose"
+        ],
+        "type": "object",
+        "properties": {
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "driverUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "scheduleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "blockId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "purpose": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -50113,9 +52235,13 @@
             ]
           },
           "stato": {
-            "type": [
-              "null",
-              "string"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CommessaStatoEnum"
+              }
             ]
           },
           "dataApertura": {
@@ -50133,6 +52259,33 @@
             "format": "date-time"
           },
           "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "budgetMateriali": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "budgetOre": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "sogliaAvvisoPercentuale": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
               "null",
@@ -52222,6 +54375,14 @@
             ],
             "description": "Calendar color."
           },
+          "qualificaId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Qualification id (EPIC 25 M0-4). Null/absent leaves it unchanged; Guid Guid.Empty\nclears it. Must name an active qualification of the same tenant.",
+            "format": "uuid"
+          },
           "roles": {
             "type": [
               "null",
@@ -52273,6 +54434,157 @@
         },
         "description": "Request body for renaming and/or enabling/disabling a report template. Absent fields are left\nuntouched, so a rename never re-enables and a toggle never renames."
       },
+      "UpdateVehicleDocumentRequest": {
+        "required": [
+          "type",
+          "reference",
+          "issuedAt",
+          "expiresAt",
+          "notes",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/VehicleDocumentType"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issuedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "UpdateVehicleRequest": {
+        "required": [
+          "plate",
+          "displayName",
+          "make",
+          "model",
+          "category",
+          "fuelType",
+          "massKg",
+          "seats",
+          "ownership",
+          "leaseEndsAt",
+          "stockLocationId",
+          "defaultDriverUserId",
+          "isProfessionalTransport",
+          "notes",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "plate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "make": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "category": {
+            "$ref": "#/components/schemas/VehicleCategory"
+          },
+          "fuelType": {
+            "$ref": "#/components/schemas/FuelType"
+          },
+          "massKg": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "seats": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ownership": {
+            "$ref": "#/components/schemas/VehicleOwnership"
+          },
+          "leaseEndsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "stockLocationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "defaultDriverUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "isProfessionalTransport": {
+            "type": "boolean"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
       "UpdateWorkspaceModulesRequest": {
         "required": [
           "hiddenModules"
@@ -52320,6 +54632,28 @@
           }
         }
       },
+      "UpsertChecklistTemplateRequest": {
+        "required": [
+          "category",
+          "name",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistTemplateItemInput"
+            }
+          }
+        }
+      },
       "UpsertCustomerContactRequest": {
         "type": "object",
         "properties": {
@@ -52352,6 +54686,44 @@
           }
         },
         "description": "Request body for creating or updating a customer\u0027s report-recipient contact\n(CustomerContact). Mirrors\n\u0060CantieriController.UpsertCantiereContactRequest\u0060\u0027s shape exactly."
+      },
+      "UpsertDriverAuthorisationRequest": {
+        "required": [
+          "licenceCategories",
+          "licenceExpiresAt",
+          "cqcExpiresAt",
+          "notes",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "licenceCategories": {
+            "type": "string"
+          },
+          "licenceExpiresAt": {
+            "type": "string",
+            "format": "date"
+          },
+          "cqcExpiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
       },
       "UpsertExtensionFieldDefinitionRequest": {
         "type": "object",
@@ -52545,6 +54917,14 @@
               "string"
             ],
             "description": "Vehicle used for travel. Mobile-only before entity-coverage audit finding #1."
+          },
+          "vehicleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fleet vehicle used for this line. The server freezes its label on write.",
+            "format": "uuid"
           },
           "costPerKm": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
@@ -52829,6 +55209,14 @@
             "description": "Fraction of a full-time week this user\u0027s WeeklyHours represents (1.0 = full-time,\n0.5 = half). Written by the server from the hours, never an independently edited number.",
             "format": "double"
           },
+          "qualificaId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Professional qualification (EPIC 25 M0-4); its sell rate is the fallback between the\nuser\u0027s own decimal? User.HourlySellRate and the tenant default.",
+            "format": "uuid"
+          },
           "seatType": {
             "description": "Billing seat class: Office (full) vs Field (mobile-only). Default Office.",
             "$ref": "#/components/schemas/SeatTypeEnum"
@@ -53014,6 +55402,18 @@
           "HoursMinutes",
           null
         ]
+      },
+      "VehicleCategory": {
+        "type": "integer",
+        "description": "Body style, used by pickers and the licence-category eligibility check."
+      },
+      "VehicleDocumentType": {
+        "type": "integer",
+        "description": "Italian fleet paperwork kinds tracked with an expiry date."
+      },
+      "VehicleOwnership": {
+        "type": "integer",
+        "description": "How the tenant holds the vehicle; leasing adds a lease end date."
       },
       "WorkLogAction": {
         "enum": [
@@ -53786,6 +56186,9 @@
       "name": "ExtensionFields"
     },
     {
+      "name": "Fleet"
+    },
+    {
       "name": "Gdpr"
     },
     {
@@ -53832,6 +56235,9 @@
     },
     {
       "name": "Punches"
+    },
+    {
+      "name": "Qualifiche"
     },
     {
       "name": "ReportControlObservations"

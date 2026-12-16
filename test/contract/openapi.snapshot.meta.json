@@ -1,6 +1,6 @@
 {
-  "backendCommit": "f0843938abb33567a4bf3cefe6ae2c070fa5ab5c",
-  "backendBranch": "master",
-  "generatedAtUtc": "2026-12-15T13:33:05Z",
-  "snapshotSha256": "21761d16de5a6dc31e817c521542059ed74729d81f8544c78783115ac40e08be"
+  "backendCommit": "2259409d",
+  "backendBranch": "chore/land-m0-stack",
+  "generatedAtUtc": "2026-12-16T21:20:00Z",
+  "snapshotSha256": "4681be8e07eea96b221efdea2e981d345aa508b33ba146939e19ccd544e9fda6"
 }
