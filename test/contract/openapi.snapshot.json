@@ -18465,17 +18465,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedResultOfSquadra"
+                  "$ref": "#/components/schemas/PaginatedResultOfSquadraDto"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedResultOfSquadra"
+                  "$ref": "#/components/schemas/PaginatedResultOfSquadraDto"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedResultOfSquadra"
+                  "$ref": "#/components/schemas/PaginatedResultOfSquadraDto"
                 }
               }
             }
@@ -18679,7 +18679,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/SquadraMembro"
+                    "$ref": "#/components/schemas/SquadraMembroDto"
                   }
                 }
               },
@@ -18687,7 +18687,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/SquadraMembro"
+                    "$ref": "#/components/schemas/SquadraMembroDto"
                   }
                 }
               },
@@ -18695,7 +18695,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/SquadraMembro"
+                    "$ref": "#/components/schemas/SquadraMembroDto"
                   }
                 }
               }
@@ -32664,14 +32664,14 @@
               "null",
               "string"
             ],
-            "description": "Codice Fiscale (Italian tax code). Conditionally validated \u2014 see\nCreateCustomerRequestValidator."
+            "description": "Codice Fiscale (Italian tax code). Conditionally validated \u2014 see\n\u003Csee cref=\u0022!:Validators.CreateCustomerRequestValidator\u0022 /\u003E."
           },
           "sdiCode": {
             "type": [
               "null",
               "string"
             ],
-            "description": "Codice Destinatario SDI. Conditionally validated \u2014 see\nCreateCustomerRequestValidator."
+            "description": "Codice Destinatario SDI. Conditionally validated \u2014 see\n\u003Csee cref=\u0022!:Validators.CreateCustomerRequestValidator\u0022 /\u003E."
           },
           "pec": {
             "type": [
@@ -32729,7 +32729,7 @@
               "null",
               "string"
             ],
-            "description": "Business/legacy customer code (W6b Task 8). Nullable, tenant-scoped partial-unique \u2014\nsee string? Customer.Codice. Default camelCase, no override needed."
+            "description": "Business/legacy customer code (W6b Task 8). Nullable, tenant-scoped partial-unique \u2014\nsee \u003Csee cref=\u0022!:Core.Entities.Customer.Codice\u0022 /\u003E. Default camelCase, no override needed."
           }
         },
         "description": "Request model for creating a customer."
@@ -34318,209 +34318,20 @@
         },
         "description": "One substitution outcome. No absence type or reason ever crosses this boundary."
       },
-      "Customer": {
+      "CustomerContactSnapshot": {
+        "required": [
+          "id",
+          "customerId",
+          "name",
+          "role",
+          "phone",
+          "email",
+          "notes"
+        ],
         "type": "object",
         "properties": {
-          "updatedByUserId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The user who last edited this record; null for system changes and for rows that predate this column.",
-            "format": "uuid"
-          },
-          "companyName": {
-            "type": "string",
-            "description": "Company legal name (Ragione Sociale)."
-          },
-          "taxId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Tax identification number / VAT number (Partita IVA)."
-          },
-          "address": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Street address."
-          },
-          "city": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "City name."
-          },
-          "postalCode": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Postal/ZIP code."
-          },
-          "country": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Country name or code."
-          },
-          "phone": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Phone number."
-          },
-          "email": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Email address."
-          },
-          "contactPerson": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Contact person name."
-          },
-          "notes": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Additional notes."
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Indicates whether the customer is active."
-          },
-          "deletedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "UTC instant the customer was soft-deleted, or null if still active.\nSee ISoftDeletable.",
-            "format": "date-time"
-          },
-          "fiscalCode": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Codice Fiscale (Italian tax code). Validated only when present and the customer is\nItalian (see \u003Csee cref=\u0022!:ItalianFiscalValidator\u0022 /\u003E and its consumers); a private\nindividual may have this without a string? Customer.TaxId."
-          },
-          "sdiCode": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Codice Destinatario SDI for electronic-invoicing routing. \u00600000000\u0060 means\nPEC-routed / no recipient code; \u0060XXXXXXX\u0060 means a foreign recipient. Both are\naccepted unconditionally by \u003Csee cref=\u0022!:ItalianFiscalValidator.IsSdiCodeAcceptable\u0022 /\u003E."
-          },
-          "pec": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Posta Elettronica Certificata address."
-          },
-          "province": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Province code (sigla), e.g. \u0022RM\u0022, \u0022MI\u0022."
-          },
-          "categoria": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Legacy customer category/segment (free text)."
-          },
-          "cellulare": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Mobile phone number. Distinct from the landline string? Customer.Phone \u2014 legacy tracked\nboth separately."
-          },
-          "billingCustomerId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Optional bill-to customer: when set, this customer\u0027s invoices should be addressed to\nthe referenced Customer instead (bill-to/ship-to split; legacy\n\u0060idClienteFatturazione\u0060). Self-reference within the same tenant.",
-            "format": "uuid"
-          },
-          "agentId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The one agent (referente) this customer belongs to \u2014 an agent has many customers, a customer\nhas at most one agent. A new ticket for this customer pre-fills its Riferimento\n(Guid? Ticket.AgentId) from this value; the ticket\u0027s own value stays authoritative\nafterwards, so re-pointing the customer never rewrites existing tickets.",
-            "format": "uuid"
-          },
-          "externalId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Legacy gestionale id (legacy \u0060idGestionale\u0060), for cross-referencing customers\nimported from the legacy ERP. Nullable and deliberately NOT unique \u2014 the legacy system\nused \u00600\u0060 as a \u0022no link\u0022 sentinel, so many customers legitimately carry no external\nid. Follows string? Commessa.ExternalId exactly. Any import boundary must map a\nlegacy \u00600\u0060/\u0060\u00220\u0022\u0060/\u0060\u0022\u0022\u0060 to \u0060null\u0060 via\nLegacyExternalIdMapper before assigning this\nproperty."
-          },
-          "codice": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Business/legacy customer code. Unlike string Commessa.Codice this is\n\u003Cb\u003Enullable\u003C/b\u003E \u2014 existing customers have no code and there is no backfill \u2014 so\nuniqueness is enforced with a PARTIAL unique index on \u0060(TenantId, Codice)\u0060\u0060WHERE \u0022Codice\u0022 IS NOT NULL\u0060 (the same pattern W1 used for\n\u0060OutboxMessages.IdempotencyKey\u0060), not a plain unique index, which would either\ncollide on multiple NULLs or forbid leaving the field unset."
-          },
-          "extensionValues": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "tenantId": {
-            "type": "string",
-            "description": "Tenant identifier for schema-per-tenant isolation.",
-            "format": "uuid"
-          },
           "id": {
             "type": "string",
-            "description": "Unique identifier for the entity.",
-            "format": "uuid"
-          },
-          "createdAt": {
-            "type": "string",
-            "description": "Date and time when the entity was created.",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Date and time when the entity was last updated.",
-            "format": "date-time"
-          }
-        },
-        "description": "Represents a customer/client (Cliente) in the system."
-      },
-      "CustomerContact": {
-        "type": "object",
-        "properties": {
-          "updatedByUserId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The user who last edited this record; null for system changes and for rows that predate this column.",
             "format": "uuid"
           },
           "customerId": {
@@ -34553,29 +34364,6 @@
               "null",
               "string"
             ]
-          },
-          "tenantId": {
-            "type": "string",
-            "description": "Tenant identifier for schema-per-tenant isolation.",
-            "format": "uuid"
-          },
-          "id": {
-            "type": "string",
-            "description": "Unique identifier for the entity.",
-            "format": "uuid"
-          },
-          "createdAt": {
-            "type": "string",
-            "description": "Date and time when the entity was created.",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Date and time when the entity was last updated.",
-            "format": "date-time"
           }
         }
       },
@@ -34658,6 +34446,162 @@
       },
       "CustomerSignatureAbsenceReason": {
         "type": "integer"
+      },
+      "CustomerSnapshot": {
+        "required": [
+          "id",
+          "companyName",
+          "taxId",
+          "address",
+          "city",
+          "postalCode",
+          "country",
+          "phone",
+          "email",
+          "contactPerson",
+          "notes",
+          "codiceFiscale",
+          "sdiCode",
+          "pecEmail",
+          "provincia",
+          "categoria",
+          "cellulare",
+          "billingCustomerId",
+          "agentId",
+          "externalId",
+          "codice",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "taxId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "country": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactPerson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "codiceFiscale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sdiCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pecEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "provincia": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cellulare": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "billingCustomerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "agentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "externalId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "codice": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "description": "Read-only projection of a customer for other modules. No entity crosses this boundary."
       },
       "DayAbsenceMarkerDto": {
         "required": [
@@ -37108,60 +37052,64 @@
         },
         "description": "One schedule (pianificazione) linked to an intervento, as shown on the detail screen\u0027s\n\u0022linked schedules\u0022 table."
       },
-      "Location": {
+      "LocationSnapshot": {
+        "required": [
+          "id",
+          "customerId",
+          "name",
+          "address",
+          "city",
+          "postalCode",
+          "provincia",
+          "country",
+          "latitude",
+          "longitude",
+          "phone",
+          "notes",
+          "isActive"
+        ],
         "type": "object",
         "properties": {
-          "updatedByUserId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The user who last edited this record; null for system changes and for rows that predate this column.",
+          "id": {
+            "type": "string",
             "format": "uuid"
           },
           "customerId": {
             "type": "string",
-            "description": "Reference to the parent customer (flattened, no navigation).",
             "format": "uuid"
           },
           "name": {
-            "type": "string",
-            "description": "Location name."
+            "type": "string"
           },
           "address": {
             "type": [
               "null",
               "string"
-            ],
-            "description": "Street address."
+            ]
           },
           "city": {
             "type": [
               "null",
               "string"
-            ],
-            "description": "City name."
+            ]
           },
           "postalCode": {
             "type": [
               "null",
               "string"
-            ],
-            "description": "Postal/ZIP code."
+            ]
           },
-          "province": {
+          "provincia": {
             "type": [
               "null",
               "string"
-            ],
-            "description": "Province code (sigla), e.g. \u0022RM\u0022, \u0022MI\u0022. Same shape as string? Customer.Provincia."
+            ]
           },
           "country": {
             "type": [
               "null",
               "string"
-            ],
-            "description": "Country name or code."
+            ]
           },
           "latitude": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
@@ -37170,7 +37118,6 @@
               "number",
               "string"
             ],
-            "description": "Latitude coordinate.",
             "format": "double"
           },
           "longitude": {
@@ -37180,56 +37127,24 @@
               "number",
               "string"
             ],
-            "description": "Longitude coordinate.",
             "format": "double"
           },
           "phone": {
             "type": [
               "null",
               "string"
-            ],
-            "description": "Phone number."
+            ]
           },
           "notes": {
             "type": [
               "null",
               "string"
-            ],
-            "description": "Additional notes."
+            ]
           },
           "isActive": {
-            "type": "boolean",
-            "description": "Indicates whether the location is active."
-          },
-          "hasCoordinates": {
-            "type": "boolean",
-            "description": "Checks if the location has coordinates."
-          },
-          "tenantId": {
-            "type": "string",
-            "description": "Tenant identifier for schema-per-tenant isolation.",
-            "format": "uuid"
-          },
-          "id": {
-            "type": "string",
-            "description": "Unique identifier for the entity.",
-            "format": "uuid"
-          },
-          "createdAt": {
-            "type": "string",
-            "description": "Date and time when the entity was created.",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Date and time when the entity was last updated.",
-            "format": "date-time"
+            "type": "boolean"
           }
-        },
-        "description": "Represents a customer location/site (Sedi)."
+        }
       },
       "LoginMethodsRequest": {
         "type": "object",
@@ -37972,7 +37887,7 @@
             "items": {
               "$ref": "#/components/schemas/SyncScheduleDto"
             },
-            "description": "The authenticated technician\u0027s schedules in [today, today\u002B7d].\n\nA DTO rather than the entity: serialising Schedule directly is what let the\nADR-0009 column drop change the wire shape underneath the client. See\nSyncScheduleDto."
+            "description": "The authenticated technician\u0027s schedules in [today, today\u002B7d].\n\nA DTO rather than the entity: serialising \u003Csee cref=\u0022!:Schedule\u0022 /\u003E directly is what let the\nADR-0009 column drop change the wire shape underneath the client. See\nSyncScheduleDto."
           },
           "draftReports": {
             "type": "array",
@@ -37991,16 +37906,16 @@
           "customers": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Customer"
+              "$ref": "#/components/schemas/CustomerSnapshot"
             },
             "description": "Customers referenced by the schedules or draft reports."
           },
           "contacts": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/CustomerContact"
+              "$ref": "#/components/schemas/CustomerContactSnapshot"
             },
-            "description": "Every contact of every customer in IReadOnlyList\u0026lt;Customer\u0026gt; MobileUserSyncResult.Customers \u2014 the people a technician phones\nfrom the site. Not delta-filtered, and the phone REPLACES a customer\u0027s contacts from this\nlist: a contact carries no tombstone and the payload has no \u0022these ids went away\u0022 channel, so\na delta-only mirror would keep a deleted contact on the device forever. The set is bounded by\nthe customers already travelling and is a handful of rows each."
+            "description": "Every contact of every customer in IReadOnlyList\u0026lt;CustomerSnapshot\u0026gt; MobileUserSyncResult.Customers \u2014 the people a technician phones\nfrom the site. Not delta-filtered, and the phone REPLACES a customer\u0027s contacts from this\nlist: a contact carries no tombstone and the payload has no \u0022these ids went away\u0022 channel, so\na delta-only mirror would keep a deleted contact on the device forever. The set is bounded by\nthe customers already travelling and is a handful of rows each."
           },
           "agents": {
             "type": "array",
@@ -38012,7 +37927,7 @@
           "locations": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Location"
+              "$ref": "#/components/schemas/LocationSnapshot"
             },
             "description": "Locations referenced by the schedules or draft reports."
           },
@@ -39511,13 +39426,13 @@
         },
         "description": "Paginated result wrapper."
       },
-      "PaginatedResultOfSquadra": {
+      "PaginatedResultOfSquadraDto": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Squadra"
+              "$ref": "#/components/schemas/SquadraDto"
             },
             "description": "Items for current page."
           },
@@ -44392,15 +44307,41 @@
           }
         }
       },
-      "Squadra": {
+      "SquadraDetailResponse": {
+        "required": [
+          "squadra",
+          "membri"
+        ],
         "type": "object",
         "properties": {
+          "squadra": {
+            "$ref": "#/components/schemas/SquadraDto"
+          },
+          "membri": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SquadraMembroDto"
+            }
+          }
+        },
+        "description": "Wire response for GET /api/Squadre/{id}: \u0060{ squadra, membri }\u0060."
+      },
+      "SquadraDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "updatedByUserId": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The user who last edited this record; null for system changes and for rows that predate this column.",
             "format": "uuid"
           },
           "nome": {
@@ -44440,34 +44381,8 @@
           "isActive": {
             "type": "boolean"
           },
-          "capSquadraId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "            Capo-squadra (team lead) user id \u2014 W6b Task 9 reverse-drift wiring. NOT a persisted\n            column (EF-\u0060Ignore()\u0060d in \u0060ApplicationDbContext\u0060, same treatment as\n            \u0060Contract.Stato\u0060 in Task 6): the data already lives on SquadraMembro\n            via \u003Csee cref=\u0022!:SquadraRuoloEnum.Capo\u0022 /\u003E, so this is populated by\n            \u0060SquadreController\u0060 from a single batched query over \u0060SquadraMembers\u0060 rather\n            than mapped/queried per-squadra (avoids N\u002B1 when listing many squadre).\n            SquadraMembro does not prevent more than one active member from holding\n             for the same squadra. When that happens, the\n            earliest-appointed member (by CreatedAt ascending, then Id as a\n            deterministic tiebreak for same-instant rows) is the one surfaced here \u2014 never an\n            unordered FirstOrDefault, which would answer differently run to run. The\n            frontend contract (SquadraDetailDto.capSquadraId) is a single nullable id, not\n            an array, so a single deterministic winner is required.\u26A0 Being EF-Ignore()d, this is not queryable \u2014 it cannot appear in a\nWHERE or ORDER BY. Adding [\u0022capSquadraId\u0022] to\nSquadreController\u0027s sort whitelist would throw at query-translation time; sorting\nor filtering by capo needs a join against SquadraMembro instead. Same limitation,\nsame reason, as ContractStatoEnum Contract.Stato.",
-            "format": "uuid"
-          },
-          "capSquadraNome": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Capo-squadra display name (\u0022FirstName LastName\u0022), populated alongside\nGuid? Squadra.CapSquadraId by the same batched query. Also not a persisted column."
-          },
-          "tenantId": {
-            "type": "string",
-            "description": "Tenant identifier for schema-per-tenant isolation.",
-            "format": "uuid"
-          },
-          "id": {
-            "type": "string",
-            "description": "Unique identifier for the entity.",
-            "format": "uuid"
-          },
           "createdAt": {
             "type": "string",
-            "description": "Date and time when the entity was created.",
             "format": "date-time"
           },
           "updatedAt": {
@@ -44475,33 +44390,45 @@
               "null",
               "string"
             ],
-            "description": "Date and time when the entity was last updated.",
             "format": "date-time"
+          },
+          "capSquadraId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "capSquadraNome": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
-        }
+        },
+        "description": "Wire shape of a team row. Mirrors the previous entity serialisation exactly (same property\nnames, same camelCase JSON) while keeping the Scheduling entity out of the Api surface."
       },
-      "SquadraDetailResponse": {
+      "SquadraMembroDto": {
         "required": [
-          "squadra",
-          "membri"
+          "id",
+          "tenantId",
+          "squadraId",
+          "userId",
+          "ruolo",
+          "isActive",
+          "createdAt",
+          "updatedAt"
         ],
         "type": "object",
         "properties": {
-          "squadra": {
-            "$ref": "#/components/schemas/Squadra"
+          "id": {
+            "type": "string",
+            "format": "uuid"
           },
-          "membri": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SquadraMembro"
-            }
-          }
-        },
-        "description": "Wire response for GET /api/Squadre/{id}.\nMirrors the previous anonymous object shape \u0060{ squadra, membri }\u0060 so the JSON\npayload is unchanged while exposing a named schema for OpenAPI."
-      },
-      "SquadraMembro": {
-        "type": "object",
-        "properties": {
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "squadraId": {
             "type": "string",
             "format": "uuid"
@@ -44516,19 +44443,8 @@
           "isActive": {
             "type": "boolean"
           },
-          "tenantId": {
-            "type": "string",
-            "description": "Tenant identifier for schema-per-tenant isolation.",
-            "format": "uuid"
-          },
-          "id": {
-            "type": "string",
-            "description": "Unique identifier for the entity.",
-            "format": "uuid"
-          },
           "createdAt": {
             "type": "string",
-            "description": "Date and time when the entity was created.",
             "format": "date-time"
           },
           "updatedAt": {
@@ -44536,10 +44452,10 @@
               "null",
               "string"
             ],
-            "description": "Date and time when the entity was last updated.",
             "format": "date-time"
           }
-        }
+        },
+        "description": "Wire shape of a team member row, unchanged from the entity\u0027s serialisation."
       },
       "SquadraRuoloEnum": {
         "type": "integer"
@@ -50480,14 +50396,14 @@
               "null",
               "string"
             ],
-            "description": "Codice Fiscale (Italian tax code). Conditionally validated \u2014 see\nUpdateCustomerRequestValidator."
+            "description": "Codice Fiscale (Italian tax code). Conditionally validated \u2014 see\n\u003Csee cref=\u0022!:Validators.UpdateCustomerRequestValidator\u0022 /\u003E."
           },
           "sdiCode": {
             "type": [
               "null",
               "string"
             ],
-            "description": "Codice Destinatario SDI. Conditionally validated \u2014 see\nUpdateCustomerRequestValidator."
+            "description": "Codice Destinatario SDI. Conditionally validated \u2014 see\n\u003Csee cref=\u0022!:Validators.UpdateCustomerRequestValidator\u0022 /\u003E."
           },
           "pec": {
             "type": [
@@ -52826,7 +52742,7 @@
               "null",
               "string"
             ],
-            "description": "            Squadra (team) id this user currently belongs to \u2014 W7 gap closure, same treatment as\n            Guid? Squadra.CapSquadraId: NOT a persisted column (EF-\u0060Ignore()\u0060d in\n            \u0060ApplicationDbContext\u0060). The data lives on SquadraMembro;\n            \u0060UsersController\u0060 populates this from a single batched query over\n            \u0060SquadraMembers\u0060 when listing/reading users, avoiding N\u002B1. A user with no active\n            squadra membership, or belonging to more than one, is left null here \u2014 team assignment\n            in this codebase is modelled as at-most-one-active-membership by convention, but\n            SquadraMembro itself does not enforce that, so ambiguous cases surface as\n            \u0022no team shown\u0022 rather than guessing.\n            \u26A0 Being EF-Ignore()d, this is not queryable \u2014 it cannot appear in a\nWHERE or ORDER BY. Same limitation as Guid? Squadra.CapSquadraId.",
+            "description": "            Squadra (team) id this user currently belongs to \u2014 W7 gap closure, same treatment as\n            \u003Csee cref=\u0022!:Squadra.CapSquadraId\u0022 /\u003E: NOT a persisted column (EF-\u0060Ignore()\u0060d in\n            \u0060ApplicationDbContext\u0060). The data lives on \u003Csee cref=\u0022!:SquadraMembro\u0022 /\u003E;\n            \u0060UsersController\u0060 populates this from a single batched query over\n            \u0060SquadraMembers\u0060 when listing/reading users, avoiding N\u002B1. A user with no active\n            squadra membership, or belonging to more than one, is left null here \u2014 team assignment\n            in this codebase is modelled as at-most-one-active-membership by convention, but\n            \u003Csee cref=\u0022!:SquadraMembro\u0022 /\u003E itself does not enforce that, so ambiguous cases surface as\n            \u0022no team shown\u0022 rather than guessing.\n            \u26A0 Being EF-Ignore()d, this is not queryable \u2014 it cannot appear in a\nWHERE or ORDER BY. Same limitation as .",
             "format": "uuid"
           },
           "squadraNome": {
@@ -52841,7 +52757,7 @@
               "null",
               "string"
             ],
-            "description": "UTC timestamp of this user\u0027s most recent authenticated request \u2014 a persisted column,\nunlike Guid? User.SquadraId. Written best-effort (fire-and-forget, logged not thrown)\nby \u0060DatabaseClaimsTransformation.LoadAsync\u0060 on identity-cache miss, i.e. at most once\nper \u003Csee cref=\u0022!:TaskTapAPI.Api.Authorization.DatabaseClaimsTransformation.CacheTtl\u0022 /\u003E\n(60s) per user \u2014 same best-effort-update pattern as\nDateTime? CustomerPortalUser.LastLoginAt in \u0060CustomerPortalController\u0060. Null\nmeans the user has never made an authenticated request since this column was added.",
+            "description": "UTC timestamp of this user\u0027s most recent authenticated request \u2014 a persisted column,\nunlike Guid? User.SquadraId. Written best-effort (fire-and-forget, logged not thrown)\nby \u0060DatabaseClaimsTransformation.LoadAsync\u0060 on identity-cache miss, i.e. at most once\nper \u003Csee cref=\u0022!:TaskTapAPI.Api.Authorization.DatabaseClaimsTransformation.CacheTtl\u0022 /\u003E\n(60s) per user \u2014 same best-effort-update pattern as\n\u003Csee cref=\u0022!:CustomerPortalUser.LastLoginAt\u0022 /\u003E in \u0060CustomerPortalController\u0060. Null\nmeans the user has never made an authenticated request since this column was added.",
             "format": "date-time"
           },
           "deletedAt": {

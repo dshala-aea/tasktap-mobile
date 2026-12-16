@@ -46,7 +46,7 @@ class QuickAction extends StatelessWidget {
                   // No shadow, same rule as AppButton: a static in-flow control, not an overlay,
                   // and a soft shadow is invisible outdoors — see app_button.dart's _shadows().
                 ),
-                child: Icon(icon, size: 20, color: Colors.white),
+                child: Icon(icon, size: 20, color: context.colors.brandOn),
               ),
               const SizedBox(height: 6),
               Text(

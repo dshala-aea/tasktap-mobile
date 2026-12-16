@@ -385,12 +385,12 @@ class _NavTab extends StatelessWidget {
       softWrap: false,
       textAlign: TextAlign.center,
       overflow: TextOverflow.visible,
-      style: const TextStyle(
+      style: TextStyle(
         fontFamily: 'Archivo',
         fontSize: 12,
         height: 1.0,
         fontWeight: FontWeight.w600,
-        color: Colors.white,
+        color: context.colors.brandOn,
       ),
     );
 
@@ -465,7 +465,7 @@ class _NavTab extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(item.icon, size: 18, color: Colors.white),
+                      Icon(item.icon, size: 18, color: context.colors.brandOn),
                       const SizedBox(height: 4),
 
                       // Never scaled down: `_buildBar`'s width allocation guarantees this slot is

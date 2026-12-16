@@ -55,7 +55,7 @@ class AppFab extends StatelessWidget {
                 ),
               ],
             ),
-            child: Icon(icon, size: 24, color: Colors.white),
+            child: Icon(icon, size: 24, color: context.colors.brandOn),
           ),
         ),
       ),
