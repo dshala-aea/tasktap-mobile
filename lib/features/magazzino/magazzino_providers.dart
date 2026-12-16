@@ -35,15 +35,96 @@ final materialiCatalogProvider =
 /// page alive behind the new one.
 final giacenzeProvider = FutureProvider.autoDispose
     .family<PagedResult<GiacenzaDto>, GiacenzeQuery>((ref, query) async {
-      if (!ref.watch(isOnlineProvider)) throw const MagazzinoOfflineException();
-      final client = ref.watch(magazzinoApiClientProvider);
-      return client.getGiacenze(
-        q: query.q,
-        magazzinoId: query.magazzinoId,
-        sottoScorta: query.soloSottoScorta ? true : null,
-        pageSize: query.pageSize,
-      );
+      if (ref.watch(isOnlineProvider)) {
+        final client = ref.watch(magazzinoApiClientProvider);
+        try {
+          return await client.getGiacenze(
+            q: query.q,
+            magazzinoId: query.magazzinoId,
+            sottoScorta: query.soloSottoScorta ? true : null,
+            pageSize: query.pageSize,
+          );
+        } catch (e) {
+          // A transport/server fault falls back to the last synced mirror; a 4xx (permission,
+          // validation) must surface, because the mirror would hide a real refusal.
+          if (!isTransportOrServerFault(e)) rethrow;
+        }
+      }
+      return _giacenzeFromMirror(ref, query);
     });
+
+/// Timestamp of the last stock payload applied to this device, for the offline "aggiornato alle
+/// HH:MM" label. Null when the device has never synced stock.
+final giacenzeMirrorSyncedAtProvider = FutureProvider.autoDispose<DateTime?>((ref) async {
+  final db = ref.watch(appDatabaseProvider);
+  final row = await (db.selectOnly(db.giacenze)
+        ..addColumns([db.giacenze.lastSyncedAt.max()])
+        ..limit(1))
+      .getSingleOrNull();
+  return row?.read(db.giacenze.lastSyncedAt.max());
+});
+
+Future<PagedResult<GiacenzaDto>> _giacenzeFromMirror(
+  Ref ref,
+  GiacenzeQuery query,
+) async {
+  final db = ref.watch(appDatabaseProvider);
+  var select = db.select(db.giacenze);
+  if (query.magazzinoId != null) {
+    select = select..where((g) => g.magazzinoId.equals(query.magazzinoId!));
+  }
+  if (query.soloSottoScorta) {
+    select = select
+      ..where(
+        (g) =>
+            g.stockMinimo.isNotNull() &
+            g.quantita.isSmallerThan(g.stockMinimo),
+      );
+  }
+  final rows = await (select
+        ..orderBy([
+          (g) => OrderingTerm.asc(g.materialeNome),
+          (g) => OrderingTerm.asc(g.magazzinoNome),
+        ]))
+      .get();
+
+  final q = query.q?.trim().toLowerCase();
+  final filtered = q == null || q.isEmpty
+      ? rows
+      : rows
+            .where(
+              (g) =>
+                  g.materialeNome.toLowerCase().contains(q) ||
+                  (g.materialeCodice?.toLowerCase().contains(q) ?? false) ||
+                  g.magazzinoNome.toLowerCase().contains(q),
+            )
+            .toList();
+
+  final page = filtered.take(query.pageSize).map((g) {
+    final min = g.stockMinimo;
+    return GiacenzaDto(
+      id: '${g.magazzinoId}:${g.materialeId}',
+      magazzinoId: g.magazzinoId,
+      materialeId: g.materialeId,
+      quantita: g.quantita,
+      sottoScorta: min != null && g.quantita < min,
+      magazzinoNome: g.magazzinoNome,
+      materialeNome: g.materialeNome,
+      unitOfMeasure: g.unitaDiMisura,
+      stockMinimo: min,
+    );
+  }).toList();
+
+  return PagedResult(
+    elementi: page,
+    pagina: 1,
+    dimensionePagina: query.pageSize,
+    totaleElementi: filtered.length,
+    totalePagine: filtered.isEmpty
+        ? 0
+        : (filtered.length + query.pageSize - 1) ~/ query.pageSize,
+  );
+}
 
 /// The arguments the giacenze list is keyed on.
 ///

@@ -92,6 +92,7 @@ class SyncService {
       await _replaceTicketMateriali(payload);
       await _upsertMaterialeBarcodes(payload.materialiBarcodes);
       if (payload.carriesMagazzini) await _replaceMagazzini(payload.magazzini);
+      if (payload.carriesGiacenze) await _replaceGiacenze(payload.giacenze);
       await _upsertCantieri(payload.cantieri);
       await _replaceCantiereCrewAssignments(payload);
       await _replaceColleagues(payload.colleagues);
@@ -743,6 +744,38 @@ class SyncService {
               tipo: w.tipo,
               assegnatoUserId: Value(w.assegnatoUserId),
               isActive: Value(w.isActive),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+
+  /// Replaces the stock mirror whole (EPIC 25 M0-8). An empty payload still clears: unlike the
+  /// reference mirrors, "no stock rows" is a real answer (all quantities moved out or the
+  /// warehouses were archived), and keeping stale quantities is the failure this mirror exists to
+  /// prevent. `lastSyncedAt` is the application instant, which is what the UI shows.
+  Future<void> _replaceGiacenze(List<SyncGiacenzaDto> list) async {
+    final syncedAt = DateTime.now().toUtc();
+
+    await db.transaction(() async {
+      await db.delete(db.giacenze).go();
+      if (list.isEmpty) return;
+      await db.batch(
+        (b) => b.insertAll(
+          db.giacenze,
+          list.map(
+            (g) => GiacenzeCompanion.insert(
+              magazzinoId: g.magazzinoId,
+              materialeId: g.materialeId,
+              magazzinoNome: g.magazzinoNome,
+              materialeNome: g.materialeNome,
+              materialeCodice: Value(g.materialeCodice),
+              quantita: g.quantita,
+              unitaDiMisura: Value(g.unitaDiMisura),
+              stockMinimo: Value(g.stockMinimo),
+              ultimoAggiornamento: Value(g.ultimoAggiornamento),
+              lastSyncedAt: syncedAt,
             ),
           ),
         ),

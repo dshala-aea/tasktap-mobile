@@ -41,6 +41,7 @@ import '../../features/ticket/ticket_providers.dart' show ticketWorklogsProvider
 import '../../presentation/providers/schedule_providers.dart' show ticketByIdProvider;
 import '../sync/connectivity_provider.dart';
 import '../sync/sync_service.dart' show syncProvider;
+import '../magazzino/stock_refresh_coordinator.dart' show stockRefreshCoordinatorProvider;
 import '../timbratura/work_log_refresh_coordinator.dart' show workLogRefreshCoordinatorProvider;
 import 'realtime_connection.dart';
 
@@ -94,6 +95,13 @@ void routeRealtimeEvent(ProviderContainer container, RealtimeEvent event) {
       // made here (harmless: reconcile is idempotent). Debounced ~1s so a burst of clock changes
       // is one refresh.
       container.read(workLogRefreshCoordinatorProvider).requestRefresh();
+      break;
+
+    case 'StockChanged':
+      // A movement committed anywhere in the tenant. Debounced into one giacenze/movimenti
+      // refresh plus a mirror sync; the event carries only warehouse/material ids, never the new
+      // quantity, so the endpoint stays authoritative.
+      container.read(stockRefreshCoordinatorProvider).requestRefresh();
       break;
   }
 }

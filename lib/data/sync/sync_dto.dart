@@ -28,6 +28,10 @@ class SyncResultDto {
   /// rapportino material line's source: without it, the furgone default and the "cambia magazzino"
   /// picker both needed a live call, and an offline line was saved with no provenance at all.
   final List<SyncMagazzinoDto> magazzini;
+
+  /// Stock rows for those warehouses (EPIC 25 M0-8). Re-sent whole; the device replaces its
+  /// mirror, and `lastSyncedAt` is stamped locally when applied.
+  final List<SyncGiacenzaDto> giacenze;
   final List<CantiereDto> cantieri;
 
   /// The crew of every cantiere [cantieri] carries this time — the complete set per cantiere, with
@@ -179,6 +183,7 @@ class SyncResultDto {
   /// an older backend would look like "every crew is empty" and the per-cantiere replace would wipe
   /// the mirror — the same trap [carriesMaintenanceTemplates] closes for the template catalogue.
   final bool carriesCantiereCrewAssignments;
+  final bool carriesGiacenze;
 
   /// False when the payload came from a backend that predates the ticket-history member. Only
   /// informational: history is upsert-only and pruned by the ticket manifest, so a missing member
@@ -276,6 +281,7 @@ class SyncResultDto {
     required this.materiali,
     this.materialiBarcodes = const [],
     this.magazzini = const [],
+    this.giacenze = const [],
     required this.cantieri,
     this.cantiereCrewAssignments = const [],
     required this.ticketStatuses,
@@ -318,6 +324,7 @@ class SyncResultDto {
     this.carriesMaintenanceTemplates = false,
     this.carriesTicketMateriali = false,
     this.carriesCantiereCrewAssignments = false,
+    this.carriesGiacenze = false,
     this.carriesTicketHistory = false,
     this.carriesMagazzini = false,
     this.carriesExtensionFieldDefinitions = false,
@@ -345,6 +352,7 @@ class SyncResultDto {
         MaterialeBarcodeDto.fromJson,
       ),
       magazzini: _list(j['magazzini'], SyncMagazzinoDto.fromJson),
+      giacenze: _list(j['giacenze'], SyncGiacenzaDto.fromJson),
       cantieri: _list(j['cantieri'], CantiereDto.fromJson),
       cantiereCrewAssignments: _list(
         j['cantiereCrewAssignments'],
@@ -414,6 +422,7 @@ class SyncResultDto {
       carriesAllegati: j.containsKey('allegati'),
       carriesTicketMateriali: j.containsKey('ticketMateriali'),
       carriesCantiereCrewAssignments: j.containsKey('cantiereCrewAssignments'),
+      carriesGiacenze: j.containsKey('giacenze'),
       carriesTicketHistory: j.containsKey('ticketHistory'),
       carriesCantiereWorkLogs: j.containsKey('cantiereWorkLogs'),
       carriesAbsenceRequests: j.containsKey('absenceRequests'),
@@ -1130,6 +1139,59 @@ class SyncMagazzinoDto {
     tipo: j['tipo'] as String? ?? 'Sede',
     assegnatoUserId: j['assegnatoUserId'] as String?,
     isActive: j['isActive'] as bool? ?? true,
+  );
+}
+
+/// One stock row (warehouse × material) for the offline mirror (EPIC 25 M0-8).
+///
+/// Names travel with the row so the Giacenze screen renders without a material lookup: an article
+/// archived since the last material sync is still in the mirror. `lastSyncedAt` is stamped by the
+/// client when the payload is applied.
+class SyncGiacenzaDto {
+  final String magazzinoId;
+  final String magazzinoNome;
+  final String materialeId;
+  final String materialeNome;
+  final String? materialeCodice;
+  final double quantita;
+  final String? unitaDiMisura;
+  final double? stockMinimo;
+  final DateTime? ultimoAggiornamento;
+
+  static const Set<String> wireKeys = {
+    'magazzinoId',
+    'magazzinoNome',
+    'materialeId',
+    'materialeNome',
+    'materialeCodice',
+    'quantita',
+    'unitaDiMisura',
+    'stockMinimo',
+    'ultimoAggiornamento',
+  };
+
+  const SyncGiacenzaDto({
+    required this.magazzinoId,
+    required this.magazzinoNome,
+    required this.materialeId,
+    required this.materialeNome,
+    this.materialeCodice,
+    required this.quantita,
+    this.unitaDiMisura,
+    this.stockMinimo,
+    this.ultimoAggiornamento,
+  });
+
+  factory SyncGiacenzaDto.fromJson(Map<String, dynamic> j) => SyncGiacenzaDto(
+    magazzinoId: j['magazzinoId'] as String,
+    magazzinoNome: j['magazzinoNome'] as String,
+    materialeId: j['materialeId'] as String,
+    materialeNome: j['materialeNome'] as String,
+    materialeCodice: j['materialeCodice'] as String?,
+    quantita: (j['quantita'] as num).toDouble(),
+    unitaDiMisura: j['unitaDiMisura'] as String?,
+    stockMinimo: (j['stockMinimo'] as num?)?.toDouble(),
+    ultimoAggiornamento: _dt(j['ultimoAggiornamento']),
   );
 }
 
