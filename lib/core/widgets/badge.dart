@@ -94,7 +94,7 @@ class AppChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = active ? context.colors.accent : context.colors.surface;
-    final fg = active ? Colors.white : context.colors.ink;
+    final fg = active ? context.colors.brandOn : context.colors.ink;
     final borderColor = active ? context.colors.accent : context.colors.borderMedium;
 
     const radius = AppRack.insetRadius;
