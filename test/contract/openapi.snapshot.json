@@ -4580,6 +4580,119 @@
         }
       }
     },
+    "/api/Commesse/{id}/consuntivo": {
+      "get": {
+        "tags": [
+          "Commesse"
+        ],
+        "summary": "Economics of one commessa: material and labour cost/revenue, margin, deviation, budget\nconsumption and the components that are not reliable. Costs and margin are commercially\nsensitive, so this needs \u0060commesse.costi.read\u0060 \u2014 held by Office/Admin, never a technician.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsuntivoCommessaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsuntivoCommessaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsuntivoCommessaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Commesse/indicatori": {
+      "get": {
+        "tags": [
+          "Commesse"
+        ],
+        "summary": "Margin / budget indicators for a page of commesse (at most 100 ids), for the list columns.\nSame permission as the consuntivo; unknown or foreign ids are simply omitted.",
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConsuntivoCommessaDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConsuntivoCommessaDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConsuntivoCommessaDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/Contracts": {
       "get": {
         "tags": [
@@ -20149,6 +20262,82 @@
         }
       }
     },
+    "/api/settings/staff-rates": {
+      "get": {
+        "tags": [
+          "StaffRateDefaults"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRateDefaultsResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRateDefaultsResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRateDefaultsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "StaffRateDefaults"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStaffRateDefaultsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStaffRateDefaultsRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStaffRateDefaultsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRateDefaultsResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRateDefaultsResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRateDefaultsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/webhooks/stripe": {
       "post": {
         "tags": [
@@ -33445,6 +33634,178 @@
         },
         "description": "ONE draft value the technician edited by hand (or one entry they removed). Strings on the wire.\nkind worker: id = the user id (required); property is hours or km (numbers) or vehicle (string).\nkind material: id = the catalogue material id, or none for a free-text material identified by name (one of the two is required); property is quantity (number) or unit (string).\nkind activity: name = the activity description, which is its identity (required); property is hours (number). Renaming an activity is a removal plus a new activity.\nkind control: id = the ticket control id (required); property is required and is stringValue (string), boolValue (bool), dateValue (ISO date string) or numberValue (number).\nkind materialiNotRequired: no id, name or property; value is a bool.\nProperty omitted (worker, material, activity) with no value means the technician accepted the entry as shown: ALL of its still-unconfirmed (planned or recorded) values are confirmed as they are. An edit that names a property confirms only that property (plus the entry\u0027s identity).\nremove = true removes the whole entry (no property, no value): the removal is itself confirmed and a later proposal for that entry is held, never re-added.\nname also labels a hand-added id-keyed entry when it is created."
       },
+      "ConsuntivoCommessaDto": {
+        "required": [
+          "commessaId",
+          "codice",
+          "stato",
+          "costoMateriali",
+          "ricavoMateriali",
+          "costoManodopera",
+          "ricavoManodopera",
+          "importo",
+          "budgetMateriali",
+          "budgetOre",
+          "margine",
+          "marginePercentuale",
+          "scostamentoImporto",
+          "percentualeBudgetMateriali",
+          "percentualeBudgetOre",
+          "oreConfermate",
+          "oreStimate",
+          "percentualeOreStimate",
+          "componentiEscluse"
+        ],
+        "type": "object",
+        "properties": {
+          "commessaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "codice": {
+            "type": "string"
+          },
+          "stato": {
+            "type": "string"
+          },
+          "costoMateriali": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "ricavoMateriali": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "costoManodopera": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "ricavoManodopera": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "budgetMateriali": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "budgetOre": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "margine": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "marginePercentuale": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "scostamentoImporto": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "percentualeBudgetMateriali": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "percentualeBudgetOre": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "oreConfermate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "oreStimate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "percentualeOreStimate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "componentiEscluse": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "Economic result of one commessa (EPIC 25 C-1)."
+      },
       "Contract": {
         "type": "object",
         "properties": {
@@ -46517,6 +46878,33 @@
         },
         "description": "Whether the staff-hours table prints each technician\u0027s hourly sell rate, as exposed over\n    the wire. \u0060ShowSellRate\u0060 is nullable on the wire: a client written before the DTO carried it\n    omits it, and FromDto reads that as the option\u0027s own default (\u0060true\u0060). There is no\n    hours-breakdown member \u2014 see \u0060StaffOptions\u0060 for why the split is gone rather than\n    defaulted off."
       },
+      "StaffRateDefaultsResponse": {
+        "required": [
+          "tariffaCostoDefault",
+          "tariffaVenditaDefault"
+        ],
+        "type": "object",
+        "properties": {
+          "tariffaCostoDefault": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "tariffaVenditaDefault": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "StartAiConversationRequest": {
         "type": "object",
         "properties": {
@@ -54032,6 +54420,33 @@
           }
         }
       },
+      "UpdateStaffRateDefaultsRequest": {
+        "required": [
+          "tariffaCostoDefault",
+          "tariffaVenditaDefault"
+        ],
+        "type": "object",
+        "properties": {
+          "tariffaCostoDefault": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "tariffaVenditaDefault": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "UpdateStrumentoRequest": {
         "required": [
           "name",
@@ -56555,6 +56970,9 @@
     },
     {
       "name": "Squadre"
+    },
+    {
+      "name": "StaffRateDefaults"
     },
     {
       "name": "StripeWebhook"
