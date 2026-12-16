@@ -9350,6 +9350,178 @@
         }
       }
     },
+    "/api/Magazzino/{id}/rettifica": {
+      "post": {
+        "tags": [
+          "Magazzino"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RettificaRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RettificaRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/RettificaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/Magazzino/{id}/rientro-commessa": {
+      "post": {
+        "tags": [
+          "Magazzino"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RientroCommessaRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RientroCommessaRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/RientroCommessaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/Magazzino/{id}/reso-fornitore": {
+      "post": {
+        "tags": [
+          "Magazzino"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResoFornitoreRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResoFornitoreRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ResoFornitoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/Magazzino/movimenti/{movimentoId}/storno": {
+      "post": {
+        "tags": [
+          "Magazzino"
+        ],
+        "parameters": [
+          {
+            "name": "movimentoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StornoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StornoRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/StornoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/maintenance-templates": {
       "get": {
         "tags": [
@@ -38891,33 +39063,6 @@
             "description": "Customer-facing sale price in EUR.",
             "format": "double"
           },
-          "ultimoPrezzoAcquisto": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "Most recent priced load for this article (EPIC 25).",
-            "format": "double"
-          },
-          "costoMedio": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "Cached movement-derived average cost; the ledger remains authoritative.",
-            "format": "double"
-          },
-          "costoMedioAggiornatoIl": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
           "aliquotaIVA": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
@@ -40058,6 +40203,10 @@
             "format": "double"
           }
         }
+      },
+      "MotivoRettificaEnum": {
+        "type": "integer",
+        "description": "Why a stock adjustment was made (EPIC 25 M5-1); always required on a Rettifica."
       },
       "MovimentoDto": {
         "required": [
@@ -44289,6 +44438,74 @@
           }
         }
       },
+      "ResoFornitoreRequest": {
+        "required": [
+          "materialeId",
+          "quantita",
+          "documentoOrigineId",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "materialeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantita": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "documentoOrigineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RettificaRequest": {
+        "required": [
+          "materialeId",
+          "quantita",
+          "motivo",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "materialeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantita": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "motivo": {
+            "$ref": "#/components/schemas/MotivoRettificaEnum"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ReverseScanRequest": {
         "required": [
           "scannedUserQrToken",
@@ -44335,6 +44552,47 @@
           }
         },
         "description": "Request for removing the customer\u0027s signature from a Bozza (EPIC 23)."
+      },
+      "RientroCommessaRequest": {
+        "required": [
+          "materialeId",
+          "commessaId",
+          "quantita",
+          "scaricoId",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "materialeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "commessaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantita": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "scaricoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "RolePermissionDto": {
         "required": [
@@ -46481,6 +46739,20 @@
           }
         },
         "description": "Request model for starting work (clock in). Moved from \u0060WorkLogController\u0060 \u2014\nthe Api layer references this type directly (it already depends on Application)."
+      },
+      "StornoRequest": {
+        "required": [
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "StringSegment": {
         "type": "object",
