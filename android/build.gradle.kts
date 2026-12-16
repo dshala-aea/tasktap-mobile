@@ -1,6 +1,10 @@
 allprojects {
     repositories {
         google()
+        // Canonical Maven Central host. `mavenCentral()` resolves through
+        // repo.maven.apache.org, which rate-limits shared CI IPs with HTTP 429; repo1
+        // serves the same artifacts on a host that does not share that limiter.
+        maven("https://repo1.maven.org/maven2")
         mavenCentral()
     }
 }

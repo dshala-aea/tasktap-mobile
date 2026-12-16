@@ -12,6 +12,8 @@ pluginManagement {
 
     repositories {
         google()
+        // See android/build.gradle.kts: repo1 avoids the Maven Central host that 429s shared CI.
+        maven("https://repo1.maven.org/maven2")
         mavenCentral()
         gradlePluginPortal()
     }
