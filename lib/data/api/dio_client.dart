@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/app_info_provider.dart';
 import '../../core/config/env.dart';
+import '../../core/diagnostics/app_log.dart';
 import '../../core/widgets/limit_upsell_sheet.dart';
 import '../../core/update/update_required_state.dart';
 import '../../domain/auth/auth_failure.dart';
@@ -83,6 +84,13 @@ final dioProvider = Provider<Dio>((ref) {
   dio.interceptors.add(
     InterceptorsWrapper(
       onError: (error, handler) {
+        // Status/path only: no headers (bearer token) and no bodies (customer data).
+        AppLog.error(
+          'http',
+          '${error.requestOptions.method} ${error.requestOptions.uri.path} → '
+          '${error.response?.statusCode ?? error.type.name}',
+          error.message,
+        );
         maybeShowLimitUpsell(error.response?.data);
         handler.next(error);
       },

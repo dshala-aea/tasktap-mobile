@@ -1,12 +1,15 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
+import 'dart:ui' show PlatformDispatcher;
+
 import 'firebase_options.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'l10n/app_localizations.dart';
+import 'core/diagnostics/app_log.dart';
 import 'core/location/location_service.dart';
 import 'core/security/biometric_lock.dart';
 import 'data/sync/sync_service.dart';
@@ -128,6 +131,19 @@ Future<void> initializePush({
 /// Extracted so it can be called both from inside the Sentry [appRunner]
 /// callback and from the no-DSN code path.
 Future<void> runTaskTapApp() async {
+  // Record uncaught framework errors in the on-device diagnostics log, then keep whatever
+  // handler was installed (Sentry, or Flutter's default presenter).
+  final previousFlutterOnError = FlutterError.onError;
+  FlutterError.onError = (details) {
+    AppLog.error('flutter', details.exceptionAsString(), details.stack);
+    previousFlutterOnError?.call(details);
+  };
+  final previousPlatformOnError = PlatformDispatcher.instance.onError;
+  PlatformDispatcher.instance.onError = (error, stack) {
+    AppLog.error('platform', 'uncaught error', error);
+    return previousPlatformOnError?.call(error, stack) ?? false;
+  };
+
   // ── Firebase ────────────────────────────────────────────────────────────────
   //
   // Firebase is initialised FIRST so that FirebaseMessaging can be used

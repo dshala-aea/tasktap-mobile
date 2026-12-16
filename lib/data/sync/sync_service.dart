@@ -3,10 +3,11 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+import '../../core/diagnostics/app_log.dart';
 import '../../core/time/business_time.dart' show formatDateOnly;
 import '../api/dio_client.dart';
 import '../attachments/attachment_content_cache.dart'
@@ -1793,7 +1794,9 @@ class SyncNotifier extends StateNotifier<SyncState> {
           }),
         );
       }
-    } catch (e) {
+    } catch (e, st) {
+      AppLog.error('sync', 'performSync failed', e);
+      if (kDebugMode) debugPrint('$st');
       state = state.copyWith(
         status: SyncStatus.error,
         errorMessage: e.toString(),

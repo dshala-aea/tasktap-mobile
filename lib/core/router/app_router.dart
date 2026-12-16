@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../widgets/widgets.dart';
 import '../../features/altro/altro_hub_screen.dart';
 import '../../features/altro/i_miei_dati_screen.dart';
+import '../../features/altro/diagnostica_screen.dart';
 import '../../features/altro/impostazioni_screen.dart';
 import '../../features/altro/notifica_detail_screen.dart';
 import '../../features/altro/notifiche_screen.dart';
@@ -172,6 +173,7 @@ abstract final class AppRoutes {
   static const String altro = '/altro';
   static const String altroRapportini = '/altro/rapportini';
   static const String altroImpostazioni = '/altro/impostazioni';
+  static const String altroDiagnostica = '/altro/impostazioni/diagnostica';
   static const String altroNotifiche = '/altro/notifiche';
 
   /// One notification's own page, for the taps that have no entity to open.
@@ -853,6 +855,12 @@ GoRouter buildRouter(WidgetRef ref) {
                   GoRoute(
                     path: 'impostazioni',
                     builder: (context, state) => const ImpostazioniScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'diagnostica',
+                        builder: (context, state) => const DiagnosticaScreen(),
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'notifiche',
