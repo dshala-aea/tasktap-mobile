@@ -332,6 +332,12 @@ class ImpostazioniScreen extends ConsumerWidget {
                     subtitle: 'Timbrature in attesa o rifiutate: rivedi, elimina, riprova',
                     onTap: () => context.push(AppRoutes.altroCodaSync),
                   ),
+                  _LinkRow(
+                    icon: LucideIcons.fileText,
+                    title: 'Diagnostica',
+                    subtitle: 'Log dell\'app da copiare o condividere per segnalare un problema',
+                    onTap: () => context.push(AppRoutes.altroDiagnostica),
+                  ),
                   _LogoutSettingRow(ref: ref),
                 ],
               ),
