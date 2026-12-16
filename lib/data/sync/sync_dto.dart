@@ -1,5 +1,6 @@
 // Dart DTOs for the MobileUserSyncResult payload.
 // These mirror the C# entities serialised as JSON from GET /api/sync/mobile.
+import '../../core/diagnostics/app_log.dart';
 import '../../core/time/business_time.dart'
     show parseDateOnly, parseDateOnlyOrThrow;
 import '../../core/time/work_time.dart' show parseTimeSpan;
@@ -2867,5 +2868,18 @@ double? _dbl(dynamic v) {
 
 List<T> _list<T>(dynamic v, T Function(Map<String, dynamic>) fromJson) {
   if (v == null) return [];
-  return (v as List).map((e) => fromJson(e as Map<String, dynamic>)).toList();
+  final out = <T>[];
+  for (final e in (v as List)) {
+    try {
+      out.add(fromJson(e as Map<String, dynamic>));
+    } catch (error, stack) {
+      // One malformed row must not abort the whole payload: a single null where the DTO expects a
+      // string used to fail every device's sync with only "type 'Null' is not a subtype of
+      // 'String'" and no clue which row. Keep the rest, and record the key set (names only, never
+      // values) so the offending DTO is identifiable from the Diagnostics screen.
+      final keys = e is Map ? e.keys.join(',') : e.runtimeType.toString();
+      AppLog.error('sync', 'skipped malformed row (keys: $keys)', error, stack);
+    }
+  }
+  return out;
 }
