@@ -97,7 +97,7 @@ void main() {
     'SyncCommessaDto': CommessaSyncDto.wireKeys,
     'SyncProdottoAssistenzaDto': ProdottoAssistenzaSyncDto.wireKeys,
     'SyncAgentDto': AgentSyncDto.wireKeys,
-    'CustomerContact': CustomerContactDto.wireKeys,
+    'CustomerContactSnapshot': CustomerContactDto.wireKeys,
     'SyncMaintenanceTemplateDto': SyncMaintenanceTemplateDto.wireKeys,
     // The sync-v2 additions: the authoritative scope object and the barcode collection the
     // offline scan resolves through.
