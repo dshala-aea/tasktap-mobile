@@ -31,6 +31,34 @@ class DdtCropPixels {
 /// Refuse to decode absurdly large files even before trying: a DDT page is capped at 10 MB.
 const int kDdtCropDecodeMaxBytes = 15 * 1024 * 1024;
 
+/// Decompression-bomb bounds. A compressed page of a few KB can declare massive dimensions, so
+/// the byte size alone is not a safe decode bound.
+const int kDdtCropMaxDimension = 16000;
+const int kDdtCropMaxPixels = 40000000;
+
+/// Whether header dimensions are plausible for a phone-photographed DDT page.
+bool ddtImageDimensionsAllowed(int width, int height) {
+  if (width <= 0 || height <= 0) return false;
+  if (width > kDdtCropMaxDimension || height > kDdtCropMaxDimension) return false;
+  // Safe from int overflow because both sides are already <= 16000 (max product 256M).
+  return width * height <= kDdtCropMaxPixels;
+}
+
+/// Reads the image header dimensions without decoding pixels. Returns null when the bytes are not
+/// a decodable image, the header is unreadable, or the dimensions exceed the crop pixel bound.
+({int width, int height})? ddtImageHeaderDimensions(Uint8List bytes) {
+  try {
+    final decoder = img.findDecoderForData(bytes);
+    if (decoder == null) return null;
+    final info = decoder.startDecode(bytes);
+    if (info == null) return null;
+    if (!ddtImageDimensionsAllowed(info.width, info.height)) return null;
+    return (width: info.width, height: info.height);
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Converts a normalized crop rect (0..1, relative to the displayed image) into a clamped pixel
 /// rect for [cropDdtImageBytes]. Kept pure so the geometry is testable without files.
 DdtCropPixels ddtCropPixelsForNormalizedRect({
@@ -53,18 +81,23 @@ DdtCropPixels ddtCropPixelsForNormalizedRect({
 
 img.Image? _tryDecodeBaked(Uint8List bytes) {
   try {
+    // Validate the header dimensions BEFORE decodeImage so a tiny compressed bomb (e.g. a PNG
+    // declaring 50000x50000) is rejected without allocating pixel buffers.
+    if (ddtImageHeaderDimensions(bytes) == null) return null;
     final decoded = img.decodeImage(bytes);
     if (decoded == null) return null;
+    if (!ddtImageDimensionsAllowed(decoded.width, decoded.height)) return null;
     // The picker preview (`Image.file`) honours EXIF orientation, while raw pixel space does not.
     // Bake orientation into the pixels first so measuring and cropping happen in the same
     // coordinate system the technician sees, and drop the EXIF (including orientation) so the
     // re-encoded JPEG cannot rotate a second time in another viewer.
     final baked = img.bakeOrientation(decoded);
+    if (!ddtImageDimensionsAllowed(baked.width, baked.height)) return null;
     baked.exif = img.ExifData();
     return baked;
   } catch (_) {
-    // Some format probes in the image package throw (e.g. RangeError) instead of returning null
-    // for short unknown byte sequences; treat any failure as "undecodable".
+    // Any decode/allocation/format-probe failure (including short unknown byte sequences that
+    // throw RangeError) is reported as "undecodable" — never allowed to crash the caller.
     return null;
   }
 }
@@ -78,12 +111,20 @@ Future<DdtCropPixels?> readDdtImageSize(String path) async {
   } catch (_) {
     return null;
   }
-  return Isolate.run(() async {
-    final bytes = await File(path).readAsBytes();
-    final decoded = _tryDecodeBaked(bytes);
-    if (decoded == null) return null;
-    return DdtCropPixels(x: 0, y: 0, width: decoded.width, height: decoded.height);
-  });
+  try {
+    return await Isolate.run(() async {
+      try {
+        final bytes = await File(path).readAsBytes();
+        final decoded = _tryDecodeBaked(bytes);
+        if (decoded == null) return null;
+        return DdtCropPixels(x: 0, y: 0, width: decoded.width, height: decoded.height);
+      } catch (_) {
+        return null;
+      }
+    });
+  } catch (_) {
+    return null;
+  }
 }
 
 /// Crops [bytes] to the given pixel rect (in EXIF-baked coordinates) and returns JPEG bytes
@@ -135,19 +176,24 @@ Future<Uint8List?> cropDdtImageFileInIsolate(
   } catch (_) {
     return null;
   }
-  return Isolate.run(() async {
-    final bytes = await File(path).readAsBytes();
-    try {
-      return cropDdtImageBytes(
-        bytes,
-        x: x,
-        y: y,
-        width: width,
-        height: height,
-        jpegQuality: jpegQuality,
-      );
-    } on DdtCropUnsupportedException {
-      return null;
-    }
-  });
+  try {
+    return await Isolate.run(() async {
+      try {
+        final bytes = await File(path).readAsBytes();
+        return cropDdtImageBytes(
+          bytes,
+          x: x,
+          y: y,
+          width: width,
+          height: height,
+          jpegQuality: jpegQuality,
+        );
+      } catch (_) {
+        // Unsupported, too large, out-of-memory or any decode failure: fall back to plain page.
+        return null;
+      }
+    });
+  } catch (_) {
+    return null;
+  }
 }

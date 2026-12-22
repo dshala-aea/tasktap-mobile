@@ -6,6 +6,43 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:tasktap_mobile/features/magazzino/ddt/ddt_image_crop.dart';
 
+int _crc32(List<int> bytes) {
+  var crc = 0xffffffff;
+  for (final b in bytes) {
+    crc ^= b;
+    for (var i = 0; i < 8; i++) {
+      crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320 : crc >> 1;
+    }
+  }
+  return crc ^ 0xffffffff;
+}
+
+void _u32(BytesBuilder out, int v) {
+  out.add([(v >> 24) & 0xFF, (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF]);
+}
+
+/// A tiny PNG whose IHDR claims [width] x [height] with no pixel data at all.
+Uint8List _pngBomb(int width, int height) {
+  final sig = [137, 80, 78, 71, 13, 10, 26, 10];
+  final ihdr = BytesBuilder()
+    ..add('IHDR'.codeUnits)
+    ..add([(width >> 24) & 0xFF, (width >> 16) & 0xFF, (width >> 8) & 0xFF, width & 0xFF])
+    ..add([(height >> 24) & 0xFF, (height >> 16) & 0xFF, (height >> 8) & 0xFF, height & 0xFF])
+    ..add([8, 2, 0, 0, 0]); // bit depth, RGB, compression, filter, interlace
+  final ihdrBytes = ihdr.toBytes();
+  final out = BytesBuilder()
+    ..add(sig)
+    ..add([0, 0, 0, 13]) // IHDR length
+    ..add(ihdrBytes);
+  _u32(out, _crc32(ihdrBytes));
+  final iend = 'IEND'.codeUnits;
+  out
+    ..add([0, 0, 0, 0])
+    ..add(iend);
+  _u32(out, _crc32(iend));
+  return out.toBytes();
+}
+
 void main() {
   test('ddtCropPixelsForNormalizedRect maps and clamps to pixel bounds', () {
     final px = ddtCropPixelsForNormalizedRect(
@@ -91,5 +128,46 @@ void main() {
       ),
       throwsA(isA<DdtCropUnsupportedException>()),
     );
+  });
+
+  test('pixel bound rejects huge headers, extreme sides and zero dimensions', () {
+    expect(ddtImageDimensionsAllowed(16000, 16000), isFalse); // 256M pixels
+    expect(ddtImageDimensionsAllowed(8000, 5000), isTrue); // exactly 40M
+    expect(ddtImageDimensionsAllowed(8000, 5001), isFalse);
+    expect(ddtImageDimensionsAllowed(16001, 10), isFalse);
+    expect(ddtImageDimensionsAllowed(0, 10), isFalse);
+    expect(ddtImageDimensionsAllowed(10, -1), isFalse);
+  });
+
+  test('a tiny PNG header claiming 50000x50000 is rejected without pixel decode', () async {
+    final bomb = _pngBomb(50000, 50000);
+    expect(bomb.length, lessThan(64)); // compressed-free tiny header
+    expect(img.findDecoderForData(bomb), isA<img.PngDecoder>());
+    expect(ddtImageHeaderDimensions(bomb), isNull);
+
+    expect(
+      () => cropDdtImageBytes(bomb, x: 0, y: 0, width: 10, height: 10),
+      throwsA(isA<DdtCropUnsupportedException>()),
+    );
+
+    final tmp = await Directory.systemTemp.createTemp('ddt-crop-bomb');
+    addTearDown(() async {
+      if (await tmp.exists()) await tmp.delete(recursive: true);
+    });
+    final file = File('${tmp.path}/bomb.png')..writeAsBytesSync(bomb);
+    expect(await readDdtImageSize(file.path), isNull);
+    expect(
+      await cropDdtImageFileInIsolate(file.path, x: 0, y: 0, width: 10, height: 10),
+      isNull,
+    );
+  });
+
+  test('side length above 16000 is rejected while a normal header passes', () {
+    expect(ddtImageHeaderDimensions(_pngBomb(16001, 10)), isNull);
+    expect(ddtImageHeaderDimensions(_pngBomb(8000, 6000)), isNull);
+    final ok = ddtImageHeaderDimensions(_pngBomb(40, 20));
+    expect(ok, isNotNull);
+    expect(ok!.width, 40);
+    expect(ok.height, 20);
   });
 }
