@@ -66447,6 +66447,13 @@
             ],
             "description": "When false, TicketWorkLog/CantiereWorkLog entries auto-approve on close. When true, they\nkeep the manual Draft -\u0026gt; Submitted -\u0026gt; Approved/Rejected workflow."
           },
+          "erpIntegrationEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "When true, ERP integration (Onda connections, sync/export, ERP pages) is enabled for this\ntenant. Null/absent leaves the current value unchanged."
+          },
           "analyticsDigestEnabled": {
             "type": [
               "null",
