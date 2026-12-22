@@ -7209,6 +7209,93 @@
         }
       }
     },
+    "/api/documenti/catena": {
+      "get": {
+        "tags": [
+          "Documenti"
+        ],
+        "summary": "The chain of documents connected to \u0060tipo\u0060 (\u0060ordine\u0060, \u0060ddt\u0060 or \u0060fattura\u0060) \u0060id\u0060. A\nsection the caller may not read is empty (orders: supplier order read; DDTs and receipts: DDT read; invoices:\nreceived-invoice read). 404 when the starting document is missing or its type is not readable.",
+        "parameters": [
+          {
+            "name": "tipo",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentiCatena"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentiCatena"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentiCatena"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/Documents/generate/excel": {
       "post": {
         "tags": [
@@ -40895,6 +40982,10 @@
             "items": {
               "$ref": "#/components/schemas/ConfermaDdtRigaRequest"
             }
+          },
+          "senzaOrdine": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -45413,6 +45504,108 @@
           }
         }
       },
+      "DocumentiCatena": {
+        "required": [
+          "ordini",
+          "ddt",
+          "ricezioni",
+          "fatture"
+        ],
+        "type": "object",
+        "properties": {
+          "ordini": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentoCatenaItem"
+            }
+          },
+          "ddt": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentoCatenaItem"
+            }
+          },
+          "ricezioni": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentoCatenaRicezione"
+            }
+          },
+          "fatture": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentoCatenaItem"
+            }
+          }
+        }
+      },
+      "DocumentoCatenaItem": {
+        "required": [
+          "id",
+          "numero",
+          "stato",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "numero": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stato": {
+            "type": "string"
+          },
+          "data": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        },
+        "description": "One document of the chain; no prices or amounts, by design."
+      },
+      "DocumentoCatenaRicezione": {
+        "required": [
+          "id",
+          "numero",
+          "data",
+          "ordineId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "numero": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "ordineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "DocumentType": {
         "type": "integer"
       },
@@ -47043,7 +47236,8 @@
           "createdAt",
           "allegato",
           "righe",
-          "riconciliazioni"
+          "riconciliazioni",
+          "riferimenti"
         ],
         "type": "object",
         "properties": {
@@ -47167,6 +47361,9 @@
             "items": {
               "$ref": "#/components/schemas/FatturaRicevutaRiconciliazioneDto"
             }
+          },
+          "riferimenti": {
+            "$ref": "#/components/schemas/FatturaRiferimentiDto"
           }
         }
       },
@@ -47388,7 +47585,9 @@
           "numeroDocumento",
           "dataDocumento",
           "fornitoreId",
-          "righe"
+          "righe",
+          "suggerito",
+          "motivoSuggerimento"
         ],
         "type": "object",
         "properties": {
@@ -47421,6 +47620,15 @@
             "items": {
               "$ref": "#/components/schemas/FatturaRiconciliazioneCandidatoRigaDto"
             }
+          },
+          "suggerito": {
+            "type": "boolean"
+          },
+          "motivoSuggerimento": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -47699,7 +47907,8 @@
           "costoNettoUnitario",
           "nonMagazzino",
           "stato",
-          "movimentoIds"
+          "movimentoIds",
+          "ddtCitati"
         ],
         "type": "object",
         "properties": {
@@ -47811,6 +48020,68 @@
             "items": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          "ddtCitati": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "FatturaRiferimentiDto": {
+        "required": [
+          "ordini",
+          "ddt"
+        ],
+        "type": "object",
+        "properties": {
+          "ordini": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FatturaRiferimentoDto"
+            }
+          },
+          "ddt": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FatturaRiferimentoDto"
+            }
+          }
+        },
+        "description": "Orders and delivery notes the document cites. An empty \u0060righe\u0060 means every line."
+      },
+      "FatturaRiferimentoDto": {
+        "required": [
+          "numero",
+          "data",
+          "righe"
+        ],
+        "type": "object",
+        "properties": {
+          "numero": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "righe": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
             }
           }
         }
@@ -70834,6 +71105,9 @@
     },
     {
       "name": "Devices"
+    },
+    {
+      "name": "Documenti"
     },
     {
       "name": "Documents"
