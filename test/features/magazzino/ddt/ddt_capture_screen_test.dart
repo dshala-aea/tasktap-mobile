@@ -10,9 +10,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tasktap_mobile/core/files/capture_store.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/magazzino/ddt_api_client.dart';
+import 'package:tasktap_mobile/data/magazzino/ddt_ordini_cache.dart';
 import 'package:tasktap_mobile/data/magazzino/ddt_upload_queue_watcher.dart'
     show ddtUploadQueueProvider;
 import 'package:tasktap_mobile/data/magazzino/magazzino_api_client.dart';
@@ -22,6 +24,7 @@ import 'package:tasktap_mobile/features/magazzino/ddt/ddt_capture_picker.dart';
 import 'package:tasktap_mobile/features/magazzino/ddt/ddt_capture_screen.dart';
 import 'package:tasktap_mobile/features/magazzino/ddt/ddt_providers.dart';
 import 'package:tasktap_mobile/features/magazzino/magazzino_providers.dart';
+import 'package:tasktap_mobile/l10n/app_localizations.dart';
 
 class _FakeCapturePicker extends DdtCapturePicker {
   List<XFile> camera = const [];
@@ -40,6 +43,21 @@ class _FakeDdtApiClient extends DdtApiClient {
 
   final List<({String clientId, String? numeroDocumento, DateTime? dataDocumento, int files})>
   calls = [];
+  final List<({String magazzinoId, String? fornitoreId, String? ordineFornitoreId})> refs = [];
+
+  /// What the lookup answers; null = the request fails.
+  List<DdtOrdineApertoDto>? ordini = const [];
+  final List<String?> ordiniQueries = [];
+  Object? uploadFailureOnce;
+
+  @override
+  Future<List<DdtOrdineApertoDto>> getOrdiniAperti({String? q, int take = kDdtOrdiniTake}) async {
+    ordiniQueries.add(q);
+    final answer = ordini;
+    if (answer == null) throw StateError('no network');
+    if (q == null) return answer;
+    return answer.where((o) => o.numero.contains(q)).toList();
+  }
 
   @override
   Future<DdtIngressoDto> uploadDdt({
@@ -51,6 +69,16 @@ class _FakeDdtApiClient extends DdtApiClient {
     DateTime? dataDocumento,
     required List<DdtUploadFile> files,
   }) async {
+    refs.add((
+      magazzinoId: magazzinoId,
+      fornitoreId: fornitoreId,
+      ordineFornitoreId: ordineFornitoreId,
+    ));
+    final failure = uploadFailureOnce;
+    if (failure != null) {
+      uploadFailureOnce = null;
+      throw failure;
+    }
     calls.add((
       clientId: clientId,
       numeroDocumento: numeroDocumento,
@@ -78,6 +106,7 @@ void main() {
   late _FakeCapturePicker picker;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     db = AppDatabase(NativeDatabase.memory());
     tmp = await Directory.systemTemp.createTemp('ddt-capture-test');
     store = CaptureStore(Directory('${tmp.path}/captures'));
@@ -155,11 +184,15 @@ void main() {
               tipo: 'Sede',
               isActive: true,
             ),
+            MagazzinoDto(id: 'm2', nome: 'Deposito Roma', tipo: 'Sede', isActive: true),
           ],
         ),
         ddtFornitoriProvider.overrideWith((ref) async => const []),
       ],
       child: MaterialApp(
+        locale: const Locale('it'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Builder(
           builder: (ctx) => Scaffold(
             body: Center(
@@ -336,5 +369,182 @@ void main() {
     addTearDown(container.dispose);
     final queue = container.read(ddtUploadQueueProvider);
     expect(queue, isNotNull);
+  });
+
+  const ordineRoma = DdtOrdineApertoDto(
+    id: 'o1',
+    numero: 'OA-7',
+    fornitoreId: 'f1',
+    fornitore: 'Ricambi Nord Srl',
+    dataOrdine: '2026-12-01',
+    magazzinoDestinazioneId: 'm2',
+  );
+  const ordineSenzaSede = DdtOrdineApertoDto(
+    id: 'o2',
+    numero: 'OA-8',
+    fornitoreId: 'f2',
+    fornitore: 'Elettro Sud',
+  );
+
+  Future<void> openOrdini(WidgetTester tester) async {
+    await tester.ensureVisible(find.byKey(const Key('ddtOrdinePicker')));
+    await tester.tap(find.byKey(const Key('ddtOrdinePicker')));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> chooseOrdine(WidgetTester tester, String id) async {
+    await openOrdini(tester);
+    await tester.tap(find.byKey(ValueKey('ddt-ordine-$id')));
+    await tester.pumpAndSettle();
+  }
+
+  /// The warehouse the dropdown actually shows, not just the one that would be sent.
+  String? shownMagazzino(WidgetTester tester) => tester
+      .state<FormFieldState<String>>(find.byKey(const Key('ddtMagazzinoPicker')))
+      .value;
+
+  testWidgets('no order by default: the upload carries none', (tester) async {
+    api.ordini = [ordineRoma];
+    picker.camera = [writeShot('p1.jpg')];
+    await openScreen(tester, online: true);
+
+    expect(find.text('Nessun ordine'), findsOneWidget);
+    await tapAndSettle(tester, find.text('Fotocamera'));
+    await chooseMagazzino(tester);
+    await tapAndSettle(tester, find.text('Carica DDT'));
+
+    expect(api.refs.single.ordineFornitoreId, isNull);
+    expect(api.refs.single.fornitoreId, isNull);
+    await closeToasts(tester);
+  });
+
+  testWidgets('choosing an order preselects its warehouse and sends the order, no supplier', (
+    tester,
+  ) async {
+    api.ordini = [ordineRoma, ordineSenzaSede];
+    picker.camera = [writeShot('p1.jpg')];
+    await openScreen(tester, online: true);
+    await tapAndSettle(tester, find.text('Fotocamera'));
+
+    await chooseOrdine(tester, 'o1');
+    expect(shownMagazzino(tester), 'm2');
+    expect(find.byKey(const Key('ddtFornitoreDaOrdine')), findsOneWidget);
+    expect(find.text('Ricambi Nord Srl'), findsOneWidget);
+
+    // Another order without a destination takes the automatic choice back.
+    await chooseOrdine(tester, 'o2');
+    expect(shownMagazzino(tester), isNull);
+    await chooseOrdine(tester, 'o1');
+    expect(shownMagazzino(tester), 'm2');
+
+    await tapAndSettle(tester, find.text('Carica DDT'));
+    expect(api.refs.single, (magazzinoId: 'm2', fornitoreId: null, ordineFornitoreId: 'o1'));
+    await closeToasts(tester);
+  });
+
+  testWidgets('a warehouse chosen by hand is not overridden; the order can be removed', (
+    tester,
+  ) async {
+    api.ordini = [ordineRoma];
+    picker.camera = [writeShot('p1.jpg')];
+    await openScreen(tester, online: true);
+    await tapAndSettle(tester, find.text('Fotocamera'));
+    await chooseMagazzino(tester);
+
+    await chooseOrdine(tester, 'o1');
+    expect(shownMagazzino(tester), 'm1');
+
+    await openOrdini(tester);
+    await tester.tap(find.byKey(const Key('ddtOrdineNessuno')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ddtFornitoreDaOrdine')), findsNothing);
+
+    await tapAndSettle(tester, find.text('Carica DDT'));
+    expect(api.refs.single, (magazzinoId: 'm1', fornitoreId: null, ordineFornitoreId: null));
+    await closeToasts(tester);
+  });
+
+  testWidgets('search asks the server, and only the unfiltered list is cached', (tester) async {
+    api.ordini = [ordineRoma, ordineSenzaSede];
+    await openScreen(tester, online: true);
+    await settleIo(tester);
+    await openOrdini(tester);
+
+    await tester.enterText(find.byKey(const Key('ddtOrdineSearch')), 'OA-8');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+
+    expect(api.ordiniQueries, [null, 'OA-8']);
+    expect(find.byKey(const ValueKey('ddt-ordine-o2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ddt-ordine-o1')), findsNothing);
+    final cached = await tester.runAsync(() => DdtOrdiniApertiCache().read());
+    expect(cached!.map((o) => o.id), ['o1', 'o2']);
+    await closeToasts(tester);
+  });
+
+  testWidgets('offline: the cached list is searchable and the order is queued', (tester) async {
+    await DdtOrdiniApertiCache().write([ordineRoma, ordineSenzaSede]);
+    picker.camera = [writeShot('p1.jpg')];
+    await openScreen(tester, online: false);
+    await tapAndSettle(tester, find.text('Fotocamera'));
+
+    await openOrdini(tester);
+    await tester.enterText(find.byKey(const Key('ddtOrdineSearch')), 'ricambi');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ddt-ordine-o2')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('ddt-ordine-o1')));
+    await tester.pumpAndSettle();
+
+    await tapAndSettle(tester, find.text('Carica DDT'));
+
+    expect(api.ordiniQueries, isEmpty);
+    final row = (await tester.runAsync(() => db.select(db.pendingDdtUploads).get()))!.single;
+    expect(row.ordineFornitoreId, 'o1');
+    expect(row.fornitoreId, isNull);
+    expect(row.magazzinoId, 'm2');
+    await closeToasts(tester);
+  });
+
+  testWidgets('a failing lookup keeps the cache and never blocks the capture', (tester) async {
+    await DdtOrdiniApertiCache().write([ordineRoma]);
+    api.ordini = null;
+    picker.camera = [writeShot('p1.jpg')];
+    await openScreen(tester, online: true);
+    await tapAndSettle(tester, find.text('Fotocamera'));
+
+    await openOrdini(tester);
+    expect(find.byKey(const ValueKey('ddt-ordine-o1')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('ddtOrdineNessuno')));
+    await tester.pumpAndSettle();
+    await chooseMagazzino(tester);
+    await tapAndSettle(tester, find.text('Carica DDT'));
+
+    expect(api.calls, hasLength(1));
+    await closeToasts(tester);
+  });
+
+  testWidgets('an order closed meanwhile is dropped and the user is told', (tester) async {
+    api.ordini = [ordineRoma];
+    api.uploadFailureOnce = DioException(
+      requestOptions: RequestOptions(path: '/api/ddt-ingressi'),
+      type: DioExceptionType.badResponse,
+      response: Response(
+        requestOptions: RequestOptions(path: '/api/ddt-ingressi'),
+        statusCode: 409,
+        data: {'code': 'ordine_not_receivable'},
+      ),
+    );
+    picker.camera = [writeShot('p1.jpg')];
+    await openScreen(tester, online: true);
+    await tapAndSettle(tester, find.text('Fotocamera'));
+    await chooseOrdine(tester, 'o1');
+    await tapAndSettle(tester, find.text('Carica DDT'));
+
+    expect(api.refs.map((r) => r.ordineFornitoreId), ['o1', null]);
+    expect(
+      find.text("L'ordine scelto è stato chiuso: il DDT viene inviato senza ordine."),
+      findsOneWidget,
+    );
+    await closeToasts(tester);
   });
 }

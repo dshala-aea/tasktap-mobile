@@ -22,9 +22,11 @@ import '../../../data/magazzino/ddt_upload_queue_watcher.dart'
     show ddtUploadQueueProvider;
 import '../../../data/magazzino/magazzino_api_client.dart';
 import '../../../data/sync/connectivity_provider.dart';
+import '../../../l10n/app_localizations.dart';
 import '../magazzino_providers.dart' show magazziniProvider;
 import 'ddt_capture_picker.dart';
 import 'ddt_crop_screen.dart';
+import 'ddt_ordine_picker.dart';
 import 'ddt_providers.dart';
 
 /// Capture/upload screen for a supplier delivery note (DDT d'ingresso, EPIC 25 D-2):
@@ -39,8 +41,10 @@ class DdtCaptureScreen extends ConsumerStatefulWidget {
 
 class _DdtCaptureScreenState extends ConsumerState<DdtCaptureScreen> {
   final _numeroCtrl = TextEditingController();
+  /// What the technician picked by hand; the selected order's values only fill in around it.
   String? _magazzinoId;
   String? _fornitoreId;
+  DdtOrdineApertoDto? _ordine;
   DateTime? _dataDocumento;
   final List<CapturedFile> _pages = [];
   bool _picking = false;
@@ -135,6 +139,14 @@ class _DdtCaptureScreenState extends ConsumerState<DdtCaptureScreen> {
     }
     if (bytes >= 1024) return '${(bytes / 1024).round()} KB';
     return '$bytes B';
+  }
+
+  /// The technician's warehouse, else the selected order's destination when it is one of the
+  /// selectable ones.
+  String? _effectiveMagazzinoId(List<MagazzinoDto> magazzini) {
+    if (_magazzinoId != null) return _magazzinoId;
+    final destinazione = _ordine?.magazzinoDestinazioneId;
+    return magazzini.any((m) => m.id == destinazione) ? destinazione : null;
   }
 
   int get _totalBytes => _pages.fold(0, (sum, p) => sum + p.sizeBytes);
@@ -336,7 +348,9 @@ class _DdtCaptureScreenState extends ConsumerState<DdtCaptureScreen> {
       _toast('Aggiungi almeno una pagina del documento.', ToastTone.error);
       return;
     }
-    final magazzinoId = _magazzinoId;
+    final magazzinoId = _effectiveMagazzinoId(
+      ref.read(magazziniProvider).value ?? const <MagazzinoDto>[],
+    );
     if (magazzinoId == null || magazzinoId.isEmpty) {
       _toast('Seleziona il magazzino di destinazione.', ToastTone.error);
       return;
@@ -349,7 +363,10 @@ class _DdtCaptureScreenState extends ConsumerState<DdtCaptureScreen> {
           .read(ddtUploadQueueProvider)
           .enqueue(
             magazzinoId: magazzinoId,
-            fornitoreId: _fornitoreId,
+            // Never a supplier alongside an order: the server reads one as a person's choice and
+            // stops checking the supplier printed on the note. The order's name is display only.
+            fornitoreId: _ordine == null ? _fornitoreId : null,
+            ordineFornitoreId: _ordine?.id,
             numeroDocumento: numero.isEmpty ? null : numero,
             dataDocumento: _dataDocumento,
             files: [
@@ -368,7 +385,17 @@ class _DdtCaptureScreenState extends ConsumerState<DdtCaptureScreen> {
       // draft so dispose does not delete files the queue still points at.
       _pages.clear();
       if (!mounted) return;
-      if (outcome.isSubmitted) {
+      if (outcome.ordineRimosso) {
+        final errore = outcome.error ?? 'Caricamento del DDT non riuscito.';
+        _toast(
+          outcome.isFailed
+              ? AppLocalizations.of(context)?.ddtOrdineChiusoErrore(errore) ??
+                    "L'ordine scelto è stato chiuso ed è stato rimosso dal DDT. $errore"
+              : AppLocalizations.of(context)?.ddtOrdineChiuso ??
+                    "L'ordine scelto è stato chiuso: il DDT viene inviato senza ordine.",
+          outcome.isFailed ? ToastTone.error : ToastTone.warning,
+        );
+      } else if (outcome.isSubmitted) {
         _toast('DDT caricato', ToastTone.success);
       } else if (outcome.isQueuedOffline) {
         _toast(
@@ -421,6 +448,10 @@ class _DdtCaptureScreenState extends ConsumerState<DdtCaptureScreen> {
     final fornitoriAsync = ref.watch(ddtFornitoriProvider);
     final magazzini = magazziniAsync.value ?? const <MagazzinoDto>[];
     final fornitori = fornitoriAsync.value ?? const <DdtFornitoreDto>[];
+    final magazzinoId = _effectiveMagazzinoId(magazzini);
+    // Listened to from the start so the list is fetched and cached even if the picker is never
+    // opened, ready for the next capture without network.
+    ref.watch(ddtOrdiniApertiProvider);
 
     return Scaffold(
       backgroundColor: colors.bg2,
@@ -454,6 +485,12 @@ class _DdtCaptureScreenState extends ConsumerState<DdtCaptureScreen> {
                         ),
                       ),
                     const SizedBox(height: AppSpacing.sm),
+                    DdtOrdineField(
+                      selected: _ordine,
+                      enabled: !_submitting,
+                      onChanged: (ordine) => setState(() => _ordine = ordine),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
                     AppFieldShell(
                       label: 'Magazzino *',
                       child: magazziniAsync.isLoading
@@ -477,8 +514,8 @@ class _DdtCaptureScreenState extends ConsumerState<DdtCaptureScreen> {
                             )
                           : DropdownButtonFormField<String>(
                               key: const Key('ddtMagazzinoPicker'),
-                              initialValue: magazzini.any((m) => m.id == _magazzinoId)
-                                  ? _magazzinoId
+                              initialValue: magazzini.any((m) => m.id == magazzinoId)
+                                  ? magazzinoId
                                   : null,
                               isExpanded: true,
                               hint: const Text('Seleziona magazzino'),
@@ -497,7 +534,16 @@ class _DdtCaptureScreenState extends ConsumerState<DdtCaptureScreen> {
                     const SizedBox(height: AppSpacing.md),
                     AppFieldShell(
                       label: 'Fornitore (opzionale)',
-                      child: fornitoriAsync.isLoading
+                      child: _ordine != null
+                          ? Padding(
+                              key: const Key('ddtFornitoreDaOrdine'),
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Text(
+                                _ordine!.fornitore,
+                                style: TextStyle(fontSize: 13, color: colors.ink),
+                              ),
+                            )
+                          : fornitoriAsync.isLoading
                           ? const Padding(
                               padding: EdgeInsets.symmetric(vertical: 12),
                               child: LinearProgressIndicator(),

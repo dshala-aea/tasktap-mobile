@@ -46,6 +46,7 @@ class _FakeDdtApiClient extends DdtApiClient {
   Object? listError;
   DdtIngressoDto? detail;
   final List<({String clientId, int files})> uploads = [];
+  final List<Object> uploadFailures = [];
 
   @override
   Future<DdtListPage> listDdt({
@@ -90,6 +91,7 @@ class _FakeDdtApiClient extends DdtApiClient {
     required List<DdtUploadFile> files,
   }) async {
     uploads.add((clientId: clientId, files: files.length));
+    if (uploadFailures.isNotEmpty) throw uploadFailures.removeAt(0);
     return DdtIngressoDto(
       id: 'srv-new',
       stato: 'Caricato',
@@ -320,6 +322,49 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     await cleanup(tester);
   });
+
+  for (final refusedAgain in [false, true]) {
+    testWidgets('retry of a closed order tells the user (refused again: $refusedAgain)', (
+      tester,
+    ) async {
+      DioException refusal(String code) => DioException(
+        requestOptions: RequestOptions(path: '/api/ddt-ingressi'),
+        type: DioExceptionType.badResponse,
+        response: Response(
+          requestOptions: RequestOptions(path: '/api/ddt-ingressi'),
+          statusCode: 409,
+          data: {'code': code, 'detail': 'Rifiutato dal server'},
+        ),
+      );
+      api.uploadFailures.addAll([
+        refusal('ordine_not_receivable'),
+        if (refusedAgain) refusal('client_id_reused'),
+      ]);
+      await repo.insert(
+        clientId: 'local-failed',
+        magazzinoId: 'm1',
+        ordineFornitoreId: 'o1',
+        files: [pendingFile('p1.jpg')],
+        state: DdtUploadState.failed,
+      );
+      await pumpList(tester);
+      await tester.tap(find.text('Riprova'));
+      await tester.pump();
+      await waitIo(tester);
+
+      expect(api.uploads, hasLength(2));
+      expect(
+        find.textContaining(
+          refusedAgain
+              ? "L'ordine scelto è stato chiuso ed è stato rimosso dal DDT."
+              : "L'ordine scelto è stato chiuso: il DDT viene inviato senza ordine.",
+        ),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 4));
+      await cleanup(tester);
+    });
+  }
 
   testWidgets('discard removes a failed local row after confirmation', (tester) async {
     final file = File('${tmp.path}/p3.jpg')..writeAsBytesSync([1, 2, 3]);

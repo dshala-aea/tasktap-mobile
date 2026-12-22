@@ -3,7 +3,10 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/router/app_router.dart' show rootNavigatorKey;
+import '../../core/widgets/app_toast.dart';
 import '../../features/magazzino/ddt/ddt_providers.dart';
+import '../../l10n/app_localizations.dart';
 import '../../core/update/update_required_state.dart';
 import '../sync/connectivity_provider.dart';
 import '../sync/sync_service.dart' show appDatabaseProvider;
@@ -23,6 +26,24 @@ final ddtPendingRepositoryProvider = Provider<DdtPendingRepository>((ref) {
   return DdtPendingRepository(ref.watch(appDatabaseProvider));
 });
 
+/// Tells the user that a background sweep sent a DDT without its purchase order, which had been
+/// closed in the meantime. A provider so tests can observe it.
+final ddtOrdineRimossoNoticeProvider = Provider<void Function()>((ref) {
+  return () {
+    final overlay = rootNavigatorKey.currentState?.overlay;
+    if (overlay == null) return;
+    final context = overlay.context;
+    showAppToast(
+      context,
+      overlay: overlay,
+      message:
+          AppLocalizations.of(context)?.ddtOrdineChiuso ??
+          "L'ordine scelto è stato chiuso: il DDT viene inviato senza ordine.",
+      tone: ToastTone.warning,
+    );
+  };
+});
+
 /// Provides the real [DdtUploadQueue]. On every successful upload it invalidates the server DDT
 /// list (and that document's detail, if it was already opened) so the uploaded document appears
 /// without leaving the screen.
@@ -36,6 +57,7 @@ final ddtUploadQueueProvider = Provider<DdtUploadQueue>((ref) {
       ref.invalidate(ddtListProvider);
       ref.invalidate(ddtDetailProvider(document.id));
     },
+    onOrdineRimosso: () => ref.read(ddtOrdineRimossoNoticeProvider)(),
     onUpdateRequired: () => ref.read(updateRequiredProvider.notifier).markRequired(),
     isUpdateRequired: () => ref.read(updateRequiredProvider),
     isOnline: () => ref.read(isOnlineProvider),

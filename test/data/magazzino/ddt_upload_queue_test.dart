@@ -507,4 +507,87 @@ void main() {
     expect(await queue.discard(submitted.localId), isFalse);
     expect(await repo.getById(submitted.localId), isNotNull);
   });
+
+  group('order closed while queued (409 ordine_not_receivable)', () {
+    DioException closed() => _dioError(status: 409, data: {'code': 'ordine_not_receivable'});
+
+    Future<DdtUploadOutcome> enqueueWithOrder({bool isOnline = true}) => queue.enqueue(
+      magazzinoId: 'm1',
+      fornitoreId: 'f1',
+      ordineFornitoreId: 'o1',
+      files: [fileInput('p1.jpg')],
+      isOnline: isOnline,
+    );
+
+    test('resends once without the order, same clientId and supplier', () async {
+      api.failures.add(closed());
+      final outcome = await enqueueWithOrder();
+
+      expect(outcome.isSubmitted, isTrue);
+      expect(outcome.ordineRimosso, isTrue);
+      expect(api.calls.map((c) => c.ordineFornitoreId), ['o1', null]);
+      expect(api.calls.map((c) => c.clientId).toSet(), {outcome.localId});
+      expect(api.calls.last.fornitoreId, 'f1');
+      expect((await repo.getById(outcome.localId))!.ordineFornitoreId, isNull);
+    });
+
+    test('a transient failure of the resend stays queued without the order', () async {
+      api.failures.addAll([closed(), _dioError(status: 500)]);
+      final outcome = await enqueueWithOrder();
+
+      expect(outcome.isQueuedOffline, isTrue);
+      expect(outcome.ordineRimosso, isTrue);
+      var row = (await repo.getById(outcome.localId))!;
+      expect(row.state, 'pendingSync');
+      expect(row.ordineFornitoreId, isNull);
+
+      await queue.processAll();
+      row = (await repo.getById(outcome.localId))!;
+      expect(row.state, 'submitted');
+      expect(api.calls.last.ordineFornitoreId, isNull);
+    });
+
+    test('a permanent refusal of the resend fails with no third attempt', () async {
+      api.failures.addAll([closed(), closed()]);
+      final outcome = await enqueueWithOrder();
+
+      expect(outcome.isFailed, isTrue);
+      expect(outcome.ordineRimosso, isTrue);
+      expect(api.calls, hasLength(2));
+    });
+
+    test('another 409 keeps the order and fails', () async {
+      api.failures.add(_dioError(status: 409, data: {'code': 'client_id_reused'}));
+      final outcome = await enqueueWithOrder();
+
+      expect(outcome.isFailed, isTrue);
+      expect(outcome.ordineRimosso, isFalse);
+      expect(api.calls, hasLength(1));
+      expect((await repo.getById(outcome.localId))!.ordineFornitoreId, 'o1');
+    });
+
+    test('a background sweep notifies once; the foreground paths do not', () async {
+      var notices = 0;
+      final notifying = DdtUploadQueue(
+        repo: repo,
+        apiClient: api,
+        onOrdineRimosso: () => notices++,
+      );
+      addTearDown(notifying.dispose);
+
+      api.failures.add(closed());
+      await notifying.enqueue(
+        magazzinoId: 'm1',
+        ordineFornitoreId: 'o1',
+        files: [fileInput('p0.jpg')],
+        isOnline: true,
+      );
+      expect(notices, 0);
+
+      await enqueueWithOrder(isOnline: false);
+      api.failures.add(closed());
+      await notifying.processAll();
+      expect(notices, 1);
+    });
+  });
 }

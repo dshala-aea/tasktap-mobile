@@ -136,6 +136,54 @@ abstract class AppLocalizations {
   /// **'DDT in ingresso'**
   String get ddtInIngresso;
 
+  /// No description provided for @ddtOrdineLabel.
+  ///
+  /// In it, this message translates to:
+  /// **'Ordine di acquisto (opzionale)'**
+  String get ddtOrdineLabel;
+
+  /// No description provided for @ddtOrdineNessuno.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessun ordine'**
+  String get ddtOrdineNessuno;
+
+  /// No description provided for @ddtOrdineCerca.
+  ///
+  /// In it, this message translates to:
+  /// **'Cerca per numero o fornitore'**
+  String get ddtOrdineCerca;
+
+  /// No description provided for @ddtOrdineVuoto.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessun ordine aperto disponibile.'**
+  String get ddtOrdineVuoto;
+
+  /// No description provided for @ddtOrdineChiuso.
+  ///
+  /// In it, this message translates to:
+  /// **'L\'ordine scelto è stato chiuso: il DDT viene inviato senza ordine.'**
+  String get ddtOrdineChiuso;
+
+  /// No description provided for @ddtOrdineChiusoErrore.
+  ///
+  /// In it, this message translates to:
+  /// **'L\'ordine scelto è stato chiuso ed è stato rimosso dal DDT. {errore}'**
+  String ddtOrdineChiusoErrore(String errore);
+
+  /// No description provided for @ddtOrdineData.
+  ///
+  /// In it, this message translates to:
+  /// **'Ordine del {data}'**
+  String ddtOrdineData(String data);
+
+  /// No description provided for @ddtOrdineConsegna.
+  ///
+  /// In it, this message translates to:
+  /// **'Consegna prevista {data}'**
+  String ddtOrdineConsegna(String data);
+
   /// No description provided for @navContratti.
   ///
   /// In it, this message translates to:

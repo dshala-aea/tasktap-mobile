@@ -6695,6 +6695,67 @@
         }
       }
     },
+    "/api/ddt-ingressi/ordini-aperti": {
+      "get": {
+        "tags": [
+          "DdtIngressi"
+        ],
+        "summary": "Purchase orders a delivery note can be captured against (Inviato or Parziale), without prices, lines or notes,\nso the people who scan delivery notes can pick one. \u0060q\u0060 matches number or supplier; \u0060take\u0060 is 50 by\ndefault and at most 100.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrdineApertoDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrdineApertoDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrdineApertoDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/ddt-ingressi/{id}": {
       "get": {
         "tags": [
@@ -53365,6 +53426,53 @@
             ]
           }
         }
+      },
+      "OrdineApertoDto": {
+        "required": [
+          "id",
+          "numero",
+          "fornitoreId",
+          "fornitore",
+          "dataOrdine",
+          "dataConsegnaPrevista",
+          "magazzinoDestinazioneId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "numero": {
+            "type": "string"
+          },
+          "fornitoreId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fornitore": {
+            "type": "string"
+          },
+          "dataOrdine": {
+            "type": "string",
+            "format": "date"
+          },
+          "dataConsegnaPrevista": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "magazzinoDestinazioneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        },
+        "description": "A purchase order still awaiting goods. Deliberately carries no price, total, line, note or commessa."
       },
       "OrdineFornitoreConsegnaRequest": {
         "required": [

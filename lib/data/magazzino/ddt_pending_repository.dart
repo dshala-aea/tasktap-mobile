@@ -132,6 +132,16 @@ class DdtPendingRepository {
     );
   }
 
+  /// Detaches a queued upload from a purchase order the server no longer accepts.
+  Future<void> clearOrdine(String id) async {
+    await (_db.update(_db.pendingDdtUploads)..where((u) => u.id.equals(id))).write(
+      PendingDdtUploadsCompanion(
+        ordineFornitoreId: const Value(null),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+  }
+
   /// Marks the upload acknowledged and removes its pending page rows, returning the durable
   /// capture paths so the caller can delete those files too (nothing is needed locally once the
   /// server has accepted the document — the DDT detail lives on the server).
