@@ -90,6 +90,58 @@ void main() {
     expect(decoded.height, lessThan(40));
   });
 
+  testWidgets('falls back to the plain page when the header exceeds the pixel bound', (
+    tester,
+  ) async {
+    // Same tiny-header PNG bomb as ddt_image_crop_test: 50000x50000 with no pixel data.
+    int crc32(List<int> bytes) {
+      var crc = 0xffffffff;
+      for (final b in bytes) {
+        crc ^= b;
+        for (var i = 0; i < 8; i++) {
+          crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320 : crc >> 1;
+        }
+      }
+      return crc ^ 0xffffffff;
+    }
+
+    void u32(BytesBuilder out, int v) =>
+        out.add([(v >> 24) & 0xFF, (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF]);
+
+    const w = 50000;
+    const h = 50000;
+    final ihdr = BytesBuilder()
+      ..add('IHDR'.codeUnits)
+      ..add([(w >> 24) & 0xFF, (w >> 16) & 0xFF, (w >> 8) & 0xFF, w & 0xFF])
+      ..add([(h >> 24) & 0xFF, (h >> 16) & 0xFF, (h >> 8) & 0xFF, h & 0xFF])
+      ..add([8, 2, 0, 0, 0]);
+    final ihdrBytes = ihdr.toBytes();
+    final out = BytesBuilder()
+      ..add([137, 80, 78, 71, 13, 10, 26, 10])
+      ..add([0, 0, 0, 13])
+      ..add(ihdrBytes);
+    u32(out, crc32(ihdrBytes));
+    final iend = 'IEND'.codeUnits;
+    out
+      ..add([0, 0, 0, 0])
+      ..add(iend);
+    u32(out, crc32(iend));
+    final bomb = File('${tmp.path}/bomb.png')..writeAsBytesSync(out.toBytes());
+
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [captureStoreProvider.overrideWith((ref) async => store)],
+        child: MaterialApp(
+          home: DdtCropScreen(imagePath: bomb.path, fileName: 'bomb.png'),
+        ),
+      ),
+    );
+    await tester.pump();
+    await waitForIo(tester);
+    expect(find.text('Ritaglio non disponibile'), findsOneWidget);
+  });
+
   testWidgets('shows an honest message for undecodable bytes', (tester) async {
     final bad = File('${tmp.path}/bad.heic')..writeAsBytesSync([1, 2, 3, 4, 5]);
     await tester.pumpWidget(
