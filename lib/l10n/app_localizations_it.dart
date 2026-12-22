@@ -43,6 +43,37 @@ class AppLocalizationsIt extends AppLocalizations {
   String get ddtInIngresso => 'DDT in ingresso';
 
   @override
+  String get ddtOrdineLabel => 'Ordine di acquisto (opzionale)';
+
+  @override
+  String get ddtOrdineNessuno => 'Nessun ordine';
+
+  @override
+  String get ddtOrdineCerca => 'Cerca per numero o fornitore';
+
+  @override
+  String get ddtOrdineVuoto => 'Nessun ordine aperto disponibile.';
+
+  @override
+  String get ddtOrdineChiuso =>
+      'L\'ordine scelto è stato chiuso: il DDT viene inviato senza ordine.';
+
+  @override
+  String ddtOrdineChiusoErrore(String errore) {
+    return 'L\'ordine scelto è stato chiuso ed è stato rimosso dal DDT. $errore';
+  }
+
+  @override
+  String ddtOrdineData(String data) {
+    return 'Ordine del $data';
+  }
+
+  @override
+  String ddtOrdineConsegna(String data) {
+    return 'Consegna prevista $data';
+  }
+
+  @override
   String navContratti(String contratti) {
     return '$contratti';
   }

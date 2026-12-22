@@ -42,10 +42,13 @@ void showAppToast(
   String? actionLabel,
   VoidCallback? onAction,
   Duration duration = const Duration(milliseconds: 3500),
+  // For callers that only hold the root navigator: its own context is above its overlay, so
+  // `Overlay.of` cannot find it from there.
+  OverlayState? overlay,
 }) {
   _dismissCurrentToast();
 
-  final overlay = Overlay.of(context, rootOverlay: true);
+  final target = overlay ?? Overlay.of(context, rootOverlay: true);
   late final OverlayEntry entry;
   final key = GlobalKey<_ToastCardState>();
 
@@ -81,7 +84,7 @@ void showAppToast(
     ),
   );
 
-  overlay.insert(entry);
+  target.insert(entry);
   _currentToast = entry;
   _currentToastTimer = Timer(duration, () => key.currentState?.dismiss());
 }

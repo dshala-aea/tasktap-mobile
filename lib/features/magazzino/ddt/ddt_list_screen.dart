@@ -119,7 +119,18 @@ class _DdtListScreenState extends ConsumerState<DdtListScreen> {
     try {
       final outcome = await ref.read(ddtUploadQueueProvider).retry(item.upload.id);
       if (!mounted) return;
-      if (outcome.isSubmitted) {
+      if (outcome.ordineRimosso) {
+        final errore = outcome.error ?? 'Caricamento del DDT non riuscito.';
+        _toast(
+          outcome.isFailed
+              ? AppLocalizations.of(context)?.ddtOrdineChiusoErrore(errore) ??
+                    "L'ordine scelto è stato chiuso ed è stato rimosso dal DDT. $errore"
+              : AppLocalizations.of(context)?.ddtOrdineChiuso ??
+                    "L'ordine scelto è stato chiuso: il DDT viene inviato senza ordine.",
+          outcome.isFailed ? ToastTone.error : ToastTone.warning,
+        );
+        ref.invalidate(ddtListProvider);
+      } else if (outcome.isSubmitted) {
         _toast('DDT caricato', ToastTone.success);
         ref.invalidate(ddtListProvider);
       } else if (outcome.isQueuedOffline) {

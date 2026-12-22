@@ -269,5 +269,38 @@ void main() {
       final fornitori = await client.getFornitori();
       expect(fornitori.single.ragioneSociale, 'Ricambi Nord Srl');
     });
+
+    test('getOrdiniAperti reads the bare array and sends q/take', () async {
+      when(
+        () => dio.get<List<dynamic>>(
+          '/api/ddt-ingressi/ordini-aperti',
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenAnswer(
+        (_) async => _okResponse<List<dynamic>>([
+          {
+            'id': 'o1',
+            'numero': 'OA-7',
+            'fornitoreId': 'f1',
+            'fornitore': 'Ricambi Nord Srl',
+            'dataOrdine': '2026-12-01',
+            'dataConsegnaPrevista': null,
+            'magazzinoDestinazioneId': 'm1',
+          },
+        ], '/api/ddt-ingressi/ordini-aperti'),
+      );
+
+      final ordine = (await client.getOrdiniAperti(q: 'nord')).single;
+      expect(ordine.numero, 'OA-7');
+      expect(ordine.fornitore, 'Ricambi Nord Srl');
+      expect(ordine.dataConsegnaPrevista, isNull);
+      expect(ordine.magazzinoDestinazioneId, 'm1');
+      verify(
+        () => dio.get<List<dynamic>>(
+          '/api/ddt-ingressi/ordini-aperti',
+          queryParameters: {'q': 'nord', 'take': 100},
+        ),
+      ).called(1);
+    });
   });
 }

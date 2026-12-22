@@ -287,6 +287,55 @@ class DdtFornitoreDto {
   );
 }
 
+/// An incoming purchase order still awaiting goods (`GET /api/ddt-ingressi/ordini-aperti`).
+/// The contract carries no prices, totals or lines, and neither does this device's cache.
+class DdtOrdineApertoDto {
+  const DdtOrdineApertoDto({
+    required this.id,
+    required this.numero,
+    required this.fornitoreId,
+    required this.fornitore,
+    this.dataOrdine,
+    this.dataConsegnaPrevista,
+    this.magazzinoDestinazioneId,
+  });
+
+  final String id;
+  final String numero;
+  final String fornitoreId;
+
+  /// Supplier name (`ragioneSociale`).
+  final String fornitore;
+
+  /// Civil dates (`yyyy-MM-dd`) as the backend sends `DateOnly`.
+  final String? dataOrdine;
+  final String? dataConsegnaPrevista;
+  final String? magazzinoDestinazioneId;
+
+  factory DdtOrdineApertoDto.fromJson(Map<String, dynamic> json) => DdtOrdineApertoDto(
+    id: json['id'] as String? ?? '',
+    numero: json['numero'] as String? ?? '',
+    fornitoreId: json['fornitoreId'] as String? ?? '',
+    fornitore: json['fornitore'] as String? ?? '',
+    dataOrdine: json['dataOrdine'] as String?,
+    dataConsegnaPrevista: json['dataConsegnaPrevista'] as String?,
+    magazzinoDestinazioneId: json['magazzinoDestinazioneId'] as String?,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'numero': numero,
+    'fornitoreId': fornitoreId,
+    'fornitore': fornitore,
+    'dataOrdine': dataOrdine,
+    'dataConsegnaPrevista': dataConsegnaPrevista,
+    'magazzinoDestinazioneId': magazzinoDestinazioneId,
+  };
+}
+
+/// The server's cap on `take` for the open-orders lookup.
+const int kDdtOrdiniTake = 100;
+
 /// A local page to upload: durable path plus the declared type/name the backend sniffs against.
 class DdtUploadFile {
   const DdtUploadFile({
@@ -387,6 +436,21 @@ class DdtApiClient {
     final data = response.data;
     if (data == null) throw StateError('Risposta vuota dal DDT');
     return DdtIngressoDto.fromJson(data);
+  }
+
+  /// GET /api/ddt-ingressi/ordini-aperti — orders a DDT can be captured against; `q` matches the
+  /// order number or the supplier. The response is a bare array.
+  Future<List<DdtOrdineApertoDto>> getOrdiniAperti({String? q, int take = kDdtOrdiniTake}) async {
+    final response = await _dio.get<List<dynamic>>(
+      '/api/ddt-ingressi/ordini-aperti',
+      queryParameters: {if (q != null && q.isNotEmpty) 'q': q, 'take': take},
+    );
+    final data = response.data;
+    if (data == null) throw StateError('Risposta vuota dagli ordini aperti');
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(DdtOrdineApertoDto.fromJson)
+        .toList(growable: false);
   }
 
   /// GET /api/fornitori — active suppliers for the optional `fornitoreId` field.

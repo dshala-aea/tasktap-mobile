@@ -4,6 +4,7 @@ import 'package:rxdart/rxdart.dart';
 
 import '../../../data/local/app_database.dart';
 import '../../../data/magazzino/ddt_api_client.dart';
+import '../../../data/magazzino/ddt_ordini_cache.dart';
 import '../../../data/magazzino/ddt_upload_queue_watcher.dart'
     show ddtPendingRepositoryProvider;
 import '../../../data/sync/connectivity_provider.dart';
@@ -77,6 +78,28 @@ final ddtFornitoriProvider = FutureProvider.autoDispose<List<DdtFornitoreDto>>((
 ) async {
   if (!ref.watch(isOnlineProvider)) throw const DdtOfflineException();
   return ref.watch(ddtApiClientProvider).getFornitori();
+});
+
+/// Open purchase orders for the optional "Ordine" field: the cached list first, then the fresh one
+/// when the server answers. Never an error — any failure leaves the cached list in place.
+final ddtOrdiniApertiProvider = StreamProvider.autoDispose<List<DdtOrdineApertoDto>>((ref) async* {
+  final cache = ref.watch(ddtOrdiniApertiCacheProvider);
+  final client = ref.watch(ddtApiClientProvider);
+  final online = ref.watch(isOnlineProvider);
+  var disposed = false;
+  ref.onDispose(() => disposed = true);
+
+  yield await cache.read();
+  if (!online) return;
+  try {
+    final fresh = await client.getOrdiniAperti();
+    // A late answer must not repopulate preferences that a sign-out has just cleared.
+    if (disposed) return;
+    await cache.write(fresh);
+    yield fresh;
+  } catch (_) {
+    // Offline in practice, no permission, endpoint not deployed: the cache stands.
+  }
 });
 
 /// Local outbox rows still on this device (pending, uploading, failed), paired with their pages.

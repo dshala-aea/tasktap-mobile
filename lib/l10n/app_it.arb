@@ -49,6 +49,35 @@
     }
   },
   "ddtInIngresso": "DDT in ingresso",
+  "ddtOrdineLabel": "Ordine di acquisto (opzionale)",
+  "ddtOrdineNessuno": "Nessun ordine",
+  "ddtOrdineCerca": "Cerca per numero o fornitore",
+  "ddtOrdineVuoto": "Nessun ordine aperto disponibile.",
+  "ddtOrdineChiuso": "L'ordine scelto è stato chiuso: il DDT viene inviato senza ordine.",
+  "ddtOrdineChiusoErrore": "L'ordine scelto è stato chiuso ed è stato rimosso dal DDT. {errore}",
+  "@ddtOrdineChiusoErrore": {
+    "placeholders": {
+      "errore": {
+        "type": "String"
+      }
+    }
+  },
+  "ddtOrdineData": "Ordine del {data}",
+  "@ddtOrdineData": {
+    "placeholders": {
+      "data": {
+        "type": "String"
+      }
+    }
+  },
+  "ddtOrdineConsegna": "Consegna prevista {data}",
+  "@ddtOrdineConsegna": {
+    "placeholders": {
+      "data": {
+        "type": "String"
+      }
+    }
+  },
   "navContratti": "{contratti}",
   "@navContratti": {
     "placeholders": {

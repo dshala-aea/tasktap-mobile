@@ -24,7 +24,10 @@ import 'ddt_pending_state.dart';
 //   * Because the retry is deduplicated server-side, EVERY transient outcome — offline, timeout,
 //     5xx, 408/429, a process kill mid-upload — safely returns to `pendingSync` and is retried
 //     automatically on reconnect / app start and by a bounded backoff timer while online.
-//   * Permanent 4xx refusals (including 409 and validation errors) move the row to `failed` and
+//   * One 409 is recoverable: `ordine_not_receivable` (the chosen purchase order was closed while
+//     the DDT waited). The server stored nothing for that clientId, so the order is removed from
+//     the row and the same clientId is resent once; the user is told.
+//   * Permanent 4xx refusals (including other 409s and validation errors) move the row to `failed` and
 //     keep the server's sentence for the user; nothing is ever deleted automatically.
 //
 //   pendingSync ──(send)──► submitting ──(201/200)──► submitted
@@ -40,6 +43,7 @@ class DdtUploadQueue {
     required DdtApiClient apiClient,
     void Function(DdtIngressoDto document)? onUploaded,
     void Function()? onUpdateRequired,
+    void Function()? onOrdineRimosso,
     bool Function()? isUpdateRequired,
     String Function()? generateClientId,
     bool Function()? isOnline,
@@ -56,6 +60,7 @@ class DdtUploadQueue {
        _repo = repo,
        _apiClient = apiClient,
        _onUploaded = onUploaded,
+       _onOrdineRimosso = onOrdineRimosso,
        _generateClientId = generateClientId ?? (() => const Uuid().v4()),
        _isOnline = isOnline ?? (() => true),
        _retryBackoff = List.unmodifiable(retryBackoff),
@@ -64,6 +69,8 @@ class DdtUploadQueue {
   final DdtPendingRepository _repo;
   final DdtApiClient _apiClient;
   final void Function(DdtIngressoDto document)? _onUploaded;
+  /// Only for background sweeps: [enqueue] and [retry] report it on their outcome instead.
+  final void Function()? _onOrdineRimosso;
   final String Function() _generateClientId;
   final bool Function() _isOnline;
   final List<Duration> _retryBackoff;
@@ -156,6 +163,13 @@ class DdtUploadQueue {
       var allSubmitted = true;
       for (final row in pending) {
         final outcome = await _attempt(row.id);
+        if (outcome.ordineRimosso) {
+          try {
+            _onOrdineRimosso?.call();
+          } catch (_) {
+            // A notification failure must not stop the sweep.
+          }
+        }
         if (_updateLatch.blocked) {
           allSubmitted = false;
           break;
@@ -244,51 +258,64 @@ class DdtUploadQueue {
 
       await _repo.updateState(id: id, state: DdtUploadState.submitting, clearError: true);
 
-      final DdtIngressoDto dto;
-      try {
-        dto = await _apiClient.uploadDdt(
-          clientId: row.id,
-          magazzinoId: row.magazzinoId,
-          fornitoreId: row.fornitoreId,
-          ordineFornitoreId: row.ordineFornitoreId,
-          numeroDocumento: row.numeroDocumento,
-          dataDocumento: parseDateOnly(row.dataDocumento),
-          files: [
-            for (final f in files)
-              DdtUploadFile(
-                localPath: f.localPath,
-                fileName: f.fileName,
-                contentType: f.contentType,
-              ),
-          ],
-        );
-      } catch (e) {
-        // A 426 means this build may not talk to the server: the file was not stored. Put it back
-        // in the queue and stop sweeps until the app updates.
-        if (_updateLatch.trip(e)) {
-          await _repo.updateState(
-            id: id,
-            state: DdtUploadState.pendingSync,
-            clearError: true,
+      var ordineFornitoreId = row.ordineFornitoreId;
+      var ordineRimosso = false;
+      DdtIngressoDto dto;
+      while (true) {
+        try {
+          dto = await _apiClient.uploadDdt(
+            clientId: row.id,
+            magazzinoId: row.magazzinoId,
+            fornitoreId: row.fornitoreId,
+            ordineFornitoreId: ordineFornitoreId,
+            numeroDocumento: row.numeroDocumento,
+            dataDocumento: parseDateOnly(row.dataDocumento),
+            files: [
+              for (final f in files)
+                DdtUploadFile(
+                  localPath: f.localPath,
+                  fileName: f.fileName,
+                  contentType: f.contentType,
+                ),
+            ],
           );
-          return DdtUploadOutcome.queuedOffline(id);
+          break;
+        } catch (e) {
+          // The order was closed while the DDT waited. Persist the removal before resending, so an
+          // app kill cannot bring the refused order back. At most once: the order is null after.
+          if (ordineFornitoreId != null && _isOrdineNotReceivable(e)) {
+            await _repo.clearOrdine(id);
+            ordineFornitoreId = null;
+            ordineRimosso = true;
+            continue;
+          }
+          // A 426 means this build may not talk to the server: the file was not stored. Put it back
+          // in the queue and stop sweeps until the app updates.
+          if (_updateLatch.trip(e)) {
+            await _repo.updateState(
+              id: id,
+              state: DdtUploadState.pendingSync,
+              clearError: true,
+            );
+            return DdtUploadOutcome.queuedOffline(id, ordineRimosso: ordineRimosso);
+          }
+          // Transport failures, timeouts, 408/429 and 5xx: the same clientId + same content is safe
+          // to resend (either the request never landed, or the server deduplicates). Keep it queued
+          // and arm the bounded backoff timer while online.
+          if (isTransportOrServerFault(e)) {
+            await _repo.updateState(
+              id: id,
+              state: DdtUploadState.pendingSync,
+              clearError: true,
+            );
+            _scheduleTransientRetry();
+            return DdtUploadOutcome.queuedOffline(id, ordineRimosso: ordineRimosso);
+          }
+          // Permanent 4xx: surface the server's sentence; keep the row (and its files) for the user.
+          final reason = _permanentFailureMessage(e);
+          await _repo.updateState(id: id, state: DdtUploadState.failed, error: reason);
+          return DdtUploadOutcome.failed(id, reason, ordineRimosso: ordineRimosso);
         }
-        // Transport failures, timeouts, 408/429 and 5xx: the same clientId + same content is safe
-        // to resend (either the request never landed, or the server deduplicates). Keep it queued
-        // and arm the bounded backoff timer while online.
-        if (isTransportOrServerFault(e)) {
-          await _repo.updateState(
-            id: id,
-            state: DdtUploadState.pendingSync,
-            clearError: true,
-          );
-          _scheduleTransientRetry();
-          return DdtUploadOutcome.queuedOffline(id);
-        }
-        // Permanent 4xx: surface the server's sentence; keep the row (and its files) for the user.
-        final reason = _permanentFailureMessage(e);
-        await _repo.updateState(id: id, state: DdtUploadState.failed, error: reason);
-        return DdtUploadOutcome.failed(id, reason);
       }
 
       // The server accepted the document. Mark it submitted and drop the now-useless local page
@@ -300,7 +327,7 @@ class DdtUploadQueue {
       } catch (_) {
         // The row is still `submitting`; a later startup recovery/resend reuses the same clientId
         // and reconciles idempotently instead of losing the accepted document.
-        return DdtUploadOutcome.queuedOffline(id);
+        return DdtUploadOutcome.queuedOffline(id, ordineRimosso: ordineRimosso);
       }
       await DdtPendingRepository.deleteFiles(paths);
       try {
@@ -308,10 +335,16 @@ class DdtUploadQueue {
       } catch (_) {
         // UI invalidation / observer failure must never undo a successful upload.
       }
-      return DdtUploadOutcome.submitted(id, dto.id);
+      return DdtUploadOutcome.submitted(id, dto.id, ordineRimosso: ordineRimosso);
     } finally {
       _inFlight.remove(id);
     }
+  }
+
+  static bool _isOrdineNotReceivable(Object error) {
+    if (error is! DioException || error.response?.statusCode != 409) return false;
+    final data = error.response?.data;
+    return data is Map && data['code'] == 'ordine_not_receivable';
   }
 
   static String _permanentFailureMessage(Object error) {
@@ -331,25 +364,42 @@ class DdtUploadOutcome {
     this._type, {
     this.serverDdtId,
     this.error,
+    this.ordineRimosso = false,
   });
 
-  factory DdtUploadOutcome.queuedOffline(String localId) =>
-      DdtUploadOutcome._(localId, _DdtUploadOutcomeType.queuedOffline);
-
-  factory DdtUploadOutcome.submitted(String localId, String serverDdtId) =>
+  factory DdtUploadOutcome.queuedOffline(String localId, {bool ordineRimosso = false}) =>
       DdtUploadOutcome._(
         localId,
-        _DdtUploadOutcomeType.submitted,
-        serverDdtId: serverDdtId,
+        _DdtUploadOutcomeType.queuedOffline,
+        ordineRimosso: ordineRimosso,
       );
 
-  factory DdtUploadOutcome.failed(String localId, String error) =>
-      DdtUploadOutcome._(localId, _DdtUploadOutcomeType.failed, error: error);
+  factory DdtUploadOutcome.submitted(
+    String localId,
+    String serverDdtId, {
+    bool ordineRimosso = false,
+  }) => DdtUploadOutcome._(
+    localId,
+    _DdtUploadOutcomeType.submitted,
+    serverDdtId: serverDdtId,
+    ordineRimosso: ordineRimosso,
+  );
+
+  factory DdtUploadOutcome.failed(String localId, String error, {bool ordineRimosso = false}) =>
+      DdtUploadOutcome._(
+        localId,
+        _DdtUploadOutcomeType.failed,
+        error: error,
+        ordineRimosso: ordineRimosso,
+      );
 
   final String localId;
   final _DdtUploadOutcomeType _type;
   final String? serverDdtId;
   final String? error;
+
+  /// The chosen purchase order was closed: this attempt dropped it from the upload.
+  final bool ordineRimosso;
 
   bool get isQueuedOffline => _type == _DdtUploadOutcomeType.queuedOffline;
   bool get isSubmitted => _type == _DdtUploadOutcomeType.submitted;
