@@ -373,6 +373,171 @@
         }
       }
     },
+    "/api/acquisti/board/riepilogo": {
+      "get": {
+        "tags": [
+          "AcquistiBoard"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcquistiBoardRiepilogoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcquistiBoardRiepilogoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcquistiBoardRiepilogoDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/acquisti/board/{colonna}": {
+      "get": {
+        "tags": [
+          "AcquistiBoard"
+        ],
+        "summary": "\u0060colonna\u0060 is \u0060ordini\u0060, \u0060ddt\u0060, \u0060fatture\u0060 or \u0060costi\u0060.",
+        "parameters": [
+          {
+            "name": "colonna",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Page",
+            "in": "query",
+            "description": "1-based page number. Defaults to 1.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "description": "Items per page. Defaults to 20; clamped to 1\u2013100.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "Sort",
+            "in": "query",
+            "description": "Sort field. Prefix with \u0027-\u0027 for descending (e.g. \u0022-nome\u0022).\nAllowed fields are defined per-endpoint via a whitelist; unknown values are rejected.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Q",
+            "in": "query",
+            "description": "Free-text search term (applied per-endpoint).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "SafePage",
+            "in": "query",
+            "description": "Page clamped to [1, \u221E).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "SafePageSize",
+            "in": "query",
+            "description": "PageSize clamped to [1, 100].",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "completati",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcquistiBoardPagina"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcquistiBoardPagina"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcquistiBoardPagina"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/acquisti/suggerimenti": {
       "get": {
         "tags": [
@@ -36596,6 +36761,202 @@
         },
         "description": "Request body for the public \u0022Richiedi accesso\u0022 form."
       },
+      "AcquistiBoardAttivita": {
+        "required": [
+          "codice",
+          "conteggio"
+        ],
+        "type": "object",
+        "properties": {
+          "codice": {
+            "type": "string"
+          },
+          "conteggio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "AcquistiBoardCard": {
+        "required": [
+          "tipo",
+          "id",
+          "numero",
+          "fornitoreId",
+          "fornitore",
+          "data",
+          "importo",
+          "stato",
+          "anzianitaGiorni",
+          "ritardoGiorni",
+          "attivita"
+        ],
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "numero": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "fornitore": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "stato": {
+            "type": "string"
+          },
+          "anzianitaGiorni": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ritardoGiorni": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "attivita": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AcquistiBoardAttivita"
+            }
+          }
+        },
+        "description": "One card of the purchasing board. \u0060Tipo\u0060 is \u0060ordine\u0060, \u0060ddt\u0060, \u0060fattura\u0060 or \u0060costo\u0060. A delivery note\nhas no total, so its \u0060Importo\u0060 is always null. For a \u0060costo\u0060, \u0060Id\u0060 is the stock movement and \u0060Numero\u0060\nthe article code."
+      },
+      "AcquistiBoardPagina": {
+        "required": [
+          "items",
+          "totalItems",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AcquistiBoardCard"
+            }
+          },
+          "totalItems": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "AcquistiBoardRiepilogoDto": {
+        "required": [
+          "ordini",
+          "ddt",
+          "fatture",
+          "costi"
+        ],
+        "type": "object",
+        "properties": {
+          "ordini": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ddt": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "fatture": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "costi": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "Open item counts per column; a column the caller may not read is null."
+      },
       "AcroFormAssetUploadResponse": {
         "required": [
           "allegatoId"
@@ -71293,6 +71654,9 @@
     },
     {
       "name": "AccessRequests"
+    },
+    {
+      "name": "AcquistiBoard"
     },
     {
       "name": "Acquisti"
