@@ -9652,7 +9652,7 @@
         "tags": [
           "FattureRicevute"
         ],
-        "summary": "Reconciles invoice lines with confirmed DDT movements of the same supplier: applies each invoice line price\nthrough the \u0022da verificare\u0022 price mechanism (all-or-nothing) and marks the invoice \u0060Riconciliata\u0060.\nReturns the reconciliation view (same shape as GET) with the updated state.",
+        "summary": "Reconciles invoice lines with confirmed DDT loads of the same supplier at the unit cost the person confirmed\n(per article unit), all-or-nothing. Loads already priced are revised, issues of open commesse follow, closed\ncommesse are returned as differences. Returns the reconciliation view plus \u0060commesseChiuse\u0060.",
         "parameters": [
           {
             "name": "id",
@@ -9690,17 +9690,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/FatturaRiconciliazioneDto"
+                  "$ref": "#/components/schemas/FatturaRiconciliazioneEsitoDto"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FatturaRiconciliazioneDto"
+                  "$ref": "#/components/schemas/FatturaRiconciliazioneEsitoDto"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FatturaRiconciliazioneDto"
+                  "$ref": "#/components/schemas/FatturaRiconciliazioneEsitoDto"
                 }
               }
             }
@@ -9721,6 +9721,117 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-ricevute/{id}/righe/{numero}/non-magazzino": {
+      "put": {
+        "tags": [
+          "FattureRicevute"
+        ],
+        "summary": "Marks (or unmarks) an invoice line as non-warehouse (transport, services). Refused when the line is linked to a\nload. Returns the reconciliation view.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "numero",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FatturaRigaNonMagazzinoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FatturaRigaNonMagazzinoRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/FatturaRigaNonMagazzinoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRiconciliazioneDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRiconciliazioneDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRiconciliazioneDto"
                 }
               }
             }
@@ -46841,6 +46952,35 @@
         },
         "description": "The exclusion body: one local date. Nullable so an omitted \u0060date\u0060 fails model validation\nwith a 400 instead of binding to \u00600001-01-01\u0060 \u2014 a \u0060DateOnly\u0060 struct is never null on\nits own."
       },
+      "FatturaCommessaChiusaDto": {
+        "required": [
+          "commessaId",
+          "codice",
+          "nome",
+          "differenza"
+        ],
+        "type": "object",
+        "properties": {
+          "commessaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "codice": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "differenza": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "FatturaFornitoreRequest": {
         "type": "object",
         "properties": {
@@ -47297,7 +47437,13 @@
           "costoUnitarioAttuale",
           "daVerificare",
           "movimentoRisolto",
-          "giaRiconciliatoConFatturaId"
+          "giaRiconciliatoConFatturaId",
+          "unitaArticolo",
+          "unitaFornitore",
+          "fattoreConversione",
+          "costoEccedenzaAttuale",
+          "movimentoGiaRiconciliato",
+          "eccedenzaGiaRiconciliata"
         ],
         "type": "object",
         "properties": {
@@ -47378,6 +47524,41 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "unitaArticolo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitaFornitore": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fattoreConversione": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "costoEccedenzaAttuale": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "movimentoGiaRiconciliato": {
+            "type": "boolean"
+          },
+          "eccedenzaGiaRiconciliata": {
+            "type": "boolean"
           }
         }
       },
@@ -47414,6 +47595,47 @@
           }
         }
       },
+      "FatturaRiconciliazioneEsitoDto": {
+        "required": [
+          "fornitoreId",
+          "stato",
+          "righe",
+          "candidati",
+          "commesseChiuse"
+        ],
+        "type": "object",
+        "properties": {
+          "fornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "stato": {
+            "type": "string"
+          },
+          "righe": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FatturaRiconciliazioneRigaDto"
+            }
+          },
+          "candidati": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FatturaRiconciliazioneCandidatoDto"
+            }
+          },
+          "commesseChiuse": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FatturaCommessaChiusaDto"
+            }
+          }
+        },
+        "description": "The reconciliation view plus what closed commesse would have cost differently."
+      },
       "FatturaRiconciliazioneRequest": {
         "type": "object",
         "properties": {
@@ -47439,25 +47661,24 @@
             ],
             "format": "int32"
           },
-          "movimentoId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "ddtIngressoId": {
+          "movimentoIds": {
             "type": [
               "null",
-              "string"
+              "array"
             ],
-            "format": "uuid"
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
-          "ddtRigaNumero": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "costoUnitario": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
-              "null",
-              "integer",
+              "number",
               "string"
             ],
-            "format": "int32"
+            "description": "Confirmed unit cost per article unit: greater than zero, at most 6 decimals.",
+            "format": "double"
           }
         }
       },
@@ -47474,7 +47695,11 @@
           "riconciliata",
           "movimentoId",
           "ddtIngressoId",
-          "ddtRigaNumero"
+          "ddtRigaNumero",
+          "costoNettoUnitario",
+          "nonMagazzino",
+          "stato",
+          "movimentoIds"
         ],
         "type": "object",
         "properties": {
@@ -47565,6 +47790,36 @@
               "string"
             ],
             "format": "int32"
+          },
+          "costoNettoUnitario": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "nonMagazzino": {
+            "type": "boolean"
+          },
+          "stato": {
+            "type": "string"
+          },
+          "movimentoIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "FatturaRigaNonMagazzinoRequest": {
+        "type": "object",
+        "properties": {
+          "nonMagazzino": {
+            "type": "boolean"
           }
         }
       },
