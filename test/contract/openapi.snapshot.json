@@ -10892,6 +10892,123 @@
         }
       }
     },
+    "/api/integrazioni": {
+      "get": {
+        "tags": [
+          "Integrazioni"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IntegrazioneDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IntegrazioneDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IntegrazioneDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/integrazioni/{chiave}/abilitazione": {
+      "put": {
+        "tags": [
+          "Integrazioni"
+        ],
+        "parameters": [
+          {
+            "name": "chiave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImpostaIntegrazioneAbilitazioneRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImpostaIntegrazioneAbilitazioneRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ImpostaIntegrazioneAbilitazioneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrazioneDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrazioneDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrazioneDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/magazzino/inventari": {
       "get": {
         "tags": [
@@ -47479,6 +47596,18 @@
         },
         "description": "A finished ticket from the legacy system. Upserted by (tenant, string ImportTicketRequest.ExternalId): a second\ncall with the same id updates the same row. Full state, not a patch \u2014 every field is written, so\nnull on an optional Guid clears it."
       },
+      "ImpostaIntegrazioneAbilitazioneRequest": {
+        "required": [
+          "abilitata"
+        ],
+        "type": "object",
+        "properties": {
+          "abilitata": {
+            "type": "boolean"
+          }
+        },
+        "description": "Body of \u0060PUT /api/integrazioni/{chiave}/abilitazione\u0060."
+      },
       "InArrivoDto": {
         "required": [
           "ordineId",
@@ -47543,6 +47672,42 @@
             "format": "double"
           }
         }
+      },
+      "IntegrazioneDto": {
+        "required": [
+          "chiave",
+          "nome",
+          "fornitore",
+          "descrizione",
+          "categoria",
+          "direzione",
+          "abilitata"
+        ],
+        "type": "object",
+        "properties": {
+          "chiave": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "fornitore": {
+            "type": "string"
+          },
+          "descrizione": {
+            "type": "string"
+          },
+          "categoria": {
+            "type": "string"
+          },
+          "direzione": {
+            "type": "string"
+          },
+          "abilitata": {
+            "type": "boolean"
+          }
+        },
+        "description": "One catalogue integration plus this tenant\u0027s enable/disable state."
       },
       "InterventoDettaglioDto": {
         "required": [
@@ -66447,13 +66612,6 @@
             ],
             "description": "When false, TicketWorkLog/CantiereWorkLog entries auto-approve on close. When true, they\nkeep the manual Draft -\u0026gt; Submitted -\u0026gt; Approved/Rejected workflow."
           },
-          "erpIntegrationEnabled": {
-            "type": [
-              "null",
-              "boolean"
-            ],
-            "description": "When true, ERP integration (Onda connections, sync/export, ERP pages) is enabled for this\ntenant. Null/absent leaves the current value unchanged."
-          },
           "analyticsDigestEnabled": {
             "type": [
               "null",
@@ -69145,6 +69303,9 @@
     },
     {
       "name": "Health"
+    },
+    {
+      "name": "Integrazioni"
     },
     {
       "name": "Inventario"
