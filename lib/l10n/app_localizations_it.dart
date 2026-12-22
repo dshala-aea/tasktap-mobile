@@ -40,6 +40,9 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get ddtInIngresso => 'DDT in ingresso';
+
+  @override
   String navContratti(String contratti) {
     return '$contratti';
   }
@@ -316,6 +319,8 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get commonSave => 'Salva';
+
+  @override
   String get filterTitle => 'Filtri';
 
   @override

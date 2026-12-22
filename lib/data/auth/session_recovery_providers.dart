@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/legacy.dart';
 
 import '../sync/submission_queue.dart';
 import '../sync/submission_queue_watcher.dart' show realSubmissionQueueProvider;
+import '../magazzino/ddt_upload_queue.dart';
+import '../magazzino/ddt_upload_queue_watcher.dart' show ddtUploadQueueProvider;
 import '../sync/sync_service.dart' show appDatabaseProvider;
 import '../tickets/ticket_attachment_upload_queue.dart';
 import '../tickets/ticket_attachment_upload_queue_watcher.dart'
@@ -52,6 +54,7 @@ class UnsentWorkFlusher {
     required this.timbraSync,
     required this.cantiereSync,
     required this.ticketTimerSync,
+    required this.ddtUploadQueue,
   });
 
   final SubmissionQueue submissionQueue;
@@ -59,6 +62,10 @@ class UnsentWorkFlusher {
   final TicketAttachmentUploadQueue ticketAttachmentQueue;
   final TimbraSyncService timbraSync;
   final CantiereTimbraSyncService cantiereSync;
+
+  /// Queued DDT d'ingresso uploads (EPIC 25 D-2) — counted by [UnsentWorkCounter], so the manual
+  /// flush has to try them too.
+  final DdtUploadQueue ddtUploadQueue;
 
   /// Queued ticket clock sessions. The counter counts them, so the flush that exists to send what
   /// the counter counted has to try them too — otherwise "Invia ora" leaves the number unchanged
@@ -75,6 +82,7 @@ class UnsentWorkFlusher {
       // `manual` for the same reason timbra takes it: this is a user-initiated attempt, so it
       // clears the in-memory backoff and releases rows a permanent refusal was holding back.
       _swallow(ticketTimerSync.syncNow(manual: true)),
+      _swallow(ddtUploadQueue.processAll(resetBackoff: true)),
     ]);
   }
 
@@ -97,6 +105,7 @@ final unsentWorkFlusherProvider = Provider<UnsentWorkFlusher>((ref) {
     timbraSync: ref.watch(timbraSyncServiceProvider),
     cantiereSync: ref.watch(cantiereTimbraSyncServiceProvider),
     ticketTimerSync: ref.watch(ticketTimerSyncServiceProvider),
+    ddtUploadQueue: ref.watch(ddtUploadQueueProvider),
   );
 });
 

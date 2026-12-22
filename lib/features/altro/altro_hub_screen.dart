@@ -231,6 +231,8 @@ class AltroHubScreen extends ConsumerWidget {
         ];
 
     final canApprove = capabilityHeld(entitlement, 'presenze.absence.approve');
+    final canDdtRead = capabilityHeld(entitlement, 'magazzino.ddt.read');
+    final canDdtWrite = capabilityHeld(entitlement, 'magazzino.ddt.write');
 
     return [
       for (final t in tiles)
@@ -238,6 +240,18 @@ class AltroHubScreen extends ConsumerWidget {
             (t.capability == null ||
                 capabilityHeld(entitlement, t.capability!)))
           AppCompartmentTile(icon: t.icon, label: t.label, onTap: t.onTap),
+      // DDT d'ingresso (EPIC 25 D-2) — visible to a reader or a write-only capturer; a write-only
+      // role goes straight to capture, since the server list requires ddt.read.
+      if (moduleIsOffered('magazzino', entitlement) && (canDdtRead || canDdtWrite))
+        AppCompartmentTile(
+          icon: LucideIcons.receipt,
+          label: l10n.ddtInIngresso,
+          onTap: () => context.push(
+            canDdtRead
+                ? AppRoutes.altroMagazzinoDdt
+                : AppRoutes.altroMagazzinoDdtNuova,
+          ),
+        ),
       // Approving is office work, not part of either self-service screen: the tile appears only
       // for a capability holder (fail-closed when the cache is missing), like the route guard.
       if (canApprove)

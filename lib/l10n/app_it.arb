@@ -48,6 +48,7 @@
       }
     }
   },
+  "ddtInIngresso": "DDT in ingresso",
   "navContratti": "{contratti}",
   "@navContratti": {
     "placeholders": {

@@ -198,6 +198,27 @@ void main() {
     expect(breakdown.isSingular, isFalse);
   });
 
+  test('counts pending DDT uploads and excludes submitted ones', () async {
+    for (final (id, state) in [('ddt-1', 'pendingSync'), ('ddt-2', 'failed'), ('ddt-3', 'submitted')]) {
+      await db
+          .into(db.pendingDdtUploads)
+          .insert(
+            PendingDdtUploadsCompanion.insert(
+              id: id,
+              createdAt: DateTime.utc(2026, 12, 20),
+              magazzinoId: 'mag-1',
+              state: Value(state),
+            ),
+          );
+    }
+    final counter = UnsentWorkCounter(db: db, countVoiceRecordings: () async => 0);
+    final breakdown = await counter.count();
+
+    expect(breakdown.pendingDdtUploads, 2);
+    expect(breakdown.total, 2);
+    expect(breakdown.isEmpty, isFalse);
+  });
+
   test('the singular form is only for exactly one item', () async {
     await _ticket(db, 't-1', state: 'pendingSync');
     final counter = UnsentWorkCounter(db: db, countVoiceRecordings: () async => 0);

@@ -1212,6 +1212,9 @@ void main() {
           'multipart FormData, not a JSON body — there is no schema to check it against',
       'POST /api/tickets/{}/attachments':
           'multipart FormData, not a JSON body — there is no schema to check it against',
+      'POST /api/ddt-ingressi':
+          'multipart FormData (clientId + repeated files), not a JSON body — there is no schema '
+          'to check it against',
       'POST /api/materiali/{}/image':
           'multipart FormData, not a JSON body — there is no schema to check it against',
       'POST /api/users/me/signature':

@@ -5,6 +5,7 @@ import '../../core/audio/pending_recording_store.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../domain/auth/i_auth_repository.dart';
 import '../local/app_database.dart';
+import '../magazzino/ddt_pending_repository.dart';
 import 'retained_owner.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -127,6 +128,12 @@ class SessionEnder {
       await _wipePendingVoice();
     } on Object {
       // best-effort: never block the rest of the teardown
+    }
+    try {
+      final ddtFiles = await _db.select(_db.pendingDdtFiles).get();
+      await DdtPendingRepository.deleteFiles(ddtFiles.map((f) => f.localPath));
+    } on Object {
+      // best-effort: the queue rows go with the database wipe below
     }
     try {
       await _db.wipeAllData();

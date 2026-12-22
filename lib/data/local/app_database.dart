@@ -1627,6 +1627,67 @@ class PendingTicketAttachments extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+// ── pending_ddt_uploads (schema 67) ──────────────────────────────────────────
+/// Local outbox for a DDT d'ingresso photographed/queued on the device (EPIC 25 D-2).
+///
+/// `id` IS the device-generated `clientId` sent as the multipart idempotency key, so every retry
+/// reuses the very same value: the server returns the already-created document (200) instead of
+/// storing a second copy, and answers 409 only if the same clientId is reused with different
+/// content. That makes automatic retry safe for every transient outcome, including a process kill
+/// while a request was in flight.
+///
+///   pendingSync ──(online sweep)──► submitting ──(200/201)──► submitted
+///   submitting  ──(transport/5xx)──► pendingSync
+///   submitting  ──(permanent 4xx)──► failed   (kept for the user, with the server's sentence)
+///
+/// Pages live in [PendingDdtFiles], pointing at durable files under `<documents>/captures/`.
+class PendingDdtUploads extends Table {
+  /// Device-generated UUID; sent as `clientId` on every attempt.
+  TextColumn get id => text()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  TextColumn get magazzinoId => text()();
+  TextColumn get fornitoreId => text().nullable()();
+  TextColumn get ordineFornitoreId => text().nullable()();
+  TextColumn get numeroDocumento => text().nullable()();
+
+  /// Civil date (`yyyy-MM-dd`) — the wire's `dataDocumento`; same text storage as
+  /// [Tickets.dueDate] and read/written through `formatDateOnly`.
+  TextColumn get dataDocumento => text().nullable()();
+
+  /// pendingSync | submitting | submitted | failed
+  TextColumn get state => text().withDefault(const Constant('pendingSync'))();
+
+  /// Human-readable reason of the last permanent refusal (null otherwise).
+  TextColumn get error => text().nullable()();
+
+  /// The server DdtIngresso id once uploaded.
+  TextColumn get serverDdtId => text().nullable()();
+
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// One page (photo or PDF) of a queued [PendingDdtUploads] row, ordered by [numero].
+class PendingDdtFiles extends Table {
+  TextColumn get id => text()();
+
+  /// References [PendingDdtUploads.id] (the clientId). No FK, matching the other outbox tables.
+  TextColumn get uploadId => text()();
+  IntColumn get numero => integer()();
+
+  /// Durable path inside the app's documents directory (`captures/`), never a picker temp path.
+  TextColumn get localPath => text()();
+  TextColumn get fileName => text()();
+  TextColumn get contentType => text()();
+  IntColumn get sizeBytes => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 // ── control_groups ──────────────────────────────────────────────────────────
 /// Section tree of the synced checklists (`SyncControlGroupDto`). Shared by every ticket that uses
 /// the same template version, so rows are upserted and garbage-collected (see
@@ -1813,6 +1874,8 @@ class ChecklistOmittedTickets extends Table {
     CustomerContacts,
     Entitlements,
     PendingTicketAttachments,
+    PendingDdtUploads,
+    PendingDdtFiles,
     CachedTicketControls,
     ControlGroups,
     TicketControls,
@@ -1839,7 +1902,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 66;
+  int get schemaVersion => 67;
 
   @override
   MigrationStrategy get migration {
@@ -2713,6 +2776,12 @@ class AppDatabase extends _$AppDatabase {
           // database ignores it. `IF NOT EXISTS` is Drift's createTable behaviour, so the rewind
           // fixtures that replay this step on the current schema stay safe.
           await m.createTable(giacenze);
+        }
+        if (from < 67) {
+          // EPIC 25 D-2: durable offline upload queue for photographed supplier delivery notes.
+          // Additive tables only; `IF NOT EXISTS` keeps rewind fixtures safe.
+          await m.createTable(pendingDdtUploads);
+          await m.createTable(pendingDdtFiles);
         }
       },
     );

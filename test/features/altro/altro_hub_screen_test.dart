@@ -232,4 +232,24 @@ void main() {
       expect(find.text(label), findsOneWidget, reason: label);
     }
   });
+
+  testWidgets('the DDT entry is visible for a write-only DDT capability', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(400, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final cached = Entitlement(
+      features: const {'magazzino'},
+      capabilities: const {'magazzino.ddt.write'},
+      seatType: 'field',
+      fetchedAt: DateTime.utc(2026, 12, 20),
+    );
+
+    await tester.pumpWidget(_app(cached: cached));
+    await tester.pumpAndSettle();
+
+    expect(find.text('DDT in ingresso'), findsOneWidget);
+  });
 }

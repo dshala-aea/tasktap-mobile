@@ -89,6 +89,30 @@ class CaptureStore {
     );
   }
 
+  /// Writes [bytes] straight into this store under a fresh id and returns the durable file.
+  ///
+  /// Used by operations that transform a captured page in memory (the DDT crop): the result is a
+  /// new durable capture, never a temp-file handoff the OS could purge. [fileName] keeps its
+  /// extension (the upload path and the API's content sniffing both key off it).
+  Future<CapturedFile> saveBytes(
+    List<int> bytes, {
+    required String fileName,
+    String? contentType,
+  }) async {
+    final base = p.basename(fileName);
+    await directory.create(recursive: true);
+    final ext = _safeExtension(base);
+    final target = File(p.join(directory.path, '${const Uuid().v4()}$ext'));
+    await target.writeAsBytes(bytes, flush: true);
+
+    return CapturedFile(
+      path: target.path,
+      fileName: base,
+      contentType: contentType ?? contentTypeForFileName(base),
+      sizeBytes: await target.length(),
+    );
+  }
+
   static String _safeExtension(String fileName) {
     final ext = p.extension(fileName).toLowerCase();
     // A short alphanumeric suffix only: ".pdf", ".jpg", or nothing.

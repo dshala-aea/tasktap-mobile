@@ -2,10 +2,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 
+import '../../core/router/app_router.dart';
 import '../../core/theme/app_rack.dart';
+import '../../l10n/app_localizations.dart';
 import '../../core/utils/error_message.dart';
 import '../../core/utils/offline_guard.dart';
 import '../../core/widgets/widgets.dart';
@@ -114,13 +117,13 @@ class _MagazzinoBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final canWrite =
-        ref
-            .watch(cachedEntitlementProvider)
-            .value
-            ?.capabilities
-            .contains('magazzino.warehouse.write') ??
-        false;
+    final capabilities =
+        ref.watch(cachedEntitlementProvider).value?.capabilities;
+    final canWrite = capabilities?.contains('magazzino.warehouse.write') ?? false;
+    final canDdtRead = capabilities?.contains('magazzino.ddt.read') ?? false;
+    final canDdtWrite = capabilities?.contains('magazzino.ddt.write') ?? false;
+    final ddtLabel =
+        AppLocalizations.of(context)?.ddtInIngresso ?? 'DDT in ingresso';
     return RefreshIndicator(
       onRefresh: () async {
         // Articoli is the offline mirror (synced); Giacenze/Movimenti are online-only reads —
@@ -138,6 +141,16 @@ class _MagazzinoBody extends ConsumerWidget {
               title: 'Magazzino',
               showBack: true,
               actions: [
+                if (canDdtRead || canDdtWrite)
+                  HeaderIconBtn(
+                    icon: LucideIcons.receipt,
+                    label: ddtLabel,
+                    onTap: () => context.push(
+                      canDdtRead
+                          ? AppRoutes.altroMagazzinoDdt
+                          : AppRoutes.altroMagazzinoDdtNuova,
+                    ),
+                  ),
                 if (canWrite)
                   HeaderIconBtn(
                     icon: LucideIcons.arrowLeftRight,
