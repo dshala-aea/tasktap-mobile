@@ -9855,6 +9855,127 @@
         }
       }
     },
+    "/api/fatture-ricevute/{id}/carico": {
+      "post": {
+        "tags": [
+          "FattureRicevute"
+        ],
+        "summary": "Loads the goods of invoice lines that have no delivery note: one goods receipt (quantities and costs per article\nunit) linked to those lines. Refused with 409 \u0060fattura_ddt_presente\u0060 when the invoice cites DDTs, unless\n\u0060ignoraDdtCitati\u0060; beyond the order residual with 409 \u0060eccedenza_non_confermata\u0060 unless\n\u0060confermaEccedenza\u0060; with 409 \u0060fattura_duplicata\u0060 when the same invoice is already loaded; with 409\n\u0060fattura_ricezione_presente\u0060 when the goods seem received already, unless \u0060ignoraRicezioni\u0060. A repeated \u0060clientId\u0060 with the same body returns the same receipt.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FatturaCaricoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FatturaCaricoRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/FatturaCaricoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaCaricoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaCaricoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaCaricoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fatture-ricevute/{id}/righe/{numero}/non-magazzino": {
       "put": {
         "tags": [
@@ -24221,7 +24342,7 @@
         "tags": [
           "RicezioniMerce"
         ],
-        "summary": "Confirms a receipt and loads the stock. Quantity beyond what the order still expected answers 409\n\u0060eccedenza_non_confermata\u0060 until the caller repeats it with \u0060confermaEccedenza\u0060. A repeated\n\u0060clientId\u0060 returns the original receipt (200) and loads nothing twice.",
+        "summary": "Confirms a receipt and loads the stock. Quantity beyond what the order still expected answers 409\n\u0060eccedenza_non_confermata\u0060 until the caller repeats it with \u0060confermaEccedenza\u0060. A delivery-note number\ncited by an invoice that already loaded those goods answers 409 \u0060merce_gia_caricata_da_fattura\u0060 unless\n\u0060ignoraCaricoDaFattura\u0060. A repeated\n\u0060clientId\u0060 returns the original receipt (200) and loads nothing twice.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -47145,6 +47266,128 @@
         },
         "description": "The exclusion body: one local date. Nullable so an omitted \u0060date\u0060 fails model validation\nwith a 400 instead of binding to \u00600001-01-01\u0060 \u2014 a \u0060DateOnly\u0060 struct is never null on\nits own."
       },
+      "FatturaCaricoDto": {
+        "required": [
+          "fornitoreId",
+          "stato",
+          "righe",
+          "candidati",
+          "ricezioneId"
+        ],
+        "type": "object",
+        "properties": {
+          "fornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "stato": {
+            "type": "string"
+          },
+          "righe": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FatturaRiconciliazioneRigaDto"
+            }
+          },
+          "candidati": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FatturaRiconciliazioneCandidatoDto"
+            }
+          },
+          "ricezioneId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "The reconciliation view plus the goods receipt the load created."
+      },
+      "FatturaCaricoRequest": {
+        "type": "object",
+        "properties": {
+          "magazzinoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "ordineFornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "righe": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FatturaCaricoRequestRiga"
+            }
+          },
+          "clientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ignoraDdtCitati": {
+            "type": "boolean"
+          },
+          "confermaEccedenza": {
+            "type": "boolean"
+          },
+          "ignoraRicezioni": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FatturaCaricoRequestRiga": {
+        "type": "object",
+        "properties": {
+          "rigaFatturaNumero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "materialeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantita": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "In the article\u0027s own unit.",
+            "format": "double"
+          },
+          "costoUnitario": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Per article unit: greater than zero, at most 6 decimals.",
+            "format": "double"
+          },
+          "ordineFornitoreRigaId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "FatturaCommessaChiusaDto": {
         "required": [
           "commessaId",
@@ -47237,7 +47480,8 @@
           "allegato",
           "righe",
           "riconciliazioni",
-          "riferimenti"
+          "riferimenti",
+          "notaCredito"
         ],
         "type": "object",
         "properties": {
@@ -47364,6 +47608,9 @@
           },
           "riferimenti": {
             "$ref": "#/components/schemas/FatturaRiferimentiDto"
+          },
+          "notaCredito": {
+            "type": "boolean"
           }
         }
       },
@@ -47378,7 +47625,8 @@
           "numero",
           "data",
           "totaleDocumento",
-          "createdAt"
+          "createdAt",
+          "notaCredito"
         ],
         "type": "object",
         "properties": {
@@ -47436,6 +47684,9 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "notaCredito": {
+            "type": "boolean"
           }
         }
       },
@@ -47587,12 +47838,16 @@
           "fornitoreId",
           "righe",
           "suggerito",
-          "motivoSuggerimento"
+          "motivoSuggerimento",
+          "ricezioneId"
         ],
         "type": "object",
         "properties": {
           "ddtIngressoId": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "uuid"
           },
           "numeroDocumento": {
@@ -47629,6 +47884,10 @@
               "null",
               "string"
             ]
+          },
+          "ricezioneId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -58204,6 +58463,10 @@
             "items": {
               "$ref": "#/components/schemas/RicezioneRigaRequest"
             }
+          },
+          "ignoraCaricoDaFattura": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
