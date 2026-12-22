@@ -6775,6 +6775,47 @@
         }
       }
     },
+    "/api/ddt-ingressi/{id}/estrai": {
+      "post": {
+        "tags": [
+          "DdtIngressi"
+        ],
+        "summary": "Puts the document back in the extraction queue for a fresh reading (D-3). Allowed in\n\u0060DaRivedere\u0060 / \u0060ErroreElaborazione\u0060 (and idempotently \u0060Caricato\u0060); refused with 409 on a\nconfirmed or discarded document, while extraction is running, or when any line already has confirmed values.\nA second extraction updates the existing rows in place instead of duplicating them.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdtIngressoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdtIngressoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdtIngressoDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/ddt-ingressi/{id}/accessi": {
       "get": {
         "tags": [
@@ -42797,6 +42838,7 @@
           "descrizioneEstratta",
           "quantitaEstratta",
           "unitaEstratta",
+          "prezzoUnitarioEstratto",
           "codiceConfermato",
           "descrizioneConfermata",
           "quantitaConfermata",
@@ -42807,6 +42849,7 @@
           "confidenzaDescrizione",
           "confidenzaQuantita",
           "confidenzaUnita",
+          "confidenzaPrezzoUnitario",
           "dubbio"
         ],
         "type": "object",
@@ -42849,6 +42892,15 @@
               "null",
               "string"
             ]
+          },
+          "prezzoUnitarioEstratto": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
           },
           "codiceConfermato": {
             "type": [
@@ -42919,6 +42971,15 @@
             "format": "double"
           },
           "confidenzaUnita": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "confidenzaPrezzoUnitario": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
               "null",
