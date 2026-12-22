@@ -7713,6 +7713,290 @@
         }
       }
     },
+    "/api/erp/stato": {
+      "get": {
+        "tags": [
+          "ErpIntegration"
+        ],
+        "summary": "Connection state of every installed adapter and every system the tenant has a state row for.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErpStatoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErpStatoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErpStatoDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp/sync/run": {
+      "get": {
+        "tags": [
+          "ErpIntegration"
+        ],
+        "summary": "Recent sync runs; filterable by system/entity type. Server-side paging.",
+        "parameters": [
+          {
+            "name": "Page",
+            "in": "query",
+            "description": "1-based page number. Defaults to 1.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "description": "Items per page. Defaults to 20; clamped to 1\u2013100.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "Sort",
+            "in": "query",
+            "description": "Sort field. Prefix with \u0027-\u0027 for descending (e.g. \u0022-nome\u0022).\nAllowed fields are defined per-endpoint via a whitelist; unknown values are rejected.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Q",
+            "in": "query",
+            "description": "Free-text search term (applied per-endpoint).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "SafePage",
+            "in": "query",
+            "description": "Page clamped to [1, \u221E).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "SafePageSize",
+            "in": "query",
+            "description": "PageSize clamped to [1, 100].",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "system",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityType",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ErpSyncEntityTypeEnum"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResultOfErpSyncRunDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResultOfErpSyncRunDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResultOfErpSyncRunDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp/sync": {
+      "post": {
+        "tags": [
+          "ErpIntegration"
+        ],
+        "summary": "Runs one sync of one entity type for one installed adapter, synchronously (the page size is bounded and the\nrun is resumable: an interrupted run loses nothing, rows are upserts). Audited; machine clients keep using\nthe existing export endpoints.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvviaSyncErpRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvviaSyncErpRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/AvviaSyncErpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErpSyncRunResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErpSyncRunResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErpSyncRunResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp/probe": {
+      "post": {
+        "tags": [
+          "ErpIntegration"
+        ],
+        "summary": "Asks the installed adapter whether the ERP is reachable right now and records the attempt in the connection state.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProbeErpRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProbeErpRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ProbeErpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProbeErpResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProbeErpResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProbeErpResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp/link": {
       "get": {
         "tags": [
@@ -37116,6 +37400,28 @@
         },
         "description": "One stored attachment, as returned to clients."
       },
+      "AvviaSyncErpRequest": {
+        "required": [
+          "system",
+          "entityType"
+        ],
+        "type": "object",
+        "properties": {
+          "system": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "entityType": {
+            "$ref": "#/components/schemas/ErpSyncEntityTypeEnum"
+          },
+          "fullResync": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
       "BadgeCard": {
         "required": [
           "badgeId",
@@ -44067,6 +44373,88 @@
         },
         "description": "What the clients read to know which master data is read-only because an ERP owns it."
       },
+      "ErpStatoDto": {
+        "required": [
+          "sistemi"
+        ],
+        "type": "object",
+        "properties": {
+          "sistemi": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ErpStatoSistemaDto"
+            }
+          }
+        }
+      },
+      "ErpStatoSistemaDto": {
+        "required": [
+          "system",
+          "installato",
+          "stato",
+          "versioneAdattatore",
+          "capabilitiesDichiarate",
+          "ultimoTentativoIl",
+          "ultimoSuccessoIl",
+          "ultimoErrore",
+          "erroriConsecutivi"
+        ],
+        "type": "object",
+        "properties": {
+          "system": {
+            "type": "string"
+          },
+          "installato": {
+            "type": "boolean"
+          },
+          "stato": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "versioneAdattatore": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "capabilitiesDichiarate": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ultimoTentativoIl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "ultimoSuccessoIl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "ultimoErrore": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "erroriConsecutivi": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "ErpSyncEntityTypeEnum": {
         "type": "integer"
       },
@@ -44175,6 +44563,225 @@
           }
         },
         "description": "What happened when a flagged outcome was linked to an existing row and its held record applied."
+      },
+      "ErpSyncRunDto": {
+        "required": [
+          "id",
+          "system",
+          "entityType",
+          "stato",
+          "iniziatoIl",
+          "terminatoIl",
+          "letti",
+          "applicati",
+          "invariati",
+          "segnalati",
+          "rifiutati",
+          "errori",
+          "riprovati",
+          "completa",
+          "riepilogo",
+          "motivoAnnullamento"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "system": {
+            "type": "string"
+          },
+          "entityType": {
+            "type": "string"
+          },
+          "stato": {
+            "type": "string"
+          },
+          "iniziatoIl": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "terminatoIl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "letti": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "applicati": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "invariati": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "segnalati": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "rifiutati": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "errori": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "riprovati": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "completa": {
+            "type": "boolean"
+          },
+          "riepilogo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "motivoAnnullamento": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ErpSyncRunResult": {
+        "required": [
+          "runId",
+          "stato",
+          "letti",
+          "applicati",
+          "invariati",
+          "segnalati",
+          "rifiutati",
+          "errori",
+          "riprovati",
+          "completa",
+          "cursoreFinale",
+          "riepilogo"
+        ],
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stato": {
+            "$ref": "#/components/schemas/ErpSyncRunStatoEnum"
+          },
+          "letti": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "applicati": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "invariati": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "segnalati": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "rifiutati": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "errori": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "riprovati": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "completa": {
+            "type": "boolean"
+          },
+          "cursoreFinale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "riepilogo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ErpSyncRunStatoEnum": {
+        "type": "integer",
+        "description": "ADR-0007 \u00A78. Queued and Running are the live states (at most one live run per tenant, system and entity type). The stored\ncursor advances only on Completed and CompletedWithWarnings."
       },
       "ExcelExportRequest": {
         "type": "object",
@@ -49732,6 +50339,55 @@
         },
         "description": "Paginated result wrapper."
       },
+      "PaginatedResultOfErpSyncRunDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ErpSyncRunDto"
+            },
+            "description": "Items for current page."
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Current page number.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of items per page.",
+            "format": "int32"
+          },
+          "totalItems": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Total number of items across all pages.",
+            "format": "int32"
+          },
+          "totalPages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Total number of pages.",
+            "format": "int32"
+          }
+        },
+        "description": "Paginated result wrapper."
+      },
       "PaginatedResultOfFornitoreDto": {
         "type": "object",
         "properties": {
@@ -50882,6 +51538,42 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "ProbeErpRequest": {
+        "required": [
+          "system"
+        ],
+        "type": "object",
+        "properties": {
+          "system": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ProbeErpResult": {
+        "required": [
+          "reachable",
+          "adapterVersion",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "reachable": {
+            "type": "boolean"
+          },
+          "adapterVersion": {
+            "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -66862,6 +67554,9 @@
     },
     {
       "name": "ErpEsportazioni"
+    },
+    {
+      "name": "ErpIntegration"
     },
     {
       "name": "ErpLink"
