@@ -49,6 +49,9 @@ import '../../features/admin/magazzini/admin_magazzino_list_screen.dart';
 import '../../features/admin/magazzini/admin_magazzino_detail_screen.dart';
 import '../../features/admin/magazzini/admin_magazzino_form_screen.dart';
 import '../../features/magazzino/magazzino_screen.dart';
+import '../../features/magazzino/ddt/ddt_list_screen.dart';
+import '../../features/magazzino/ddt/ddt_capture_screen.dart';
+import '../../features/magazzino/ddt/ddt_detail_screen.dart';
 import '../../data/magazzino/magazzino_api_client.dart' show MagazzinoDto;
 import '../../features/admin/prodotti/admin_prodotto_list_screen.dart';
 import '../../features/admin/prodotti/admin_prodotto_detail_screen.dart';
@@ -271,6 +274,14 @@ abstract final class AppRoutes {
   /// feature audit gave it write actions and a reason to be reachable.
   static const String altroMagazzinoGiacenze = '/altro/magazzino/giacenze';
 
+  /// DDT d'ingresso list (EPIC 25 D-2) and its capture flow.
+  static const String altroMagazzinoDdt = '/altro/magazzino/ddt';
+  static const String altroMagazzinoDdtNuova = '/altro/magazzino/ddt/nuova';
+
+  /// Build the detail path for one DDT d'ingresso.
+  static String altroMagazzinoDdtDetail(String id) =>
+      '/altro/magazzino/ddt/$id';
+
   /// Warehouse (Magazzino entity — Sede/Furgone) admin CRUD, distinct from the materiali catalogue
   /// CRUD that already lived at [altroMagazzino]. Gap 2 of the feature audit.
   static const String altroMagazzini = '/altro/magazzino/magazzini';
@@ -404,6 +415,14 @@ final _routeRequirements =
         '/altro/magazzino/magazzini',
         const RouteRequirement.capability('magazzino.warehouse.read'),
         const RouteRequirement.capability('magazzino.warehouse.write'),
+      ),
+      // DDT d'ingresso (EPIC 25 D-2): reading the list/detail needs ddt.read; the `nuova` write
+      // leaf is the capture route and needs ddt.write. Must precede the broader `/altro/magazzino`
+      // entry below.
+      (
+        '/altro/magazzino/ddt',
+        const RouteRequirement.capability('magazzino.ddt.read'),
+        const RouteRequirement.capability('magazzino.ddt.write'),
       ),
       (
         '/altro/magazzino',
@@ -1095,6 +1114,28 @@ GoRouter buildRouter(WidgetRef ref) {
                         path: 'giacenze',
                         parentNavigatorKey: rootNavigatorKey,
                         builder: (context, state) => const MagazzinoScreen(),
+                      ),
+                      // DDT d'ingresso (EPIC 25 D-2): static segment before `:id`, like the two
+                      // above, so `/altro/magazzino/ddt` is not captured as a materiale id.
+                      GoRoute(
+                        path: 'ddt',
+                        parentNavigatorKey: rootNavigatorKey,
+                        builder: (context, state) => const DdtListScreen(),
+                        routes: [
+                          GoRoute(
+                            path: 'nuova',
+                            parentNavigatorKey: rootNavigatorKey,
+                            builder: (context, state) =>
+                                const DdtCaptureScreen(),
+                          ),
+                          GoRoute(
+                            path: ':id',
+                            parentNavigatorKey: rootNavigatorKey,
+                            builder: (context, state) => DdtDetailScreen(
+                              id: state.pathParameters['id']!,
+                            ),
+                          ),
+                        ],
                       ),
                       // Warehouse (Magazzino entity) admin CRUD — Gap 2 of the feature audit.
                       // Also a static segment, ordered before `:id` for the same reason.

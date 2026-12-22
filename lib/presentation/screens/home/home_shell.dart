@@ -23,6 +23,7 @@ import '../../../data/tickets/ticket_creation_queue_watcher.dart';
 import '../../../data/timbratura/cantiere_timbra_sync_watcher.dart';
 import '../../../data/timbratura/cantiere_work_log_reconcile_watcher.dart';
 import '../../../data/timbratura/cantiere_work_log_reconciler.dart';
+import '../../../data/magazzino/ddt_upload_queue_watcher.dart';
 import '../../../data/sync/submission_queue_watcher.dart';
 import '../../../data/timbratura/ticket_timer_sync_watcher.dart';
 import '../../../data/timbratura/timbra_notice.dart';
@@ -105,6 +106,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
       // Same push-on-reconnect treatment for a photo/file picked from ticket detail's Allegati
       // tab while offline (features/ticket/ticket_detail_screen.dart).
       _reconnectUnsubs.add(initTicketAttachmentUploadQueueWatcher(ref));
+      // DDT d'ingresso captured offline (EPIC 25 D-2): same push-on-reconnect treatment; retries
+      // reuse the device clientId so a resend is deduplicated server-side.
+      _reconnectUnsubs.add(initDdtUploadQueueWatcher(ref));
       // A rapportino submitted with no signal is queued (SubmissionQueue) and correctly kept as
       // retryable rather than lost — but nothing ever retried it automatically until this watcher
       // was wired up. Every other offline-write queue in this app (tickets, attachments, timbra,

@@ -5,6 +5,8 @@
 // long offline period — i.e. with every queue full. If it wiped Drift it would destroy exactly the
 // work the flush was trying to send. Only the consented paths (manual logout, recovery-screen
 // discard) may wipe.
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -200,6 +202,42 @@ void main() {
     });
     expect(prefs.getString('unrelated.pref'), isNull);
     expect(zoneResets, 1);
+  });
+
+  test('MANUAL logout deletes pending DDT capture files before wiping the outbox', () async {
+    final tmp = Directory.systemTemp.createTempSync('ender-ddt-files');
+    addTearDown(() {
+      if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+    });
+    final capture = File('${tmp.path}/page.jpg')..writeAsBytesSync([1, 2, 3]);
+    await db
+        .into(db.pendingDdtUploads)
+        .insert(
+          PendingDdtUploadsCompanion.insert(
+            id: 'ddt-client-1',
+            createdAt: DateTime.utc(2026, 12, 20),
+            magazzinoId: 'mag-1',
+          ),
+        );
+    await db
+        .into(db.pendingDdtFiles)
+        .insert(
+          PendingDdtFilesCompanion.insert(
+            id: 'ddt-client-1:1',
+            uploadId: 'ddt-client-1',
+            numero: 1,
+            localPath: capture.path,
+            fileName: 'page.jpg',
+            contentType: 'image/jpeg',
+            sizeBytes: 3,
+          ),
+        );
+
+    await ender().end();
+
+    expect(capture.existsSync(), isFalse);
+    expect(await db.select(db.pendingDdtUploads).get(), isEmpty);
+    expect(await db.select(db.pendingDdtFiles).get(), isEmpty);
   });
 
   test('discardRetainedData wipes WITHOUT signing out (recovery screen)', () async {

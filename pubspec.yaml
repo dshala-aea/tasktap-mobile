@@ -50,6 +50,9 @@ dependencies:
   # Field capture
   signature: ^6.4.0
   image_picker: ^1.2.4
+  # Pure-Dart crop for DDT page retouching (EPIC 25 D-2). Already transitive through the picker
+  # stack; declared directly because lib/ imports it.
+  image: ^4.8.0
   # PDF attachments on rapportino photos/allegati (item 7 of the admin-form audit) — image_picker
   # only ever offers camera/gallery, which can't return a PDF at all.
   file_picker: ^13.4.1

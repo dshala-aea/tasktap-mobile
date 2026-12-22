@@ -130,6 +130,12 @@ abstract class AppLocalizations {
   /// **'{magazzino}'**
   String navMagazzino(String magazzino);
 
+  /// No description provided for @ddtInIngresso.
+  ///
+  /// In it, this message translates to:
+  /// **'DDT in ingresso'**
+  String get ddtInIngresso;
+
   /// No description provided for @navContratti.
   ///
   /// In it, this message translates to:
@@ -627,6 +633,7 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Salva'**
   String get commonSave;
+
   /// No description provided for @filterTitle.
   ///
   /// In it, this message translates to:

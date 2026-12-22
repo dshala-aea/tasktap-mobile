@@ -52,6 +52,7 @@ class UnsentWorkBreakdown {
     this.draftReports = 0,
     this.pendingTickets = 0,
     this.pendingAttachments = 0,
+    this.pendingDdtUploads = 0,
     this.workSessions = 0,
     this.cantierePunches = 0,
     this.ticketTimers = 0,
@@ -66,6 +67,9 @@ class UnsentWorkBreakdown {
 
   /// Ticket-attachment outbox rows in any state but `submitted`.
   final int pendingAttachments;
+
+  /// DDT d'ingresso uploads queued on the device in any state but `submitted`.
+  final int pendingDdtUploads;
 
   /// Personal timbra events still `isPendingSync`, on ANY day.
   final int workSessions;
@@ -85,6 +89,7 @@ class UnsentWorkBreakdown {
       draftReports +
       pendingTickets +
       pendingAttachments +
+      pendingDdtUploads +
       workSessions +
       cantierePunches +
       ticketTimers +
@@ -98,7 +103,8 @@ class UnsentWorkBreakdown {
   @override
   String toString() =>
       'UnsentWorkBreakdown(draftReports: $draftReports, pendingTickets: $pendingTickets, '
-      'pendingAttachments: $pendingAttachments, workSessions: $workSessions, '
+      'pendingAttachments: $pendingAttachments, pendingDdtUploads: $pendingDdtUploads, '
+      'workSessions: $workSessions, '
       'cantierePunches: $cantierePunches, ticketTimers: $ticketTimers, '
       'voiceRecordings: $voiceRecordings)';
 }
@@ -138,6 +144,10 @@ class UnsentWorkCounter {
       _db.pendingTicketAttachments,
     )..where((a) => a.state.equals(PendingTicketState.submitted.toPersistedString()).not())).get();
 
+    final ddtUploads = await (_db.select(
+      _db.pendingDdtUploads,
+    )..where((u) => u.state.equals('submitted').not())).get();
+
     // No day window: a punch from last week that never left the phone is exactly what a
     // technician must be told about before it is wiped.
     final sessions =
@@ -168,6 +178,7 @@ class UnsentWorkCounter {
       draftReports: drafts.length,
       pendingTickets: tickets.length,
       pendingAttachments: attachments.length,
+      pendingDdtUploads: ddtUploads.length,
       workSessions: sessions.length,
       cantierePunches: punches.length,
       ticketTimers: timers.length,

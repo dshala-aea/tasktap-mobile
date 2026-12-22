@@ -32,6 +32,11 @@ final pendingSyncCountProvider = StreamProvider<PendingSyncCount>((ref) {
   final attachmentsStream = (db.select(
     db.pendingTicketAttachments,
   )..where((a) => a.state.isNotValue('submitted'))).watch();
+  // DDT d'ingresso uploads queued on the device (EPIC 25 D-2) — same table states as the other
+  // queues (`pendingSync`/`submitting`/`failed`).
+  final ddtUploadsStream = (db.select(
+    db.pendingDdtUploads,
+  )..where((u) => u.state.isNotValue('submitted'))).watch();
   // A queued ticket timer is hours not yet on the server: a start that never left the phone, or a
   // close waiting behind the signal. `syncError` is the "we tried and were refused" flag, the same
   // meaning the other queues' `failed` state carries.
@@ -61,14 +66,23 @@ final pendingSyncCountProvider = StreamProvider<PendingSyncCount>((ref) {
           ))
           .watch();
 
-  return Rx.combineLatest6(
+  return Rx.combineLatest7(
     reportsStream,
     ticketsStream,
     attachmentsStream,
+    ddtUploadsStream,
     timersStream,
     workSessionsStream,
     cantierePunchesStream,
-    (reports, tickets, attachments, timers, workSessions, cantierePunches) {
+    (
+      reports,
+      tickets,
+      attachments,
+      ddtUploads,
+      timers,
+      workSessions,
+      cantierePunches,
+    ) {
       var pending = 0;
       var failed = 0;
 
@@ -90,6 +104,13 @@ final pendingSyncCountProvider = StreamProvider<PendingSyncCount>((ref) {
         if (a.state == 'failed') {
           failed++;
         } else if (_queuePending.contains(a.state)) {
+          pending++;
+        }
+      }
+      for (final d in ddtUploads) {
+        if (d.state == 'failed') {
+          failed++;
+        } else if (_queuePending.contains(d.state)) {
           pending++;
         }
       }

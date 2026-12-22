@@ -74,6 +74,16 @@ StatusFamily statusFamilyOf(String stato) {
     'approvata' => StatusFamily.good,
     'rifiutata' => StatusFamily.bad,
     'annullata' => StatusFamily.bad,
+    // ── DDT d'ingresso (EPIC 25 D-1/D-2) and its local upload outbox ─────────
+    'caricato' => StatusFamily.info,
+    'in elaborazione' => StatusFamily.warn,
+    'da rivedere' => StatusFamily.warn,
+    'confermato' => StatusFamily.good,
+    'scartato' => StatusFamily.neutral,
+    'errore elaborazione' => StatusFamily.bad,
+    'in coda' => StatusFamily.info,
+    'caricamento' => StatusFamily.warn,
+    'da riprovare' => StatusFamily.bad,
     _ => StatusFamily.neutral,
   };
 }
