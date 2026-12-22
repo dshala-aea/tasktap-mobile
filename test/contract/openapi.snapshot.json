@@ -9507,6 +9507,267 @@
         }
       }
     },
+    "/api/fatture-ricevute/{id}/fornitore": {
+      "put": {
+        "tags": [
+          "FattureRicevute"
+        ],
+        "summary": "Sets or clears the matched supplier by hand (\u0060fornitoreId: null\u0060 clears it).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FatturaFornitoreRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FatturaFornitoreRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/FatturaFornitoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRicevutaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRicevutaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRicevutaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-ricevute/{id}/riconciliazione": {
+      "get": {
+        "tags": [
+          "FattureRicevute"
+        ],
+        "summary": "Reconciliation view: invoice lines with their reconciliation state and, when the supplier is matched, the\nconfirmed DDT lines of that supplier whose movements are usable to apply the invoice price.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRiconciliazioneDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRiconciliazioneDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRiconciliazioneDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "FattureRicevute"
+        ],
+        "summary": "Reconciles invoice lines with confirmed DDT movements of the same supplier: applies each invoice line price\nthrough the \u0022da verificare\u0022 price mechanism (all-or-nothing) and marks the invoice \u0060Riconciliata\u0060.\nReturns the reconciliation view (same shape as GET) with the updated state.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FatturaRiconciliazioneRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FatturaRiconciliazioneRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/FatturaRiconciliazioneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRiconciliazioneDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRiconciliazioneDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRiconciliazioneDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fatture-ricevute/{id}/file": {
       "get": {
         "tags": [
@@ -46580,6 +46841,18 @@
         },
         "description": "The exclusion body: one local date. Nullable so an omitted \u0060date\u0060 fails model validation\nwith a 400 instead of binding to \u00600001-01-01\u0060 \u2014 a \u0060DateOnly\u0060 struct is never null on\nits own."
       },
+      "FatturaFornitoreRequest": {
+        "type": "object",
+        "properties": {
+          "fornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "FatturaRicevutaAllegatoDto": {
         "required": [
           "fileName",
@@ -46613,6 +46886,7 @@
           "id",
           "stato",
           "origine",
+          "fornitoreId",
           "fornitoreDenominazione",
           "fornitorePartitaIva",
           "fornitoreCodiceFiscale",
@@ -46628,7 +46902,8 @@
           "modelloNome",
           "createdAt",
           "allegato",
-          "righe"
+          "righe",
+          "riconciliazioni"
         ],
         "type": "object",
         "properties": {
@@ -46641,6 +46916,13 @@
           },
           "origine": {
             "type": "string"
+          },
+          "fornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           },
           "fornitoreDenominazione": {
             "type": [
@@ -46739,6 +47021,12 @@
             "items": {
               "$ref": "#/components/schemas/FatturaRicevutaRigaDto"
             }
+          },
+          "riconciliazioni": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FatturaRicevutaRiconciliazioneDto"
+            }
           }
         }
       },
@@ -46747,6 +47035,7 @@
           "id",
           "stato",
           "origine",
+          "fornitoreId",
           "fornitoreDenominazione",
           "fornitorePartitaIva",
           "numero",
@@ -46765,6 +47054,13 @@
           },
           "origine": {
             "type": "string"
+          },
+          "fornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           },
           "fornitoreDenominazione": {
             "type": [
@@ -46795,6 +47091,59 @@
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
               "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "FatturaRicevutaRiconciliazioneDto": {
+        "required": [
+          "rigaFatturaNumero",
+          "movimentoId",
+          "ddtIngressoId",
+          "ddtRigaNumero",
+          "prezzoUnitarioApplicato",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "rigaFatturaNumero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "movimentoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ddtIngressoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "ddtRigaNumero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "prezzoUnitarioApplicato": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
               "number",
               "string"
             ],
@@ -46890,6 +47239,332 @@
               "string"
             ],
             "format": "double"
+          }
+        }
+      },
+      "FatturaRiconciliazioneCandidatoDto": {
+        "required": [
+          "ddtIngressoId",
+          "numeroDocumento",
+          "dataDocumento",
+          "fornitoreId",
+          "righe"
+        ],
+        "type": "object",
+        "properties": {
+          "ddtIngressoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "numeroDocumento": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dataDocumento": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "fornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "righe": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FatturaRiconciliazioneCandidatoRigaDto"
+            }
+          }
+        }
+      },
+      "FatturaRiconciliazioneCandidatoRigaDto": {
+        "required": [
+          "numero",
+          "codice",
+          "descrizione",
+          "quantita",
+          "unitaMisura",
+          "materialeId",
+          "movimentoId",
+          "movimentoEccedenzaId",
+          "costoUnitarioAttuale",
+          "daVerificare",
+          "movimentoRisolto",
+          "giaRiconciliatoConFatturaId"
+        ],
+        "type": "object",
+        "properties": {
+          "numero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "codice": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descrizione": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantita": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitaMisura": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "materialeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "movimentoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "movimentoEccedenzaId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "costoUnitarioAttuale": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "daVerificare": {
+            "type": "boolean"
+          },
+          "movimentoRisolto": {
+            "type": "boolean"
+          },
+          "giaRiconciliatoConFatturaId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "FatturaRiconciliazioneDto": {
+        "required": [
+          "fornitoreId",
+          "stato",
+          "righe",
+          "candidati"
+        ],
+        "type": "object",
+        "properties": {
+          "fornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "stato": {
+            "type": "string"
+          },
+          "righe": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FatturaRiconciliazioneRigaDto"
+            }
+          },
+          "candidati": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FatturaRiconciliazioneCandidatoDto"
+            }
+          }
+        }
+      },
+      "FatturaRiconciliazioneRequest": {
+        "type": "object",
+        "properties": {
+          "righe": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FatturaRiconciliazioneRequestRiga"
+            }
+          }
+        }
+      },
+      "FatturaRiconciliazioneRequestRiga": {
+        "type": "object",
+        "properties": {
+          "rigaFatturaNumero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "movimentoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ddtIngressoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "ddtRigaNumero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "FatturaRiconciliazioneRigaDto": {
+        "required": [
+          "numero",
+          "codiceArticoloFornitore",
+          "descrizione",
+          "quantita",
+          "unitaMisura",
+          "prezzoUnitario",
+          "aliquotaIva",
+          "importo",
+          "riconciliata",
+          "movimentoId",
+          "ddtIngressoId",
+          "ddtRigaNumero"
+        ],
+        "type": "object",
+        "properties": {
+          "numero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "codiceArticoloFornitore": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descrizione": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantita": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitaMisura": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "prezzoUnitario": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "aliquotaIva": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "riconciliata": {
+            "type": "boolean"
+          },
+          "movimentoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "ddtIngressoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "ddtRigaNumero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
