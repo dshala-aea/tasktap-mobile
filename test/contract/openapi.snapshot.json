@@ -9253,6 +9253,284 @@
         }
       }
     },
+    "/api/fatture-ricevute": {
+      "post": {
+        "tags": [
+          "FattureRicevute"
+        ],
+        "summary": "Uploads one invoice/receipt: multipart with \u0060clientId\u0060 (idempotency key) and \u0060file\u0060 (FatturaPA XML,\nPDF, JPEG/PNG/WebP; max 10 MB, sniffed by magic bytes). A repeated \u0060clientId\u0060 with the same content\nreturns the same document (200); with different content it is 409.",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ClientId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "File": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRicevutaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRicevutaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRicevutaDto"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRicevutaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRicevutaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRicevutaDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "FattureRicevute"
+        ],
+        "parameters": [
+          {
+            "name": "Page",
+            "in": "query",
+            "description": "1-based page number. Defaults to 1.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "description": "Items per page. Defaults to 20; clamped to 1\u2013100.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "Sort",
+            "in": "query",
+            "description": "Sort field. Prefix with \u0027-\u0027 for descending (e.g. \u0022-nome\u0022).\nAllowed fields are defined per-endpoint via a whitelist; unknown values are rejected.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Q",
+            "in": "query",
+            "description": "Free-text search term (applied per-endpoint).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "SafePage",
+            "in": "query",
+            "description": "Page clamped to [1, \u221E).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "SafePageSize",
+            "in": "query",
+            "description": "PageSize clamped to [1, 100].",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "stato",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResultOfFatturaRicevutaListItemDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResultOfFatturaRicevutaListItemDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResultOfFatturaRicevutaListItemDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-ricevute/{id}": {
+      "get": {
+        "tags": [
+          "FattureRicevute"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRicevutaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRicevutaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRicevutaDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-ricevute/{id}/estrai": {
+      "post": {
+        "tags": [
+          "FattureRicevute"
+        ],
+        "summary": "Re-runs extraction. FatturaPA XML is re-parsed synchronously; PDF/image go back to the queue. Allowed in\n\u0060ErroreElaborazione\u0060, \u0060DaRivedere\u0060 and (\u0060Caricato\u0060; idempotent); refused with 409 while a live\nextraction lease is held.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRicevutaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRicevutaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaRicevutaDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-ricevute/{id}/file": {
+      "get": {
+        "tags": [
+          "FattureRicevute"
+        ],
+        "summary": "Downloads the original file, decrypted, over the authenticated session.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/fleet/vehicles": {
       "get": {
         "tags": [
@@ -46302,6 +46580,319 @@
         },
         "description": "The exclusion body: one local date. Nullable so an omitted \u0060date\u0060 fails model validation\nwith a 400 instead of binding to \u00600001-01-01\u0060 \u2014 a \u0060DateOnly\u0060 struct is never null on\nits own."
       },
+      "FatturaRicevutaAllegatoDto": {
+        "required": [
+          "fileName",
+          "contentType",
+          "sizeBytes",
+          "sha256"
+        ],
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        }
+      },
+      "FatturaRicevutaDto": {
+        "required": [
+          "id",
+          "stato",
+          "origine",
+          "fornitoreDenominazione",
+          "fornitorePartitaIva",
+          "fornitoreCodiceFiscale",
+          "numero",
+          "data",
+          "tipoDocumento",
+          "valuta",
+          "totaleDocumento",
+          "totaleImponibile",
+          "totaleIva",
+          "erroreCodice",
+          "modelloProvider",
+          "modelloNome",
+          "createdAt",
+          "allegato",
+          "righe"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stato": {
+            "type": "string"
+          },
+          "origine": {
+            "type": "string"
+          },
+          "fornitoreDenominazione": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fornitorePartitaIva": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fornitoreCodiceFiscale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "numero": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "tipoDocumento": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "valuta": {
+            "type": "string"
+          },
+          "totaleDocumento": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "totaleImponibile": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "totaleIva": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "erroreCodice": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "modelloProvider": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "modelloNome": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "allegato": {
+            "$ref": "#/components/schemas/FatturaRicevutaAllegatoDto"
+          },
+          "righe": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FatturaRicevutaRigaDto"
+            }
+          }
+        }
+      },
+      "FatturaRicevutaListItemDto": {
+        "required": [
+          "id",
+          "stato",
+          "origine",
+          "fornitoreDenominazione",
+          "fornitorePartitaIva",
+          "numero",
+          "data",
+          "totaleDocumento",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stato": {
+            "type": "string"
+          },
+          "origine": {
+            "type": "string"
+          },
+          "fornitoreDenominazione": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fornitorePartitaIva": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "numero": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "totaleDocumento": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "FatturaRicevutaRigaDto": {
+        "required": [
+          "numero",
+          "codiceArticoloFornitore",
+          "descrizione",
+          "quantita",
+          "unitaMisura",
+          "prezzoUnitario",
+          "sconto",
+          "aliquotaIva",
+          "importo"
+        ],
+        "type": "object",
+        "properties": {
+          "numero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "codiceArticoloFornitore": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descrizione": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantita": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitaMisura": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "prezzoUnitario": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "sconto": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "aliquotaIva": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "FieldBindingDto": {
         "required": [
           "targetField",
@@ -51875,6 +52466,55 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ErpSyncRunDto"
+            },
+            "description": "Items for current page."
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Current page number.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of items per page.",
+            "format": "int32"
+          },
+          "totalItems": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Total number of items across all pages.",
+            "format": "int32"
+          },
+          "totalPages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Total number of pages.",
+            "format": "int32"
+          }
+        },
+        "description": "Paginated result wrapper."
+      },
+      "PaginatedResultOfFatturaRicevutaListItemDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FatturaRicevutaListItemDto"
             },
             "description": "Items for current page."
           },
@@ -69291,6 +69931,9 @@
     },
     {
       "name": "ExtensionFields"
+    },
+    {
+      "name": "FattureRicevute"
     },
     {
       "name": "Fleet"
