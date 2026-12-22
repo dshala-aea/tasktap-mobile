@@ -53,6 +53,9 @@ bool ddtImageDimensionsAllowed(int width, int height) {
     final info = decoder.startDecode(bytes);
     if (info == null) return null;
     if (!ddtImageDimensionsAllowed(info.width, info.height)) return null;
+    // Only a single static page is ever cropped: an animated/multi-frame file would multiply the
+    // pixel budget by its frame count and is not a delivery note photo.
+    if (decoder.numFrames() != 1) return null;
     return (width: info.width, height: info.height);
   } catch (_) {
     return null;
@@ -84,7 +87,7 @@ img.Image? _tryDecodeBaked(Uint8List bytes) {
     // Validate the header dimensions BEFORE decodeImage so a tiny compressed bomb (e.g. a PNG
     // declaring 50000x50000) is rejected without allocating pixel buffers.
     if (ddtImageHeaderDimensions(bytes) == null) return null;
-    final decoded = img.decodeImage(bytes);
+    final decoded = img.decodeImage(bytes, frame: 0);
     if (decoded == null) return null;
     if (!ddtImageDimensionsAllowed(decoded.width, decoded.height)) return null;
     // The picker preview (`Image.file`) honours EXIF orientation, while raw pixel space does not.
