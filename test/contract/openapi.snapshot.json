@@ -6535,7 +6535,7 @@
         "tags": [
           "DdtIngressi"
         ],
-        "summary": "Opens a document. The opening is registered in the access register.",
+        "summary": "Opens a document. The opening is registered in the access register. While the document is \u0060DaRivedere\u0060 the\nresponse carries \u0060bozza\u0060: the matching \u002B validation draft (supplier/order matches, per-line state and\nreasons, suggestions, the receipt draft) and the proposed article ids are persisted on the lines.",
         "parameters": [
           {
             "name": "id",
@@ -6547,6 +6547,279 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdtIngressoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdtIngressoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdtIngressoDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ddt-ingressi/{id}/righe/{numero}": {
+      "put": {
+        "tags": [
+          "DdtIngressi"
+        ],
+        "summary": "Corrects one extracted line during review (D-6). PUT is a full replacement of the line\u0027s confirmed values, so the\nsemantics are explicit: \u0060materialeId: null\u0060 clears the manual article choice (the row returns to the\nmatching proposal; there is no \u0022confirmed without article\u0022 \u2014 to exclude the line send \u0060scarto: true\u0060),\n\u0060quantita: null\u0060 / \u0060unitaDiMisura: null\u0060 clear the override (the extracted value applies again), and\n\u0060scarto: true\u0060 sets the line aside so it is not part of the receipt. Allowed only in \u0060DaRivedere\u0060;\nrefused with 409 otherwise. Returns the document with the recomputed draft (article, order line, quantity,\nunit, excess and reasons recomputed for the confirmed values; discarded lines excluded from the draft/counts).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "numero",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CorreggiRigaDdtRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CorreggiRigaDdtRequest"
+                  }
+                ]
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CorreggiRigaDdtRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdtIngressoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdtIngressoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdtIngressoDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ddt-ingressi/{id}/conferma": {
+      "post": {
+        "tags": [
+          "DdtIngressi"
+        ],
+        "summary": "Confirms a reviewed document (D-6): validates it with the person\u0027s corrections and choices (a Blocco reason \u2014\nduplicate \u2014 needs an explicit \u0060motivoOverride\u0060 of at least 5 characters, otherwise 409 with the reasons),\ncalls \u0060RicezioneService.ConfermaAsync\u0060 (the single path that loads stock and updates the order and weighted\naverage), marks the document \u0060Confermato\u0060 with the receipt id, persists confirmed values and the correction\ndiff, and learns supplier-code mappings. Idempotent: the receipt key is the document id, so a repeated call\nreturns the same receipt (200) and loads nothing twice. The call that transitions the document to\n\u0060Confermato\u0060 (including a crash-resumed confirmation whose receipt already existed) is 201 and audited;\nan already-confirmed repeat is 200 and not audited again.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ConfermaDdtRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ConfermaDdtRequest"
+                  }
+                ]
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ConfermaDdtRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdtIngressoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdtIngressoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdtIngressoDto"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdtIngressoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdtIngressoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdtIngressoDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ddt-ingressi/{id}/rifiuta": {
+      "post": {
+        "tags": [
+          "DdtIngressi"
+        ],
+        "summary": "Rejects (sets aside) a document with a reason. Alias of \u0060scarta\u0060: a rejected document cannot be confirmed.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ScartaDdtRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ScartaDdtRequest"
+                  }
+                ]
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ScartaDdtRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -39474,6 +39747,122 @@
         },
         "description": "One composite binding, as exposed over the wire: several controls answering one PDF\n    field, each from a different maintenance template. Combine defaults to \u0022AnyTrue\u0022."
       },
+      "ConfermaDdtRequest": {
+        "type": "object",
+        "properties": {
+          "fornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "ordineFornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "dataDocumento": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "numeroDocumento": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "magazzinoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confermaEccedenza": {
+            "type": "boolean",
+            "default": false
+          },
+          "motivoOverride": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "righe": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ConfermaDdtRigaRequest"
+            }
+          }
+        }
+      },
+      "ConfermaDdtRigaRequest": {
+        "required": [
+          "numero",
+          "materialeId",
+          "quantita",
+          "unitaDiMisura"
+        ],
+        "type": "object",
+        "properties": {
+          "numero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "materialeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "quantita": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitaDiMisura": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ordineFornitoreRigaId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "scarta": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
       "ConfermaInventarioDto": {
         "required": [
           "sessioneId",
@@ -40169,6 +40558,45 @@
           "Options"
         ],
         "description": "Defines how a Control renders its input and stores its value in a \u003Csee cref=\u0022!:Entities.TicketControl\u0022 /\u003E/\nReportControlObservation row."
+      },
+      "CorreggiRigaDdtRequest": {
+        "required": [
+          "materialeId",
+          "quantita",
+          "unitaDiMisura",
+          "scarto"
+        ],
+        "type": "object",
+        "properties": {
+          "materialeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "quantita": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitaDiMisura": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scarto": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
       },
       "CreaBozzeRequest": {
         "required": [
@@ -42856,6 +43284,71 @@
         },
         "description": "An absence marker on a block row of the calendar."
       },
+      "DdtAbbinamentoDto": {
+        "required": [
+          "fornitore",
+          "ordine",
+          "righe",
+          "bozza",
+          "motivi",
+          "sicure",
+          "daControllare",
+          "nonAbbinate",
+          "confermaBloccata"
+        ],
+        "type": "object",
+        "properties": {
+          "fornitore": {
+            "$ref": "#/components/schemas/DdtFornitoreMatchDto"
+          },
+          "ordine": {
+            "$ref": "#/components/schemas/DdtOrdineMatchDto"
+          },
+          "righe": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdtRigaAbbinataDto"
+            }
+          },
+          "bozza": {
+            "$ref": "#/components/schemas/DdtRicezioneBozzaDto"
+          },
+          "motivi": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdtMotivoDto"
+            }
+          },
+          "sicure": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "daControllare": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "nonAbbinate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "confermaBloccata": {
+            "type": "boolean"
+          }
+        },
+        "description": "The draft produced by the matcher and validator (D-6 review screen): supplier/order matches, per-line state\n    (Sicura/DaControllare/NonAbbinata), reasons, suggestions and the receipt draft a person is asked to confirm."
+      },
       "DdtAccessoDto": {
         "required": [
           "id",
@@ -42932,6 +43425,75 @@
           }
         }
       },
+      "DdtFornitoreMatchDto": {
+        "required": [
+          "esito",
+          "fornitoreId",
+          "ragioneSociale",
+          "attivo",
+          "suggerimenti",
+          "motivi"
+        ],
+        "type": "object",
+        "properties": {
+          "esito": {
+            "type": "string"
+          },
+          "fornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "ragioneSociale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attivo": {
+            "type": "boolean"
+          },
+          "suggerimenti": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdtFornitoreSuggeritoDto"
+            }
+          },
+          "motivi": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdtMotivoDto"
+            }
+          }
+        }
+      },
+      "DdtFornitoreSuggeritoDto": {
+        "required": [
+          "id",
+          "ragioneSociale",
+          "punteggio"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ragioneSociale": {
+            "type": "string"
+          },
+          "punteggio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "DdtIngressoDto": {
         "required": [
           "id",
@@ -42951,7 +43513,12 @@
           "createdBy",
           "createdAt",
           "allegati",
-          "righe"
+          "righe",
+          "confermatoIl",
+          "confermatoDa",
+          "motivoOverride",
+          "correzioneDiff",
+          "bozza"
         ],
         "type": "object",
         "properties": {
@@ -43054,6 +43621,46 @@
             "items": {
               "$ref": "#/components/schemas/DdtRigaDto"
             }
+          },
+          "confermatoIl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "confermatoDa": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "motivoOverride": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "correzioneDiff": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "bozza": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DdtAbbinamentoDto"
+              }
+            ]
           }
         }
       },
@@ -43136,6 +43743,372 @@
           }
         }
       },
+      "DdtMaterialeSuggeritoDto": {
+        "required": [
+          "materialeId",
+          "codice",
+          "nome",
+          "punteggio"
+        ],
+        "type": "object",
+        "properties": {
+          "materialeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "codice": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "punteggio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "DdtMotivoDto": {
+        "required": [
+          "codice",
+          "testo",
+          "gravita"
+        ],
+        "type": "object",
+        "properties": {
+          "codice": {
+            "type": "string"
+          },
+          "testo": {
+            "type": "string"
+          },
+          "gravita": {
+            "type": "string"
+          }
+        }
+      },
+      "DdtOrdineCandidatoDto": {
+        "required": [
+          "ordineId",
+          "numero",
+          "punteggio",
+          "ragioni"
+        ],
+        "type": "object",
+        "properties": {
+          "ordineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "numero": {
+            "type": "string"
+          },
+          "punteggio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "ragioni": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "DdtOrdineMatchDto": {
+        "required": [
+          "ordineId",
+          "numero",
+          "ambiguo",
+          "punteggio",
+          "ragioni",
+          "alternative",
+          "motivi"
+        ],
+        "type": "object",
+        "properties": {
+          "ordineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "numero": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ambiguo": {
+            "type": "boolean"
+          },
+          "punteggio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "ragioni": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "alternative": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdtOrdineCandidatoDto"
+            }
+          },
+          "motivi": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdtMotivoDto"
+            }
+          }
+        }
+      },
+      "DdtRicezioneBozzaDto": {
+        "required": [
+          "fornitoreId",
+          "ordineFornitoreId",
+          "dataRicezione",
+          "numeroDdtFornitore",
+          "righe"
+        ],
+        "type": "object",
+        "properties": {
+          "fornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "ordineFornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "dataRicezione": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "numeroDdtFornitore": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "righe": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdtRicezioneBozzaRigaDto"
+            }
+          }
+        }
+      },
+      "DdtRicezioneBozzaRigaDto": {
+        "required": [
+          "numero",
+          "stato",
+          "ordineFornitoreRigaId",
+          "materialeId",
+          "quantita",
+          "unitaDiMisura",
+          "eccedenza",
+          "motivi"
+        ],
+        "type": "object",
+        "properties": {
+          "numero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "stato": {
+            "type": "string"
+          },
+          "ordineFornitoreRigaId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "materialeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "quantita": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitaDiMisura": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "eccedenza": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "motivi": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdtMotivoDto"
+            }
+          }
+        }
+      },
+      "DdtRigaAbbinataDto": {
+        "required": [
+          "numero",
+          "stato",
+          "origine",
+          "materialeId",
+          "mappaturaId",
+          "ordineRigaId",
+          "quantita",
+          "unita",
+          "quantitaInterna",
+          "eccedenza",
+          "confidenza",
+          "motivi",
+          "suggerimenti",
+          "prezzoOrdineInterno"
+        ],
+        "type": "object",
+        "properties": {
+          "numero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "stato": {
+            "type": "string"
+          },
+          "origine": {
+            "type": "string"
+          },
+          "materialeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "mappaturaId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "ordineRigaId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "quantita": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unita": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantitaInterna": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "eccedenza": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "confidenza": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "motivi": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdtMotivoDto"
+            }
+          },
+          "suggerimenti": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdtMaterialeSuggeritoDto"
+            }
+          },
+          "prezzoOrdineInterno": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "DdtRigaDto": {
         "required": [
           "id",
@@ -43156,7 +44129,8 @@
           "confidenzaQuantita",
           "confidenzaUnita",
           "confidenzaPrezzoUnitario",
-          "dubbio"
+          "dubbio",
+          "scartata"
         ],
         "type": "object",
         "properties": {
@@ -43295,6 +44269,9 @@
             "format": "double"
           },
           "dubbio": {
+            "type": "boolean"
+          },
+          "scartata": {
             "type": "boolean"
           }
         }
