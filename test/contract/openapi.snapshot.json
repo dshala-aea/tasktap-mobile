@@ -7611,6 +7611,326 @@
         }
       }
     },
+    "/api/erp/connessioni": {
+      "get": {
+        "tags": [
+          "ErpConnessioni"
+        ],
+        "summary": "Connections of the current tenant; passwords are never returned (only \u0060hasPassword\u0060).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ErpConnessioneDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ErpConnessioneDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ErpConnessioneDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp/connessioni/{sistema}": {
+      "put": {
+        "tags": [
+          "ErpConnessioni"
+        ],
+        "summary": "Creates or replaces the tenant\u0027s connection for sistema (only \u0060onda\u0060).",
+        "parameters": [
+          {
+            "name": "sistema",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertErpConnessioneRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertErpConnessioneRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertErpConnessioneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErpConnessioneDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErpConnessioneDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErpConnessioneDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "ErpConnessioni"
+        ],
+        "summary": "Deletes the tenant\u0027s connection for sistema; 404 when none exists.",
+        "parameters": [
+          {
+            "name": "sistema",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp/connessioni/prova": {
+      "post": {
+        "tags": [
+          "ErpConnessioni"
+        ],
+        "summary": "Tests reachability with the supplied credentials, falling back field-by-field to the tenant\u0027s saved\nconnection (and its decrypted password when \u0060password\u0060 is omitted). Never throws provider details\nwith embedded secrets: the password is scrubbed from any returned message.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificaErpConnessioneRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificaErpConnessioneRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificaErpConnessioneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvaErpConnessioneDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvaErpConnessioneDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvaErpConnessioneDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp/connessioni/scopri": {
+      "post": {
+        "tags": [
+          "ErpConnessioni"
+        ],
+        "summary": "Reads the ERP\u0027s \u0060$metadata\u0060 entity sets with the supplied credentials (same resolution as \u0060prova\u0060),\nso the admin can build the mapping JSON from the real entity set/column names.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificaErpConnessioneRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificaErpConnessioneRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificaErpConnessioneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScopriErpConnessioneDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScopriErpConnessioneDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScopriErpConnessioneDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScopriErpConnessioneErroreDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScopriErpConnessioneErroreDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScopriErpConnessioneErroreDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp/esportazioni": {
       "post": {
         "tags": [
@@ -44771,6 +45091,73 @@
           }
         }
       },
+      "ErpConnessioneDto": {
+        "required": [
+          "sistema",
+          "server",
+          "idTenant",
+          "dbSource",
+          "username",
+          "hasPassword",
+          "mappingJson",
+          "enabled",
+          "updatedAt",
+          "ultimoSuccessoIl",
+          "ultimoErrore"
+        ],
+        "type": "object",
+        "properties": {
+          "sistema": {
+            "type": "string"
+          },
+          "server": {
+            "type": "string"
+          },
+          "idTenant": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "dbSource": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "hasPassword": {
+            "type": "boolean"
+          },
+          "mappingJson": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "ultimoSuccessoIl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "ultimoErrore": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ErpEsportazioneDto": {
         "required": [
           "id",
@@ -52776,6 +53163,31 @@
         },
         "description": "Distinct Modello values in use across the tenant\u0027s active prodotti, sorted."
       },
+      "ProvaErpConnessioneDto": {
+        "required": [
+          "reachable",
+          "message",
+          "channel"
+        ],
+        "type": "object",
+        "properties": {
+          "reachable": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "channel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "PublishDesignerConfigRequest": {
         "required": [
           "document"
@@ -57123,6 +57535,68 @@
           "TeamMemberBusy"
         ],
         "description": "Why a team-mediated overlap was reported (ADR-0009 \u00A76)."
+      },
+      "ScopriErpConnessioneDto": {
+        "required": [
+          "entitySets"
+        ],
+        "type": "object",
+        "properties": {
+          "entitySets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScopriErpEntitySetDto"
+            }
+          }
+        }
+      },
+      "ScopriErpConnessioneErroreDto": {
+        "required": [
+          "channel",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ScopriErpEntitySetDto": {
+        "required": [
+          "name",
+          "properties"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "properties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScopriErpPropertyDto"
+            }
+          }
+        }
+      },
+      "ScopriErpPropertyDto": {
+        "required": [
+          "name",
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
       },
       "ScortaSottoMinimoDto": {
         "required": [
@@ -66730,6 +67204,67 @@
           }
         }
       },
+      "UpsertErpConnessioneRequest": {
+        "required": [
+          "server",
+          "idTenant",
+          "dbSource",
+          "username",
+          "password",
+          "mappingJson"
+        ],
+        "type": "object",
+        "properties": {
+          "server": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "idTenant": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "dbSource": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "username": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mappingJson": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "description": "Body of \u0060PUT api/erp/connessioni/{sistema}\u0060. \u0060MappingJson\u0060 accepts either a JSON object\n    or a JSON string containing the mapping document; \u0060Password\u0060 omitted/blank keeps the stored one."
+      },
       "UpsertExtensionFieldDefinitionRequest": {
         "type": "object",
         "properties": {
@@ -67419,6 +67954,51 @@
       "VehicleOwnership": {
         "type": "integer",
         "description": "How the tenant holds the vehicle; leasing adds a lease end date."
+      },
+      "VerificaErpConnessioneRequest": {
+        "type": "object",
+        "properties": {
+          "sistema": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "server": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "idTenant": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "dbSource": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "username": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Body of \u0060POST api/erp/connessioni/prova\u0060 and \u0060/scopri\u0060: omitted fields fall back to the\n    tenant\u0027s saved connection (and its decrypted password) when one exists."
       },
       "VerificaItemDto": {
         "required": [
@@ -68528,6 +69108,9 @@
     },
     {
       "name": "EmailTemplates"
+    },
+    {
+      "name": "ErpConnessioni"
     },
     {
       "name": "ErpEsportazioni"
