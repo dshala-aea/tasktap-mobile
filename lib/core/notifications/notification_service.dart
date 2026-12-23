@@ -104,7 +104,7 @@ class NotificationService {
     // ignore: deprecated_member_use
     _messaging.onTokenRefresh.listen((newToken) {
       _currentToken = newToken;
-      debugPrint('FCM token refreshed: $newToken');
+      debugPrint('FCM token refreshed');
       final accessToken = _lastAccessToken;
       if (accessToken != null) {
         registerDeviceToken(accessToken);
@@ -440,8 +440,6 @@ class NotificationService {
       return;
     }
 
-    debugPrint('FCM foreground: ${notification.title} — ${notification.body}');
-
     // Pull the new notification into the local mirror so the badge and the list reflect it now.
     //
     // The comment that stood here claimed "the in-app notification list will be refreshed via the
@@ -516,7 +514,6 @@ class NotificationService {
         return;
       }
       _currentToken = await _tryGetToken();
-      debugPrint('FCM token: $_currentToken');
 
       if (_currentToken != null) {
         pushBreadcrumb(

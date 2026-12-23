@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_appauth/flutter_appauth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../../core/crash_reporting/pii_scrubber.dart';
 import '../../core/startup/startup_report.dart';
 import '../../domain/auth/auth_failure.dart';
 import '../../domain/auth/auth_user.dart';
@@ -132,7 +133,7 @@ class ZitadelAuthRepository implements IAuthRepository {
     if (mapped is SessionExpired || mapped is UnknownAuthError) {
       // Neither says anything about a session, and the raw text of a native SDK error is no help
       // to a technician: a short fixed reason, the detail goes to the debug log only.
-      debugPrint('Browser sign-in failed: $e');
+      debugPrint(scrubPii('Browser sign-in failed: $e'));
       return const UnknownAuthError('accesso non riuscito, riprova');
     }
     return mapped;

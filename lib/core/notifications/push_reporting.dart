@@ -24,6 +24,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../crash_reporting/pii_scrubber.dart';
 import '../crash_reporting/crash_reporter.dart';
 
 /// Where in the push pipeline something happened.
@@ -80,7 +81,7 @@ void reportPushFailure(
   Map<String, String>? tags,
   String? onceKey,
 }) {
-  debugPrint('push/${stage.slug} failed: $error');
+  debugPrint(scrubPii('push/${stage.slug} failed: $error'));
   if (onceKey != null && !_reportedOnce.add('failure/$onceKey')) return;
 
   try {

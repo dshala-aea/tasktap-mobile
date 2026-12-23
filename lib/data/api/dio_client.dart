@@ -123,7 +123,7 @@ final dioProvider = Provider<Dio>((ref) {
         onError: (error, handler) {
           debugPrint(
             '✗ ${error.type.name} ${error.response?.statusCode ?? ''} '
-            '${error.requestOptions.uri} — ${error.message}',
+            '${error.requestOptions.uri.path} — ${error.message}',
           );
           handler.next(error);
         },
