@@ -35351,39 +35351,6 @@
         }
       }
     },
-    "/api/WorkLog/kiosk/scan-user": {
-      "post": {
-        "tags": [
-          "WorkLog"
-        ],
-        "summary": "Reverse scan: supervisor scans a technician\u0027s static QR code.\nValidates QrCodeToken and clock-in / clock-out the scanned user.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReverseScanRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReverseScanRequest"
-              }
-            },
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/ReverseScanRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
     "/api/WorkLog/mobile/today": {
       "get": {
         "tags": [
@@ -58663,43 +58630,6 @@
               "null",
               "string"
             ]
-          }
-        }
-      },
-      "ReverseScanRequest": {
-        "required": [
-          "scannedUserQrToken",
-          "supervisorUserId",
-          "locationId",
-          "customerId",
-          "type"
-        ],
-        "type": "object",
-        "properties": {
-          "scannedUserQrToken": {
-            "type": "string"
-          },
-          "supervisorUserId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "locationId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "customerId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "type": {
-            "type": "string"
-          },
-          "clientEventId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
           }
         }
       },

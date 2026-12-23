@@ -27,10 +27,10 @@
 // throwing, and `events` stays a plain broadcast stream nobody is forced to
 // listen to.
 //
-// This class is intentionally Riverpod-agnostic (constructor takes a plain
-// `String Function()` token callback) so it stays independently testable; the
-// wiring below (`realtimeConnectionProvider`) is what supplies that callback
-// from `currentUserProvider`. Task 4 owns actually calling `connect()` and
+// This class is intentionally Riverpod-agnostic (constructor takes plain token
+// callbacks) so it stays independently testable; the wiring below
+// (`realtimeConnectionProvider`) is what supplies them from
+// `currentUserProvider` and the auth repository. Task 4 owns actually calling `connect()` and
 // subscribing to `events` from the app shell — this file only builds the
 // reusable primitive and the provider that hands out a single shared instance.
 //
@@ -48,7 +48,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:signalr_hub/signalr_client.dart';
 
 import '../../core/config/env.dart';
+import '../../domain/auth/i_auth_repository.dart';
 import '../../presentation/providers/auth_providers.dart';
+import '../sync/connectivity_provider.dart' show isOnlineProvider;
 
 /// A parsed `"ReceiveEvent"` hub message: `{ type, data, occurredAt }` on the wire,
 /// `occurredAt` deliberately dropped here (no current consumer needs it — add it back
@@ -84,11 +86,44 @@ extension type RealtimeNotificationMessage._(
   DateTime get createdAt => _value.createdAt;
 }
 
-class RealtimeConnection {
-  RealtimeConnection({required String Function() accessTokenProvider})
-    : _accessTokenProvider = accessTokenProvider;
+/// The access token for a hub handshake, refreshed first when it is expired or about to be.
+///
+/// The hub closes when the token expires, and nothing else refreshes it unless a Dio request
+/// happens to go out. Same conditions as `AuthInterceptor`'s proactive refresh, and the same
+/// single-flight [IAuthRepository.refreshSession], so the two never redeem the refresh token
+/// twice. A failed refresh returns the cached token and never ends the session: that verdict
+/// belongs to the Dio 401 path.
+Future<String> freshHubAccessToken(
+  IAuthRepository authRepo, {
+  required bool Function() isOnline,
+  Duration margin = const Duration(seconds: 60),
+  DateTime Function()? clock,
+}) async {
+  final user = authRepo.currentUser;
+  if (user == null) return '';
+  final soon = (clock ?? DateTime.now)().toUtc().add(margin);
+  final stale = user.accessToken.isEmpty || user.expiresAt.isBefore(soon);
+  if (!stale || user.refreshToken.isEmpty || !isOnline()) return user.accessToken;
+  try {
+    final result = await authRepo.refreshSession();
+    return result.user?.accessToken ?? user.accessToken;
+  } catch (_) {
+    return user.accessToken;
+  }
+}
 
+class RealtimeConnection {
+  RealtimeConnection({
+    required String Function() accessTokenProvider,
+    Future<String> Function()? handshakeTokenProvider,
+  }) : _accessTokenProvider = accessTokenProvider,
+       _handshakeTokenProvider = handshakeTokenProvider;
+
+  /// Synchronous snapshot, used only to decide whether [connect] should do anything.
   final String Function() _accessTokenProvider;
+
+  /// Token actually sent on each handshake; may refresh it first. Falls back to the snapshot.
+  final Future<String> Function()? _handshakeTokenProvider;
   HubConnection? _connection;
   final _eventsController = StreamController<RealtimeEvent>.broadcast();
   final _notificationsController = StreamController<RealtimeNotificationMessage>.broadcast();
@@ -131,7 +166,7 @@ class RealtimeConnection {
       final connection = HubConnectionBuilder()
           .withUrl(
             '${Env.apiBaseUrl}/api/hubs/notifications',
-            options: HttpConnectionOptions(accessTokenFactory: () async => _accessTokenProvider()),
+            options: HttpConnectionOptions(accessTokenFactory: handshakeToken),
           )
           .withAutomaticReconnect()
           .build();
@@ -162,6 +197,11 @@ class RealtimeConnection {
       _connection = null;
     }
   }
+
+  /// What signalr_hub calls before every handshake, reconnects included.
+  @visibleForTesting
+  Future<String> handshakeToken() async =>
+      await _handshakeTokenProvider?.call() ?? _accessTokenProvider();
 
   /// Parses and emits a `ReceiveNotification` hub message, in the same defensive style as the
   /// `ReceiveEvent` registration above (missing/empty `arguments`, or a non-`Map` payload, are
@@ -233,6 +273,10 @@ class RealtimeConnection {
 final realtimeConnectionProvider = Provider<RealtimeConnection>((ref) {
   final connection = RealtimeConnection(
     accessTokenProvider: () => ref.read(currentUserProvider)?.accessToken ?? '',
+    handshakeTokenProvider: () => freshHubAccessToken(
+      ref.read(authRepositoryProvider),
+      isOnline: () => ref.read(isOnlineProvider),
+    ),
   );
   ref.onDispose(() => connection.dispose());
   return connection;
