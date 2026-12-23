@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
@@ -65,10 +67,28 @@ class KioskModeState {
 /// persist + lock), deactivate (PIN check + unlock + wipe), and react to the backend revoking
 /// this device out from under it.
 class KioskModeNotifier extends StateNotifier<KioskModeState> {
-  KioskModeNotifier(this._store, this._api, this._lock)
-    : super(const KioskModeState()) {
+  KioskModeNotifier(
+    this._store,
+    this._api,
+    this._lock, {
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now,
+       super(const KioskModeState()) {
     _init();
   }
+
+  /// How long a successful provisioning is trusted before the next QR refresh asks again. The
+  /// server rotates the signing key together with the API key, so a cached key can go stale.
+  static const _provisioningMaxAge = Duration(minutes: 5);
+
+  final DateTime Function() _clock;
+
+  /// Last successful provisioning. In memory only: after a restart it is null, which reads as
+  /// stale.
+  DateTime? _lastProvisionedAt;
+
+  /// Single-flight slot for [_provision], tied to the API key it was started with.
+  ({String rawKey, Future<KioskProvisioning> result})? _provisioning;
 
   final KioskCredentialsStore _store;
   final KioskApiClient _api;
@@ -142,6 +162,7 @@ class KioskModeNotifier extends StateNotifier<KioskModeState> {
       serverTimeOffsetSeconds: _serverOffsetSeconds(provisioning.serverTimeUtc),
       expiresInSeconds: provisioning.expiresInSeconds,
     );
+    _lastProvisionedAt = _clock();
     final outcome = await _lock.start();
     state = KioskModeState(
       loading: false,
@@ -151,7 +172,9 @@ class KioskModeNotifier extends StateNotifier<KioskModeState> {
     );
   }
 
-  /// Fetches the next rotating QR token for display. On
+  /// Generates the next rotating QR token for display, re-provisioning the signing key when it
+  /// is missing or older than [_provisioningMaxAge]. With a cached key that happens in the
+  /// background, so an offline or slow network never delays the QR. On
   /// [KioskApiFailureReason.invalidOrRevoked] — the admin revoked this device from the web —
   /// automatically deactivates kiosk mode on the device itself rather than leaving it pinned to
   /// a dead credential forever.
@@ -162,27 +185,29 @@ class KioskModeNotifier extends StateNotifier<KioskModeState> {
     }
 
     if (creds.deviceId == null || creds.signingKey == null) {
-      try {
-        final provisioning = await _api.provision(creds.rawKey);
-        final offset = _serverOffsetSeconds(provisioning.serverTimeUtc);
-        await _store.saveProvisioning(
-          deviceId: provisioning.deviceId,
-          signingKey: provisioning.signingKey,
-          serverTimeOffsetSeconds: offset,
-          expiresInSeconds: provisioning.expiresInSeconds,
-        );
-        creds = creds.copyWith(
-          deviceId: provisioning.deviceId,
-          signingKey: provisioning.signingKey,
-          serverTimeOffsetSeconds: offset,
-          expiresInSeconds: provisioning.expiresInSeconds,
-        );
-      } on KioskApiException catch (e) {
-        if (e.reason == KioskApiFailureReason.invalidOrRevoked) {
-          await _forceDeactivate();
-        }
-        rethrow;
-      }
+      // Nothing to draw a QR with: wait for the key, and let the failure reach the screen.
+      final provisioning = await _provision(creds.rawKey);
+      creds = creds.copyWith(
+        deviceId: provisioning.deviceId,
+        signingKey: provisioning.signingKey,
+        serverTimeOffsetSeconds: _serverOffsetSeconds(
+          provisioning.serverTimeUtc,
+        ),
+        expiresInSeconds: provisioning.expiresInSeconds,
+      );
+    } else if (_provisioningIsStale) {
+      // Every failure is swallowed: the cached key stays in use and the next refresh retries.
+      // A revoked key has already deactivated the device inside [_provisionNow].
+      unawaited(
+        _provision(creds.rawKey).then<void>(
+          (_) {},
+          onError: (Object e, StackTrace st) {
+            if (e is! KioskApiException) {
+              _report('Kiosk re-provisioning failed (keeping cached key)', e, st);
+            }
+          },
+        ),
+      );
     }
 
     final issuedAt = DateTime.now().toUtc().add(
@@ -196,6 +221,60 @@ class KioskModeNotifier extends StateNotifier<KioskModeState> {
       ),
       expiresInSeconds: creds.expiresInSeconds,
     );
+  }
+
+  bool get _provisioningIsStale {
+    final last = _lastProvisionedAt;
+    if (last == null) return true;
+    final age = _clock().difference(last);
+    // Negative: the tablet clock moved back, so the age cannot be trusted.
+    return age.isNegative || age >= _provisioningMaxAge;
+  }
+
+  Future<KioskProvisioning> _provision(String rawKey) {
+    final running = _provisioning;
+    if (running != null && running.rawKey == rawKey) return running.result;
+    final result = _provisionNow(rawKey);
+    _provisioning = (rawKey: rawKey, result: result);
+    void release() {
+      if (identical(_provisioning?.result, result)) _provisioning = null;
+    }
+
+    result.then<void>((_) => release(), onError: (Object _) => release());
+    return result;
+  }
+
+  /// Fetches and persists the signing key. An answer that arrives after this device was
+  /// deactivated or re-activated with another key changes nothing.
+  Future<KioskProvisioning> _provisionNow(String rawKey) async {
+    Future<bool> stillCurrent() async =>
+        (await _store.read())?.rawKey == rawKey && mounted;
+
+    try {
+      final provisioning = await _api.provision(rawKey);
+      if (provisioning.deviceId.isEmpty || provisioning.signingKey.isEmpty) {
+        // A malformed answer must not overwrite a good cached key.
+        throw const KioskApiException(KioskApiFailureReason.unknown);
+      }
+      if (await stillCurrent()) {
+        await _store.saveProvisioning(
+          deviceId: provisioning.deviceId,
+          signingKey: provisioning.signingKey,
+          serverTimeOffsetSeconds: _serverOffsetSeconds(
+            provisioning.serverTimeUtc,
+          ),
+          expiresInSeconds: provisioning.expiresInSeconds,
+        );
+        _lastProvisionedAt = _clock();
+      }
+      return provisioning;
+    } on KioskApiException catch (e) {
+      if (e.reason == KioskApiFailureReason.invalidOrRevoked &&
+          await stillCurrent()) {
+        await _forceDeactivate();
+      }
+      rethrow;
+    }
   }
 
   static int _serverOffsetSeconds(DateTime serverTimeUtc) =>

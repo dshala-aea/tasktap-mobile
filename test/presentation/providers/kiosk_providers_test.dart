@@ -212,6 +212,9 @@ void main() {
 
   group('refreshQr', () {
     test('generates a v3 token locally when already provisioned', () async {
+      // Cold start counts as stale, so a re-provision runs in the background; it fails here.
+      when(() => api.provision('sp_x'))
+          .thenThrow(const KioskApiException(KioskApiFailureReason.network));
       when(() => store.read()).thenAnswer(
         (_) async => KioskCredentials(
           rawKey: 'sp_x',
@@ -234,7 +237,6 @@ void main() {
         startsWith('v3:abcdef01-1111-1111-1111-111111111111:'),
       );
       expect(token.expiresInSeconds, 300);
-      verifyNever(() => api.provision(any()));
     });
 
     test('provisions first, then generates when the key is missing', () async {
@@ -323,6 +325,184 @@ void main() {
         verifyNever(() => store.clear());
       },
     );
+  });
+
+  group('refreshQr — re-provisioning with a cached key', () {
+    const newDeviceId = 'abcdef02-2222-2222-2222-222222222222';
+    final oldSigningKey = base64.encode(List<int>.filled(32, 1));
+    late KioskCredentials? stored;
+    late DateTime now;
+
+    KioskCredentials cached(String rawKey) => KioskCredentials(
+      rawKey: rawKey,
+      deviceLabel: '',
+      deviceId: 'abcdef01-1111-1111-1111-111111111111',
+      signingKey: oldSigningKey,
+    );
+
+    KioskProvisioning answer({String? signingKey}) => KioskProvisioning(
+      deviceId: newDeviceId,
+      signingKey: signingKey ?? base64.encode(List<int>.filled(32, 2)),
+      expiresInSeconds: 300,
+      serverTimeUtc: DateTime.now().toUtc(),
+    );
+
+    Future<void> settle() => Future<void>.delayed(Duration.zero);
+
+    Future<KioskModeNotifier> started() async {
+      final notifier = KioskModeNotifier(store, api, lock, clock: () => now);
+      await settle();
+      return notifier;
+    }
+
+    void verifyNothingSaved() => verifyNever(
+      () => store.saveProvisioning(
+        deviceId: any(named: 'deviceId'),
+        signingKey: any(named: 'signingKey'),
+        serverTimeOffsetSeconds: any(named: 'serverTimeOffsetSeconds'),
+        expiresInSeconds: any(named: 'expiresInSeconds'),
+      ),
+    );
+
+    setUp(() {
+      stored = cached('sp_x');
+      now = DateTime(2026, 12, 1, 8);
+      when(() => store.read()).thenAnswer((_) async => stored);
+      when(() => store.clear()).thenAnswer((_) async => stored = null);
+      when(
+        () => store.saveProvisioning(
+          deviceId: any(named: 'deviceId'),
+          signingKey: any(named: 'signingKey'),
+          serverTimeOffsetSeconds: any(named: 'serverTimeOffsetSeconds'),
+          expiresInSeconds: any(named: 'expiresInSeconds'),
+        ),
+      ).thenAnswer((_) async {});
+      when(() => lock.start()).thenAnswer((_) async => KioskLockOutcome.locked);
+      when(() => lock.stop()).thenAnswer((_) async {});
+    });
+
+    test('a hanging provision never delays the QR and is not stacked', () async {
+      when(() => api.provision('sp_x'))
+          .thenAnswer((_) => Completer<KioskProvisioning>().future);
+      final notifier = await started();
+
+      expect((await notifier.refreshQr()).token, startsWith('v3:abcdef01'));
+      expect((await notifier.refreshQr()).token, startsWith('v3:abcdef01'));
+
+      verify(() => api.provision('sp_x')).called(1);
+    });
+
+    test('asks again only once the last success is 5 minutes old', () async {
+      when(() => api.provision('sp_x')).thenAnswer((_) async => answer());
+      final notifier = await started();
+
+      await notifier.refreshQr();
+      await settle();
+      now = now.add(const Duration(minutes: 4));
+      await notifier.refreshQr();
+      await settle();
+      verify(() => api.provision('sp_x')).called(1);
+      verify(
+        () => store.saveProvisioning(
+          deviceId: newDeviceId,
+          signingKey: any(named: 'signingKey'),
+          serverTimeOffsetSeconds: any(named: 'serverTimeOffsetSeconds'),
+          expiresInSeconds: 300,
+        ),
+      ).called(1);
+
+      now = now.add(const Duration(minutes: 1));
+      await notifier.refreshQr();
+      await settle();
+      verify(() => api.provision('sp_x')).called(1);
+    });
+
+    test('activation counts as a successful provisioning', () async {
+      stored = null;
+      when(() => api.provision('sp_x')).thenAnswer((_) async => answer());
+      when(
+        () => store.save(
+          rawKey: any(named: 'rawKey'),
+          deviceLabel: any(named: 'deviceLabel'),
+          exitPin: any(named: 'exitPin'),
+          deviceId: any(named: 'deviceId'),
+          signingKey: any(named: 'signingKey'),
+          serverTimeOffsetSeconds: any(named: 'serverTimeOffsetSeconds'),
+          expiresInSeconds: any(named: 'expiresInSeconds'),
+        ),
+      ).thenAnswer((_) async => stored = cached('sp_x'));
+      final notifier = await started();
+
+      await notifier.activate(rawKey: 'sp_x', deviceLabel: '', exitPin: '1234');
+      await notifier.refreshQr();
+      await settle();
+
+      verify(() => api.provision('sp_x')).called(1); // activation only
+    });
+
+    test('a revoked key deactivates from the background', () async {
+      when(() => api.provision('sp_x')).thenAnswer(
+        (_) async => throw const KioskApiException(
+          KioskApiFailureReason.invalidOrRevoked,
+        ),
+      );
+      final notifier = await started();
+
+      expect((await notifier.refreshQr()).token, startsWith('v3:'));
+      await settle();
+
+      expect(notifier.state.active, isFalse);
+      verify(() => store.clear()).called(1);
+      verify(() => lock.stop()).called(1);
+    });
+
+    final transient = <String, Future<KioskProvisioning> Function()>{
+      for (final reason in [
+        KioskApiFailureReason.network,
+        KioskApiFailureReason.notEntitled,
+        KioskApiFailureReason.unknown,
+      ])
+        reason.name: () async => throw KioskApiException(reason),
+      'a malformed body': () async => throw const FormatException('bad date'),
+      'an empty signing key': () async => answer(signingKey: ''),
+    };
+    for (final entry in transient.entries) {
+      test('${entry.key} keeps the cached key and stays active', () async {
+        when(() => api.provision('sp_x')).thenAnswer((_) => entry.value());
+        final notifier = await started();
+
+        expect((await notifier.refreshQr()).token, startsWith('v3:abcdef01'));
+        await settle();
+
+        expect(notifier.state.active, isTrue);
+        verifyNever(() => store.clear());
+        verifyNothingSaved();
+      });
+    }
+
+    for (final revoked in [true, false]) {
+      final what = revoked ? 'revocation' : 'success';
+      test('a late $what for a replaced API key changes nothing', () async {
+        final pending = Completer<KioskProvisioning>();
+        when(() => api.provision('sp_x')).thenAnswer((_) => pending.future);
+        final notifier = await started();
+        await notifier.refreshQr();
+
+        stored = cached('sp_other');
+        if (revoked) {
+          pending.completeError(
+            const KioskApiException(KioskApiFailureReason.invalidOrRevoked),
+          );
+        } else {
+          pending.complete(answer());
+        }
+        await settle();
+
+        expect(notifier.state.active, isTrue);
+        verifyNever(() => store.clear());
+        verifyNothingSaved();
+      });
+    }
   });
 
   group('deactivate', () {
