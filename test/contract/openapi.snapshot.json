@@ -1518,17 +1518,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedResultOfAiCallLog"
+                  "$ref": "#/components/schemas/PaginatedResultOfAiCallLogDto"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedResultOfAiCallLog"
+                  "$ref": "#/components/schemas/PaginatedResultOfAiCallLogDto"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedResultOfAiCallLog"
+                  "$ref": "#/components/schemas/PaginatedResultOfAiCallLogDto"
                 }
               }
             }
@@ -37406,7 +37406,24 @@
         },
         "description": "Request model for an admin/supervisor force-close of another user\u0027s open entry."
       },
-      "AiCallLog": {
+      "AiCallLogDto": {
+        "required": [
+          "id",
+          "tenantId",
+          "userId",
+          "reportId",
+          "model",
+          "tokensIn",
+          "tokensOut",
+          "estimatedCost",
+          "succeeded",
+          "pricingVersion",
+          "audioSeconds",
+          "chargedCredits",
+          "graceCredits",
+          "createdAt",
+          "updatedAt"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -37432,7 +37449,10 @@
             "format": "uuid"
           },
           "model": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "tokensIn": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -37453,6 +37473,7 @@
           "estimatedCost": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
+              "null",
               "number",
               "string"
             ],
@@ -37473,7 +37494,6 @@
               "integer",
               "string"
             ],
-            "description": "Audio seconds transcribed by this call (0 for a pure LLM call). Provider-side usage,\n            kept for audit and cost analysis; customers are shown credits, never this.",
             "format": "int32"
           },
           "chargedCredits": {
@@ -37482,7 +37502,6 @@
               "integer",
               "string"
             ],
-            "description": "Credits billed to the customer for this row. A failed call is 0 even though its\n            provider cost is recorded. A conversation turn makes several LLM calls but is metered once, so\n            the turn\u0027s whole charge is booked on its last row: SUM(ChargedCredits) is the billable total.",
             "format": "int32"
           },
           "graceCredits": {
@@ -37491,7 +37510,6 @@
               "integer",
               "string"
             ],
-            "description": "Credits consumed on this row ABOVE the allowance while overage was NOT allowed (\u0022grace\u0022: a live session\n            finishing its job, a transcription). Never billable, now or retroactively: the overage sweep sums only\n            int AiCallLog.ChargedCredits, so enabling overage later cannot turn earlier grace usage into a Stripe charge.\n            The Redis counter counts both; this table is what Stripe is billed from.",
             "format": "int32"
           },
           "createdAt": {
@@ -37503,11 +37521,10 @@
               "null",
               "string"
             ],
-            "description": "Date and time when the entity was last updated.",
             "format": "date-time"
           }
         },
-        "description": "Full-detail per-call record of an AI draft-generation call \u2014 the durable, queryable audit and\nbilling record behind the fast Redis monthly counter (\u0060IAiQuotaStore\u0060). Every call is\nlogged here regardless of whether it was within the included allowance or overage, so the\nnightly overage-reporting sweep (Task 7) can sum a tenant\u0027s calls for the current period."
+        "description": "One row of the tenant\u0027s AI call log. \u0060Model\u0060, \u0060EstimatedCost\u0060 and \u0060PricingVersion\u0060 are filled only\nfor a SuperUser and are null for everyone else."
       },
       "AiConversationAuthorDto": {
         "required": [
@@ -53963,13 +53980,13 @@
         },
         "description": "Page of results. Same shape as the API layer\u0027s \u0060PaginatedResult\u0026lt;T\u0026gt;\u0060 (which lives in\n\u0060TaskTapAPI.Api\u0060 and so cannot be referenced from Application)."
       },
-      "PaginatedResultOfAiCallLog": {
+      "PaginatedResultOfAiCallLogDto": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/AiCallLog"
+              "$ref": "#/components/schemas/AiCallLogDto"
             },
             "description": "Items for current page."
           },
