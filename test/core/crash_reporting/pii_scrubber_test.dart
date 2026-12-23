@@ -1,4 +1,5 @@
 // dart format width=100
+// ignore_for_file: invalid_use_of_internal_member
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -120,8 +121,31 @@ void main() {
       expectClean();
     });
 
-    test('transactions and their spans are scrubbed', () async {
-      final transaction = Sentry.startTransaction('screen $_email', 'ui.load');
+    test('streamed spans (the default trace mode) are scrubbed', () async {
+      await Sentry.startSpan('screen $_email', (_) async {
+        await Sentry.startSpan(
+          'lookup $_email',
+          (span) async {},
+          attributes: {
+            'body': SentryAttribute.string(_notification),
+            'url': SentryAttribute.string('https://api.example.com/x?token=$_fcm'),
+            'who': SentryAttribute.stringArray([_email]),
+          },
+        );
+      });
+      // Spans are captured after `startSpan` returns; then flush the buffer.
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await Sentry.close();
+
+      final payload = transport.sent.join();
+      expect(payload, contains('lookup [email]'));
+      expectClean();
+    });
+
+    test('transactions and their spans are scrubbed (static trace mode)', () async {
+      Sentry.currentHub.options.traceLifecycle = SentryTraceLifecycle.static;
+      // Static name: the SDK copies it into the envelope header, which no callback reaches.
+      final transaction = Sentry.startTransaction('screen', 'ui.load');
       transaction.setData('token', _jwt);
       final child = transaction.startChild('db.query', description: 'lookup $_email');
       child.setData('body', _notification);

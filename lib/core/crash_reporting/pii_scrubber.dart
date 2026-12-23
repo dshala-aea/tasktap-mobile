@@ -9,7 +9,8 @@
 //
 // It recognises SHAPES: tokens, emails, SQL parameters, and the keys below. It cannot recognise
 // arbitrary free text such as a customer's name or the body of a notification, so never
-// interpolate those into a message.
+// interpolate those into a message. Nor into a span or transaction NAME: the SDK also copies the
+// segment's name into the envelope header, which no callback reaches.
 // ══════════════════════════════════════════════════════════════════════════════
 
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -183,12 +184,30 @@ SentryTransaction scrubTransaction(SentryTransaction transaction) {
   return transaction;
 }
 
-/// Keeps personal data out of everything the SDK sends. If a callback throws, the SDK drops the
-/// item rather than sending it unscrubbed.
+/// Scrubs a streamed span's name and attributes in place (the SDK's default trace mode, where
+/// `beforeSendTransaction` never runs). Unlike the other callbacks this one cannot drop anything:
+/// the SDK sends the span even if it throws.
+void scrubSpan(SentrySpanV2 span) {
+  span.name = scrubPii(span.name);
+  for (final MapEntry(:key, value: attribute) in span.attributes.entries) {
+    final Object? value = attribute.value;
+    if (_isSensitive(key)) {
+      span.setAttribute(key, SentryAttribute.string(_redacted));
+    } else if (value is String) {
+      span.setAttribute(key, SentryAttribute.string(scrubPii(value)));
+    } else if (value is List<String>) {
+      span.setAttribute(key, SentryAttribute.stringArray(value.map(scrubPii).toList()));
+    }
+  }
+}
+
+/// Keeps personal data out of everything the app sends from Dart. If a breadcrumb, event or
+/// transaction callback throws, the SDK drops the item rather than sending it unscrubbed.
 void applySentryPrivacy(SentryOptions options) {
   // `print`/`debugPrint` output must not become breadcrumbs.
   options.enablePrintBreadcrumbs = false;
   options.beforeBreadcrumb = (breadcrumb, hint) => scrubBreadcrumb(breadcrumb);
   options.beforeSend = (event, hint) => scrubEvent(event);
   options.beforeSendTransaction = (transaction, hint) => scrubTransaction(transaction);
+  options.beforeSendSpan = (span, hint) => scrubSpan(span);
 }
