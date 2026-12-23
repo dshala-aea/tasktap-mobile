@@ -17,17 +17,14 @@ import 'data/sync/sync_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
-import 'package:sentry_flutter/sentry_flutter.dart';
 
 import 'core/config/env.dart';
-import 'core/crash_reporting/crash_reporter.dart';
-import 'core/crash_reporting/pii_scrubber.dart';
 import 'core/time/business_time.dart';
-import 'core/crash_reporting/sentry_crash_reporter.dart';
 import 'core/notifications/deep_link_drainer.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/notifications/push_launch_permission.dart';
 import 'core/notifications/push_reporting.dart';
+import 'core/startup/crash_reporting_bootstrap.dart';
 import 'features/altro/notifiche_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
@@ -56,27 +53,7 @@ Future<void> main() async {
   //     --dart-define=SUPABASE_URL=...
   //     --dart-define=SUPABASE_ANON_KEY=...
   //     --dart-define=API_BASE_URL=...
-  if (Env.sentryDsn.isNotEmpty) {
-    await SentryFlutter.init(
-      (options) {
-        options.dsn = Env.sentryDsn;
-        // Only send traces in release mode to keep dev logs clean.
-        options.tracesSampleRate = 0.2;
-        // Attach stack traces to all captured messages.
-        options.attachStacktrace = true;
-        // No print breadcrumbs; tokens and emails stripped from everything that is sent.
-        applySentryPrivacy(options);
-      },
-      // appRunner wraps the whole app so Sentry can catch Flutter framework
-      // errors (FlutterError.onError) and async zone errors automatically.
-      appRunner: () => runTaskTapApp(),
-    );
-    // Register the Sentry implementation as the active CrashReporter.
-    CrashReporter.setInstance(const SentryCrashReporter());
-  } else {
-    // No DSN — use the default no-op CrashReporter; still start the app.
-    await runTaskTapApp();
-  }
+  await startWithCrashReporting(dsn: Env.sentryDsn, startApp: runTaskTapApp);
 }
 
 /// Bounded push bootstrap. Both awaits run BEFORE `runApp`, so a Firebase/APNs call that never
