@@ -11976,6 +11976,452 @@
         }
       }
     },
+    "/api/fatture-emesse/impostazioni": {
+      "get": {
+        "tags": [
+          "ImpostazioniFatturazione"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpostazioniFatturazioneDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpostazioniFatturazioneDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpostazioniFatturazioneDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ImpostazioniFatturazione"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImpostazioniFatturazioneDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImpostazioniFatturazioneDto"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ImpostazioniFatturazioneDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpostazioniFatturazioneDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpostazioniFatturazioneDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpostazioniFatturazioneDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-emesse/impostazioni/numerazione": {
+      "put": {
+        "tags": [
+          "ImpostazioniFatturazione"
+        ],
+        "summary": "Sets the number of the next invoice of the current series in a year.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NumerazioneFatturaRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NumerazioneFatturaRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NumerazioneFatturaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/fatture-emesse/clienti/{customerId}/profilo": {
+      "get": {
+        "tags": [
+          "ImpostazioniFatturazione"
+        ],
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfiloFatturazioneDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfiloFatturazioneDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfiloFatturazioneDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ImpostazioniFatturazione"
+        ],
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfiloFatturazioneDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfiloFatturazioneDto"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfiloFatturazioneDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfiloFatturazioneDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfiloFatturazioneDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfiloFatturazioneDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-emesse/clienti/{customerId}/dichiarazioni-intento": {
+      "get": {
+        "tags": [
+          "ImpostazioniFatturazione"
+        ],
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DichiarazioneIntentoDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DichiarazioneIntentoDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DichiarazioneIntentoDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ImpostazioniFatturazione"
+        ],
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NuovaDichiarazioneIntentoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NuovaDichiarazioneIntentoRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NuovaDichiarazioneIntentoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DichiarazioneIntentoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DichiarazioneIntentoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DichiarazioneIntentoDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-emesse/clienti/{customerId}/dichiarazioni-intento/{id}": {
+      "delete": {
+        "tags": [
+          "ImpostazioniFatturazione"
+        ],
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/integrazioni": {
       "get": {
         "tags": [
@@ -16406,6 +16852,35 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/fatturazione/modalita": {
+      "get": {
+        "tags": [
+          "ModalitaFatturazione"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModalitaFatturazioneDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModalitaFatturazioneDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModalitaFatturazioneDto"
+                }
+              }
+            }
           }
         }
       }
@@ -46031,6 +46506,52 @@
           }
         }
       },
+      "DichiarazioneIntentoDto": {
+        "required": [
+          "id",
+          "protocollo",
+          "dataRicevutaAde",
+          "anno",
+          "importoMassimo"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Id of the letter.",
+            "format": "uuid"
+          },
+          "protocollo": {
+            "type": "string",
+            "description": "Receipt protocol: 17 digits, a hyphen, 6 digits."
+          },
+          "dataRicevutaAde": {
+            "type": "string",
+            "description": "Date of the Agenzia delle Entrate receipt of the filing, not the date of the letter itself.",
+            "format": "date"
+          },
+          "anno": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Year the letter is valid for.",
+            "format": "int32"
+          },
+          "importoMassimo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Ceiling of the letter, if it states one.",
+            "format": "double"
+          }
+        },
+        "description": "A customer\u0027s letter of intent."
+      },
       "DocumentiCatena": {
         "required": [
           "ordini",
@@ -50065,6 +50586,43 @@
         },
         "description": "Body of \u0060PUT /api/integrazioni/{chiave}/abilitazione\u0060."
       },
+      "ImpostazioniFatturazioneDto": {
+        "required": [
+          "iban",
+          "formaGiuridica",
+          "serie",
+          "addebitaBollo"
+        ],
+        "type": "object",
+        "properties": {
+          "iban": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Written on bank-transfer invoices."
+          },
+          "formaGiuridica": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "\u0022PersonaFisica\u0022, \u0022PersonaGiuridica\u0022 or null."
+          },
+          "serie": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Series suffix of the invoice numbers, up to 5 letters or digits; null for none."
+          },
+          "addebitaBollo": {
+            "type": "boolean",
+            "description": "Whether stamp duty is added to what the customer pays."
+          }
+        },
+        "description": "The tenant\u0027s fiscal settings for its customer invoices. A PUT replaces all of them."
+      },
       "InArrivoDto": {
         "required": [
           "ordineId",
@@ -52621,6 +53179,27 @@
         },
         "description": "Shape returned by Task\u0026lt;MobileUserSyncResult\u0026gt; MobileUserSyncService.GetDeltaAsync(Guid tenantId, Guid userId, DateTime? since, bool fullScope = false, bool includeStrumenti = true, bool includeMaintenanceTemplates = true, Func\u0026lt;string, Task\u0026lt;bool\u0026gt;\u0026gt;? canReadExtensionEntityType = null, IReadOnlyCollection\u0026lt;Guid\u0026gt;? checklistTicketIds = null, bool includeFleet = true).\nContains the technician\u0027s own schedules (today..today\u002B7d) and the linked\nreference entities they need for offline work, plus their draft reports."
       },
+      "ModalitaFatturazione": {
+        "enum": [
+          "Precedente",
+          "TaskTap",
+          "Erp",
+          "SenzaModulo"
+        ],
+        "description": "How a tenant invoices its own customers."
+      },
+      "ModalitaFatturazioneDto": {
+        "required": [
+          "modalita"
+        ],
+        "type": "object",
+        "properties": {
+          "modalita": {
+            "$ref": "#/components/schemas/ModalitaFatturazione"
+          }
+        },
+        "description": "Body of \u0060GET /api/fatturazione/modalita\u0060."
+      },
       "ModelRole": {
         "type": "integer",
         "description": "The model roles a call site can ask for \u2014 named for what the call is *for*, not for a\nrelative capability label that goes stale the moment a cheaper model gets good enough to do\nthe job. See the design spec\u0027s Component 1 for the full role semantics.\nModelRole.DocumentExtraction is the vision/document role (EPIC 25 D-3): structured\nextraction from a photographed document through the same gateway (ZDR, EU endpoint setting,\ncall logging). It is separate from ModelRole.Agent so a cheaper vision model can be picked\nwithout touching the copilot."
@@ -53353,6 +53932,80 @@
       "NotificationTypeEnum": {
         "type": "integer",
         "description": "Defines the types of notifications in the system."
+      },
+      "NumerazioneFatturaRequest": {
+        "required": [
+          "anno",
+          "prossimoNumero"
+        ],
+        "type": "object",
+        "properties": {
+          "anno": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Year of the invoices.",
+            "format": "int32"
+          },
+          "prossimoNumero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of the next invoice issued.",
+            "format": "int32"
+          }
+        },
+        "description": "The number the next invoice of the current series takes in a year."
+      },
+      "NuovaDichiarazioneIntentoRequest": {
+        "required": [
+          "protocollo",
+          "dataRicevutaAde",
+          "anno",
+          "importoMassimo"
+        ],
+        "type": "object",
+        "properties": {
+          "protocollo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Receipt protocol: 17 digits, a hyphen, 6 digits."
+          },
+          "dataRicevutaAde": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Date of the Agenzia delle Entrate receipt of the filing, not the date of the letter itself.",
+            "format": "date"
+          },
+          "anno": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Year the letter is valid for.",
+            "format": "int32"
+          },
+          "importoMassimo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Ceiling of the letter, if it states one.",
+            "format": "double"
+          }
+        },
+        "description": "A new letter of intent of a customer."
       },
       "OdometerSource": {
         "type": "integer",
@@ -55881,6 +56534,65 @@
         },
         "description": "Distinct Modello values in use across the tenant\u0027s active prodotti, sorted."
       },
+      "ProfiloFatturazioneDto": {
+        "required": [
+          "regime",
+          "modalitaPagamento",
+          "terminiGiorni",
+          "terminiFineMese",
+          "terminiRate",
+          "pubblicaAmministrazione",
+          "codiceIpa"
+        ],
+        "type": "object",
+        "properties": {
+          "regime": {
+            "description": "VAT treatment of the customer\u0027s invoices.",
+            "$ref": "#/components/schemas/RegimeIvaFattura"
+          },
+          "modalitaPagamento": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FatturaPA payment method, MP01 to MP23."
+          },
+          "terminiGiorni": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "0, 30, 60 or 90.",
+            "format": "int32"
+          },
+          "terminiFineMese": {
+            "type": "boolean",
+            "description": "Whether due dates fall at the end of the month."
+          },
+          "terminiRate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of instalments, 1 to 12.",
+            "format": "int32"
+          },
+          "pubblicaAmministrazione": {
+            "type": "boolean",
+            "description": "Whether the customer is a public body."
+          },
+          "codiceIpa": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "6-character office code, required for a public body."
+          }
+        },
+        "description": "A customer\u0027s invoicing defaults, copied to each new draft."
+      },
       "ProvaErpConnessioneDto": {
         "required": [
           "reachable",
@@ -56800,6 +57512,16 @@
             ]
           }
         }
+      },
+      "RegimeIvaFattura": {
+        "enum": [
+          "Ordinario",
+          "RitenutaCondominio",
+          "SplitPayment",
+          "ReverseCharge",
+          "DichiarazioneIntento"
+        ],
+        "description": "VAT treatment of a whole invoice. A flat-rate (forfettario) supplier overrides it."
       },
       "RegisterDeviceRequest": {
         "type": "object",
@@ -71834,6 +72556,9 @@
       "name": "Health"
     },
     {
+      "name": "ImpostazioniFatturazione"
+    },
+    {
       "name": "Integrazioni"
     },
     {
@@ -71862,6 +72587,9 @@
     },
     {
       "name": "MobileAuth"
+    },
+    {
+      "name": "ModalitaFatturazione"
     },
     {
       "name": "NotificationPolicy"
