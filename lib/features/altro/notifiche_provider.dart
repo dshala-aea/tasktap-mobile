@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/crash_reporting/pii_scrubber.dart';
 import '../../core/config/env.dart';
 import '../../data/api/dio_client.dart';
 import '../../data/entitlements/entitlement_service.dart'
@@ -203,7 +204,7 @@ class NotificheNotifier extends StateNotifier<List<AppNotifica>> {
       state = rows.map(AppNotifica.fromDrift).toList();
     } catch (e) {
       // Fail closed. An unreadable identity or cache must show nothing, never an unscoped list.
-      debugPrint('NotificheNotifier._loadFromCache failed: $e');
+      debugPrint(scrubPii('NotificheNotifier._loadFromCache failed: $e'));
       if (mounted) state = const [];
     }
   }
@@ -306,7 +307,7 @@ class NotificheNotifier extends StateNotifier<List<AppNotifica>> {
       // catches a 401/403 from a stale token or a revoked permission, which used to look
       // identical to "no notifications" with nothing to tell the two apart. The flag lets the
       // screen show a distinct error state instead of a silently-empty inbox.
-      debugPrint('NotificheNotifier.refresh failed: $e');
+      debugPrint(scrubPii('NotificheNotifier.refresh failed: $e'));
       if (mounted) {
         _ref.read(notificheHasErrorProvider.notifier).state = true;
       }
@@ -347,7 +348,7 @@ class NotificheNotifier extends StateNotifier<List<AppNotifica>> {
           );
         }
       } catch (e) {
-        debugPrint('NotificheNotifier.markAsRead($id) failed: $e');
+        debugPrint(scrubPii('NotificheNotifier.markAsRead($id) failed: $e'));
       }
     }
 
@@ -408,7 +409,7 @@ class NotificheNotifier extends StateNotifier<List<AppNotifica>> {
         'NotificheNotifier.segnaLette sync failed: ${e.response?.statusCode ?? e.message}',
       );
     } catch (e) {
-      debugPrint('NotificheNotifier.segnaLette sync failed: $e');
+      debugPrint(scrubPii('NotificheNotifier.segnaLette sync failed: $e'));
     }
   }
 
@@ -445,7 +446,7 @@ class NotificheNotifier extends StateNotifier<List<AppNotifica>> {
     try {
       await _flushPendingReads(NotificationApiClient(_dio), userId, {id});
     } catch (e) {
-      debugPrint('NotificheNotifier.segnaLetta sync failed: $e');
+      debugPrint(scrubPii('NotificheNotifier.segnaLetta sync failed: $e'));
     }
   }
 }

@@ -21,6 +21,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 
 import 'core/config/env.dart';
 import 'core/crash_reporting/crash_reporter.dart';
+import 'core/crash_reporting/pii_scrubber.dart';
 import 'core/time/business_time.dart';
 import 'core/crash_reporting/sentry_crash_reporter.dart';
 import 'core/notifications/deep_link_drainer.dart';
@@ -63,6 +64,8 @@ Future<void> main() async {
         options.tracesSampleRate = 0.2;
         // Attach stack traces to all captured messages.
         options.attachStacktrace = true;
+        // No print breadcrumbs; tokens and emails stripped from everything that is sent.
+        applySentryPrivacy(options);
       },
       // appRunner wraps the whole app so Sentry can catch Flutter framework
       // errors (FlutterError.onError) and async zone errors automatically.
