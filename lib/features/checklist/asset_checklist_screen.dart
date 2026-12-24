@@ -456,7 +456,7 @@ class _AssetHeader extends ConsumerWidget {
                         style: TextStyle(fontSize: 12, color: c.inkMuted),
                       ),
                     if (!a.coveredNow)
-                      Text('Non più nel ticket', style: TextStyle(fontSize: 12, color: c.amber))
+                      Text('Non più nel ticket', style: TextStyle(fontSize: 12, color: c.amberInk))
                     else if (!a.templated)
                       Text(
                         a.legacyControllato ? 'Senza checklist · controllato' : 'Senza checklist',
@@ -480,7 +480,7 @@ class _AssetHeader extends ConsumerWidget {
                               AppBadge(
                                 label: '${p.requiredMissing} obbl.',
                                 small: true,
-                                fgColor: c.amber,
+                                fgColor: c.amberInk,
                               ),
                             if (p.exceptions > 0)
                               AppBadge(label: '${p.exceptions} ecc.', small: true, fgColor: c.red),
@@ -524,6 +524,13 @@ class _AssetHeader extends ConsumerWidget {
   /// Ticks every boolean control of this asset in one write. Zero changed means they were all
   /// ticked already — said out loud, so the button never looks broken.
   Future<void> _checkAll(BuildContext context, WidgetRef ref, AssetChecklist asset) async {
+    final notifier = ref.read(reportEditorProvider(reportId!).notifier);
+    final before = ref.read(reportEditorProvider(reportId!)).controlloRows;
+    final written = planCheckAllBooleans(
+      reportId!,
+      asset,
+      ref.read(controlAnswersProvider(reportId!)),
+    ).map((r) => r.id).toSet();
     final changed = await checkAllBooleans(ref, reportId!, asset);
     if (!context.mounted) return;
     showAppToast(
@@ -532,6 +539,9 @@ class _AssetHeader extends ConsumerWidget {
           ? 'Tutti i controlli erano già spuntati.'
           : 'Spuntati $changed controlli.',
       tone: changed == 0 ? ToastTone.info : ToastTone.success,
+      actionLabel: changed == 0 ? null : 'Annulla',
+      onAction: changed == 0 ? null : () => undoCheckAll(notifier, before, written),
+      duration: const Duration(seconds: 6),
     );
   }
 }
@@ -598,7 +608,7 @@ class ControlItemTile extends StatelessWidget {
                         padding: const EdgeInsets.only(left: 6),
                         child: Text(
                           'Non più richiesto',
-                          style: TextStyle(fontSize: 11, color: c.amber),
+                          style: TextStyle(fontSize: 11, color: c.amberInk),
                         ),
                       ),
                   ],

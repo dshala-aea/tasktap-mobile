@@ -86,3 +86,14 @@ Future<bool> confirmDeleteDialog(
   );
   return confirmed ?? false;
 }
+
+/// "Leave without saving?" — asked when back would throw away something entered.
+Future<bool> confirmDiscardDialog(
+  BuildContext context, {
+  String message = 'Quello che hai inserito andrà perso.',
+}) => confirmDeleteDialog(
+  context,
+  title: 'Vuoi uscire senza salvare?',
+  message: message,
+  confirmLabel: 'Esci',
+);

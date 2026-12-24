@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/utils/error_message.dart';
 import '../../core/audio/pending_recording_store.dart';
 import '../../core/audio/speech_output.dart';
 import '../../core/audio/voice_capture_controller.dart';
@@ -490,8 +491,19 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
           'La dettatura sul telefono funziona anche offline: puoi compilare il rapporto di intervento '
           'a mano e dettare nei campi.';
     }
-    return e.toString();
+    return _errorText(e);
   }
+
+  /// The sentence an AI error was written with, or a plain one: never a raw exception.
+  String _errorText(Object e) => switch (e) {
+    AiConversationException(:final message) => message,
+    AiFailure(:final message) => message,
+    AiVoiceUploadException(:final message) => message,
+    AiFeedReportLockedException(:final message) => message,
+    AiFeedSessionGoneException(:final message) => message,
+    AiEditSyncBlockedException(:final message) => message,
+    _ => humanErrorMessage(e),
+  };
 
   /// Takes what the server holds as the truth for the draft and its expiry.
   void _adopt(AiConversationDetailDto d) {
@@ -662,7 +674,7 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
     } on AiFeedReportLockedException catch (e) {
       if (mounted) setState(() => _markDraftUsed(e.message));
     } catch (e) {
-      if (mounted) showAppToast(context, message: e.toString(), tone: ToastTone.error);
+      if (mounted) showAppToast(context, message: _errorText(e), tone: ToastTone.error);
     } finally {
       if (mounted) setState(() => _opening = false);
     }
@@ -691,7 +703,7 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
       if (mounted) setState(() => _linkedReportId = null);
       if (mounted) showAppToast(context, message: e.message, tone: ToastTone.warning);
     } catch (e) {
-      if (mounted) showAppToast(context, message: e.toString(), tone: ToastTone.error);
+      if (mounted) showAppToast(context, message: _errorText(e), tone: ToastTone.error);
     } finally {
       if (mounted) setState(() => _editing = false);
     }
@@ -778,8 +790,9 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
           setState(() {
             _sending = false;
             _micBlockedMessage =
-                'Crediti AI esauriti: la registrazione vocale non è disponibile. Puoi scrivere '
-                'o dettare sul telefono; la registrazione resta salvata.';
+                'Crediti AI esauriti: la registrazione vocale non è disponibile e non puoi inviare '
+                'altri messaggi. La registrazione resta salvata; per finire il rapporto usa '
+                '«Continua senza AI».';
             if (o.recording != null && !_pendingRecs.any((r) => r.id == o.recording!.id)) {
               _pendingRecs = [..._pendingRecs, o.recording!];
             }
@@ -893,7 +906,7 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
       if (!mounted) return;
       _cancelThinkingTimers();
       setState(() => _sending = false);
-      _fail(o, e.toString());
+      _fail(o, _errorText(e));
     }
   }
 
@@ -1174,7 +1187,7 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
       unawaited(CrashReporter.instance.captureException(e, hint: 'voice start'));
       if (mounted) {
         setState(() => _recording = false);
-        showAppToast(context, message: 'Il microfono non è partito: $e', tone: ToastTone.error);
+        showAppToast(context, message: 'Il microfono non è partito. Riprova.', tone: ToastTone.error);
       }
       return null;
     }
@@ -1201,7 +1214,7 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
     } catch (e) {
       if (!mounted) return;
       setState(() => _recording = false);
-      showAppToast(context, message: 'Registrazione non riuscita: $e', tone: ToastTone.error);
+      showAppToast(context, message: 'Registrazione non riuscita. Riprova.', tone: ToastTone.error);
     } finally {
       _stopping = false;
     }
@@ -1322,7 +1335,7 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
         // attempt must not replay it.
         if (e is AiConversationException && e.isStaleVersionConflict) _confirmKey = null;
       });
-      showAppToast(context, message: e.toString(), tone: ToastTone.error);
+      showAppToast(context, message: _errorText(e), tone: ToastTone.error);
     }
   }
 
@@ -1846,7 +1859,10 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
           'Crediti AI esauriti: puoi finire questa bozza, per nuove bozze servono crediti.',
           const [],
         ),
-      if (_micBlockedMessage != null) banner(context.colors.amber, _micBlockedMessage!, const []),
+      if (_micBlockedMessage != null)
+        banner(context.colors.amber, _micBlockedMessage!, [
+          TextButton(onPressed: _continueWithoutAi, child: const Text('Continua senza AI')),
+        ]),
       // Once the OS stops asking, Settings is the only route back to a working microphone, and a
       // toast is gone before the technician can act on it. The message stays until a recording
       // actually starts, so the state it describes is the state on screen.

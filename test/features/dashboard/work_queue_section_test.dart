@@ -9,6 +9,7 @@ import 'package:tasktap_mobile/core/time/business_time.dart';
 import 'package:tasktap_mobile/core/time/business_time_providers.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart';
+import 'package:tasktap_mobile/features/calendario/widgets/schedule_info_sheet.dart';
 import 'package:tasktap_mobile/features/dashboard/work_queue_section.dart';
 
 Widget _buildSection({required AppDatabase db, DateTime Function()? clock}) {
@@ -43,6 +44,36 @@ void main() {
   });
 
   group('WorkQueueSection all-day schedules', () {
+    testWidgets('a job without a ticket opens its details', (tester) async {
+      final dayStart = _today();
+      await db
+          .into(db.schedules)
+          .insert(
+            SchedulesCompanion.insert(
+              id: 'sched-no-ticket',
+              tenantId: 'tenant-1',
+              createdAt: dayStart,
+              activityDate: dayStart,
+              timeStartMinutes: 540,
+              timeEndMinutes: 600,
+              userId: 'u1',
+              statusId: 1,
+              locationId: 'loc-1',
+              title: 'Riunione in sede',
+              description: '',
+            ),
+          );
+      await tester.pumpWidget(_buildSection(db: db));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Dettagli'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ScheduleInfoSheet), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('an all-day Da fare schedule does not render 00:00', (tester) async {
       final dayStart = _today();
       await db

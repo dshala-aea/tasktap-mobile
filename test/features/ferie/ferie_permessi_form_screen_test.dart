@@ -55,6 +55,43 @@ void main() {
     await initializeDateFormatting('it', null);
   });
 
+  testWidgets('back asks before throwing away what was typed', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [isOnlineProvider.overrideWithValue(true)],
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const FeriePermessiFormScreen()),
+              ),
+              child: const Text('apri'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('apri'));
+    await tester.pumpAndSettle();
+
+    // Nothing entered: back just leaves.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(FeriePermessiFormScreen), findsNothing);
+
+    await tester.tap(find.text('apri'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Visita');
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Vuoi uscire senza salvare?'), findsOneWidget);
+
+    await tester.tap(find.text('Esci'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FeriePermessiFormScreen), findsNothing);
+  });
+
   testWidgets('creates a Ferie request with the default (today) dates', (tester) async {
     final fake = _FakeAbsenceRequestApiClient();
 
