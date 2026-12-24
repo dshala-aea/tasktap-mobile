@@ -1228,7 +1228,11 @@ class ReportEditorNotifier extends StateNotifier<ReportEditorState> {
   /// themselves. Used for automatic acquisition on entering Dettagli — see `StepDettagli.initState`.
   Future<GpsCoords?> captureGpsSilently() async {
     final coords = await _captureGpsSilently();
-    if (coords != null) setGps(coords.lat, coords.lng);
+    // A fix can arrive after the screen closed and an untouched draft was discarded: saving it
+    // then would bring the draft back.
+    if (coords != null && await _repo.getDraft(state.reportId) != null && mounted) {
+      setGps(coords.lat, coords.lng);
+    }
     return coords;
   }
 

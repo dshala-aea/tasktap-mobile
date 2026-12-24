@@ -246,6 +246,17 @@ Widget _buildList({required AppDatabase db, Entitlement? entitlement}) {
 Finder _quickChip(String label) =>
     find.descendant(of: find.byType(ListFilterRow), matching: find.text(label.toUpperCase()));
 
+/// Types a whole name into the [index]th lookup of the Filtri sheet: customer, site, technician.
+Future<void> _typeInLookup(WidgetTester tester, int index, String text) async {
+  final field = find.descendant(
+    of: find.byType(AppLookupField).at(index),
+    matching: find.byType(EditableText),
+  );
+  await tester.ensureVisible(field);
+  await tester.enterText(field, text);
+  await tester.pumpAndSettle();
+}
+
 /// A tall surface so a whole bottom sheet, and every group heading in a long list, is built.
 Future<void> _useTallSurface(WidgetTester tester) async {
   await tester.binding.setSurfaceSize(const Size(800, 1600));
@@ -304,6 +315,54 @@ void main() {
 
       expect(find.textContaining('editor:'), findsOneWidget);
       expect(await db.select(db.draftReports).get(), hasLength(1));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a new report left untouched is not kept when the editor closes', (tester) async {
+      await tester.pumpWidget(_buildRouted(db: db, api: _FakeServerApi()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('NUOVO'));
+      await tester.pumpAndSettle();
+      GoRouter.of(tester.element(find.textContaining('editor:'))).pop();
+      await tester.pumpAndSettle();
+
+      expect(await db.select(db.draftReports).get(), isEmpty);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a new report with something written is kept', (tester) async {
+      await tester.pumpWidget(_buildRouted(db: db, api: _FakeServerApi()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('NUOVO'));
+      await tester.pumpAndSettle();
+      await db.update(db.draftReports).write(const DraftReportsCompanion(details: Value('Fatto')));
+      GoRouter.of(tester.element(find.textContaining('editor:'))).pop();
+      await tester.pumpAndSettle();
+
+      expect(await db.select(db.draftReports).get(), hasLength(1));
+      expect(find.text('Rapporto senza titolo'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('Applica waits while a lookup holds text that names nothing', (tester) async {
+      await _useTallSurface(tester);
+      await _seedCustomer(db, id: 'cus-1', name: 'Rossi Srl');
+      await tester.pumpWidget(_buildList(db: db));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('FILTRI'));
+      await tester.pumpAndSettle();
+
+      await _typeInLookup(tester, 0, 'Ros');
+
+      expect(tester.widget<AppButton>(find.widgetWithText(AppButton, 'Applica')).onPressed, isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -819,11 +878,7 @@ void main() {
 
       await tester.tap(find.text('FILTRI'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byType(DropdownButtonFormField<String?>).first);
-      await tester.tap(find.byType(DropdownButtonFormField<String?>).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Rossi Srl').last);
-      await tester.pumpAndSettle();
+      await _typeInLookup(tester, 0, 'Rossi Srl');
       await tester.ensureVisible(find.text('Applica'));
       await tester.tap(find.text('Applica'));
       await tester.pumpAndSettle();
@@ -847,11 +902,7 @@ void main() {
 
       await tester.tap(find.text('FILTRI'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byType(DropdownButtonFormField<String?>).at(1));
-      await tester.tap(find.byType(DropdownButtonFormField<String?>).at(1));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Sesto').last);
-      await tester.pumpAndSettle();
+      await _typeInLookup(tester, 1, 'Sesto');
       await tester.ensureVisible(find.text('Applica'));
       await tester.tap(find.text('Applica'));
       await tester.pumpAndSettle();
@@ -875,11 +926,7 @@ void main() {
 
       await tester.tap(find.text('FILTRI'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byType(DropdownButtonFormField<String?>).at(2));
-      await tester.tap(find.byType(DropdownButtonFormField<String?>).at(2));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Marco Rossi').last);
-      await tester.pumpAndSettle();
+      await _typeInLookup(tester, 2, 'Marco Rossi');
       await tester.ensureVisible(find.text('Applica'));
       await tester.tap(find.text('Applica'));
       await tester.pumpAndSettle();
