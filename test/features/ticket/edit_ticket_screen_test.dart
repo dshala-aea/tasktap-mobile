@@ -807,6 +807,50 @@ void main() {
     });
   });
 
+  group('EditTicketScreen — conflict without a fresh record', () {
+    testWidgets('keeps what was typed and warns that saving may overwrite', (tester) async {
+      DioException failure(int? status) => DioException(
+        requestOptions: RequestOptions(path: '/api/tickets/ticket-1'),
+        type: status == null ? DioExceptionType.connectionError : DioExceptionType.badResponse,
+        response: status == null
+            ? null
+            : Response(
+                requestOptions: RequestOptions(path: '/api/tickets/ticket-1'),
+                statusCode: status,
+              ),
+      );
+      when(
+        () => mockDio.put<dynamic>('/api/tickets/ticket-1', data: any(named: 'data')),
+      ).thenThrow(failure(409));
+      when(
+        () => mockDio.get<Map<String, dynamic>>(
+          '/api/sync/mobile',
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenThrow(failure(null));
+
+      await openEditor(tester);
+      await tester.tap(find.text('Avanti'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Perdita idrica bagno'),
+        'La mia modifica',
+      );
+      await tester.pump();
+      salvaOrAvantiButton(tester, 'Salva').onPressed!();
+      for (var i = 0; i < 50; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        if (find.textContaining('potresti sovrascrivere').evaluate().isNotEmpty) break;
+      }
+
+      expect(find.textContaining('potresti sovrascrivere'), findsOneWidget);
+      expect(find.text('La mia modifica'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+  });
+
   group('EditTicketScreen — leaving', () {
     Future<void> back(WidgetTester tester) async {
       await tester.binding.handlePopRoute();

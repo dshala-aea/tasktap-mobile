@@ -239,10 +239,14 @@ class _EditTicketScreenState extends ConsumerState<EditTicketScreen> {
     try {
       await ref.read(syncProvider.notifier).performSync();
       if (!mounted) return;
-      final db = ref.read(appDatabaseProvider);
-      ticket = await (db.select(
-        db.tickets,
-      )..where((t) => t.id.equals(widget.ticketId))).getSingleOrNull();
+      // `performSync` reports failure in its state instead of throwing, and returns at once if
+      // another sync is running: only a finished one makes the local row worth merging.
+      if (ref.read(syncProvider).status == SyncStatus.done) {
+        final db = ref.read(appDatabaseProvider);
+        ticket = await (db.select(
+          db.tickets,
+        )..where((t) => t.id.equals(widget.ticketId))).getSingleOrNull();
+      }
     } on Object {
       // No fresh record: the form stays exactly as typed.
     }
@@ -264,7 +268,11 @@ class _EditTicketScreenState extends ConsumerState<EditTicketScreen> {
       _seed = theirs ?? seed;
       _conflictNotice = [
         message,
-        'Le tue modifiche sono ancora qui: controlla e salva di nuovo.',
+        if (theirs == null)
+          'Le tue modifiche sono ancora qui, ma la versione aggiornata non è stata scaricata: '
+              'salvando ora potresti sovrascrivere il lavoro di altri. Riprova quando hai segnale.'
+        else
+          'Le tue modifiche sono ancora qui: controlla e salva di nuovo.',
         if (conflicts.isNotEmpty)
           'Cambiati anche da altri: ${conflicts.join(', ')}. Salvando vale la tua versione.',
       ].join(' ');
