@@ -7,9 +7,10 @@ import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 import '../../../core/theme/status_colors.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/local/app_database.dart';
-import '../../../data/sync/sync_freshness_provider.dart';
 import '../../../presentation/providers/schedule_providers.dart';
 import '../calendario_providers.dart';
+import '../widgets/calendario_empty.dart';
+import '../widgets/schedule_info_sheet.dart';
 
 import 'package:tasktap_mobile/core/theme/app_palette.dart';
 import 'package:tasktap_mobile/core/theme/app_rack.dart';
@@ -49,25 +50,7 @@ class ListaView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (schedules.isEmpty) {
-      // The list is read from the mirror, so an empty one only means "nothing is planned" once a
-      // sync has actually landed on this phone. Before that it means "the phone has nothing
-      // downloaded", and saying "non ci sono interventi" turns a missing sync into news about the
-      // technician's week. `== false`, never `!= true`: an unanswered check must not be read as
-      // "never synced".
-      if (ref.watch(hasSyncedAtLeastOnceProvider).value == false) {
-        return const EmptyState(
-          icon: LucideIcons.cloudOff,
-          title: 'Calendario non ancora scaricato',
-          body:
-              'Questo telefono non ha ancora completato una sincronizzazione: gli interventi '
-              'compariranno qui appena i dati saranno scaricati.',
-        );
-      }
-      return EmptyState(
-        icon: LucideIcons.calendarX,
-        title: emptyTitle,
-        body: emptyBody,
-      );
+      return CalendarioEmpty(title: emptyTitle, body: emptyBody);
     }
 
     final grouped = groupSchedulesByDay(schedules);
@@ -199,9 +182,11 @@ class _ScheduleListRow extends ConsumerWidget {
           StatusPill(stato: statusName, small: true),
         ],
       ),
+      // A job with no ticket has no screen of its own: it opens the same card the day and week
+      // views do.
       onTap: schedule.ticketId != null && onTapTicket != null
           ? () => onTapTicket!(schedule.ticketId!)
-          : null,
+          : () => showScheduleInfoSheet(context, schedule),
     );
   }
 }

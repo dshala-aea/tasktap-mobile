@@ -434,7 +434,7 @@ class _CantieriListScreenState extends ConsumerState<CantieriListScreen> {
       title: 'Cantieri',
       subtitle: 'Cosa devo seguire oggi, e quali cantieri sono ancora attivi.',
       banner: const OfflineSyncBanner(),
-      searchHint: 'Cerca cantiere, cliente, indirizzo o codice…',
+      searchHint: 'Cerca cantiere, cliente o indirizzo…',
       searchController: _searchCtrl,
       onSearchChanged: (v) => setState(() => _query = v),
       filters: [

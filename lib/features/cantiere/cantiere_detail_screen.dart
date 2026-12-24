@@ -248,7 +248,7 @@ bool _hasDossier(CantieriData c) =>
     (c.notes != null && c.notes!.isNotEmpty);
 
 // ══════════════════════════════════════════════════════════════════════════════
-// App bar — back, "Cantiere" in display 18/600, the overflow dots. 50px, no rule.
+// App bar — back and "Cantiere" in display 18/600. 50px, no rule.
 // ══════════════════════════════════════════════════════════════════════════════
 
 class _DetailTopBar extends StatelessWidget {
@@ -274,7 +274,6 @@ class _DetailTopBar extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Expanded(child: Text('Cantiere', style: cantiereDisplay(context, 18))),
-            Text('···', style: TextStyle(color: context.colors.inkMuted, letterSpacing: 2)),
           ],
         ),
       ),
@@ -532,9 +531,15 @@ class _SquadraSection extends ConsumerWidget {
                   children: [
                     for (final a in assignments)
                       _CrewChip(
-                        // Same fallback as everywhere colleagueNameProvider is read: the raw id
-                        // rather than nothing when the mirror doesn't (yet) know them.
-                        name: ref.watch(colleagueNameProvider(a.userId)).value ?? a.userId,
+                        // Never the raw id: a colleague the mirror does not know yet is said so.
+                        // Blank while the lookup is still running, so that text does not flash.
+                        name: ref
+                            .watch(colleagueNameProvider(a.userId))
+                            .when(
+                              data: (name) => name ?? _unknownColleague,
+                              error: (_, _) => _unknownColleague,
+                              loading: () => '',
+                            ),
                         isLead: a.isLead,
                       ),
                   ],
@@ -545,6 +550,8 @@ class _SquadraSection extends ConsumerWidget {
   }
 }
 
+const _unknownColleague = 'Nome non ancora scaricato';
+
 class _CrewChip extends StatelessWidget {
   const _CrewChip({required this.name, required this.isLead});
 
@@ -552,6 +559,7 @@ class _CrewChip extends StatelessWidget {
   final bool isLead;
 
   static String _initials(String name) {
+    if (name == _unknownColleague) return '?';
     final parts = name.split(RegExp(r'[\s@.]+')).where((p) => p.isNotEmpty).toList();
     if (parts.isEmpty) return '?';
     if (parts.length == 1) return parts[0][0].toUpperCase();
