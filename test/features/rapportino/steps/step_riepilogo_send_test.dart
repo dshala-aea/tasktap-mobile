@@ -155,6 +155,20 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('deleting the signature lifts the copy-address block', (tester) async {
+    await pump(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Email del cliente'), '');
+    await tester.pump();
+    expect(invia(tester), isNull);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Cancella'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Elimina firma'));
+    await tester.pumpAndSettle();
+    expect(invia(tester), isNotNull);
+    await finish(tester);
+  });
+
   testWidgets('deleting the customer signature asks first', (tester) async {
     await pump(tester);
     ReportEditorState state() => container.read(reportEditorProvider(_reportId));

@@ -57,6 +57,7 @@ void main() {
   Future<AppDatabase> pump(
     WidgetTester tester, {
     required Future<SubmitReportResponse> Function() onSubmit,
+    bool signed = false,
   }) async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
@@ -82,7 +83,9 @@ void main() {
             createdAt: DateTime.utc(2026, 1, 1),
             reportId: _reportId,
             userId: 'user-1',
-            hoursWorked: const Value(0.25),
+            // A timer row: no typed hours, only the start and end.
+            startTime: Value(DateTime.utc(2026, 1, 1, 8)),
+            endTime: Value(DateTime.utc(2026, 1, 1, 8, 20)),
           ),
         );
     final repo = DraftReportRepository(db);
@@ -105,7 +108,11 @@ void main() {
               tenantId: 'tenant-1',
               insertedUserId: 'user-1',
               title: 'Caldaia',
-              customerSignatureAbsenceReason: CustomerSignatureAbsenceReason.values.first,
+              customerSignatureAbsenceReason: signed
+                  ? null
+                  : CustomerSignatureAbsenceReason.values.first,
+              customerSignatureAllegatoId: signed ? 'sig-1' : null,
+              customerSignatureLocalPath: signed ? '/nowhere.png' : null,
             ),
             repo: repo,
           ),
@@ -192,9 +199,19 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('hours keep two decimals', (tester) async {
+  testWidgets('hours include timer time and keep two decimals', (tester) async {
     await pump(tester, onSubmit: () async => throw UnimplementedError());
-    expect(find.text('0,25 h'), findsOneWidget);
+    expect(find.text('0,33 h'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('deleting the signature asks first', (tester) async {
+    await pump(tester, signed: true, onSubmit: () async => throw UnimplementedError());
+    await tester.tap(find.byKey(const ValueKey('ai-sign-clear')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Annulla'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ai-sign-clear')), findsOneWidget);
     await finish(tester);
   });
 }
