@@ -168,7 +168,14 @@ class DetailHero extends StatelessWidget {
               child: Text('·', style: kickerStyle),
             ),
           if (data.kickerContext != null)
-            Text(data.kickerContext!.toUpperCase(), style: kickerStyle),
+            Flexible(
+              child: Text(
+                data.kickerContext!.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: kickerStyle,
+              ),
+            ),
         ],
       ),
     );
@@ -215,7 +222,12 @@ class DetailHero extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
+              // Wraps rather than truncating: on a narrow phone with large text the state and the
+              // live value do not fit on one line.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.sm,
                 children: [
                   Text(
                     data.status.label.toUpperCase(),
@@ -227,18 +239,13 @@ class DetailHero extends StatelessWidget {
                     ),
                   ),
                   if (showLive)
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: DefaultTextStyle.merge(
-                          textAlign: TextAlign.right,
-                          style: AppTextStyles.bodySmall.copyWith(
-                            fontSize: 12,
-                            color: colors.inkMuted,
-                          ),
-                          child: data.liveValue!,
-                        ),
+                    DefaultTextStyle.merge(
+                      textAlign: TextAlign.right,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        fontSize: 12,
+                        color: colors.inkMuted,
                       ),
+                      child: data.liveValue!,
                     ),
                 ],
               ),
@@ -436,7 +443,7 @@ class _SecondaryActions extends StatelessWidget {
 enum DetailHeroButtonVariant { primary, secondary, ghost }
 
 /// The hero's own button: the mockup's `.btn` — 2px radius, Archivo 12/600 (11 in the secondary
-/// row), flat fill. `AppButton` rounds at 16 and sets Archivo Narrow, which is not this design.
+/// row), flat fill. `AppButton` sets Archivo Narrow, which is not this design.
 class DetailHeroButton extends StatelessWidget {
   const DetailHeroButton({
     super.key,

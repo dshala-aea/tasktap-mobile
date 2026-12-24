@@ -89,4 +89,28 @@ void main() {
     );
     expect((disc.decoration! as BoxDecoration).boxShadow, isNull);
   });
+
+  testWidgets('operational hero fits a 320 phone at text scale 1.3', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      _app(
+        const DetailHero(
+          data: DetailHeroData(
+            variant: DetailHeroVariant.operational,
+            title: 'Manutenzione straordinaria impianto di climatizzazione',
+            kicker: 'Rapporto di intervento · INT-2026-0412',
+            kickerContext: '24/12/2026',
+            status: DetailStatus(label: 'In attesa di approvazione'),
+            liveValue: Text('00:42:18'),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+  });
 }
