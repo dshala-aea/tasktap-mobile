@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../theme/app_rack.dart';
 import '../theme/app_spacing.dart';
@@ -289,18 +292,74 @@ class AppButton extends StatelessWidget {
 
     // A compact key still takes a full-size press: the strips above and below it answer too.
     if (_minKeyHeight < _touchTarget) {
-      button = GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onTap: isLoading ? null : onPressed,
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: (_touchTarget - _minKeyHeight) / 2),
-          child: button,
-        ),
-      );
+      button = _TouchTarget(minHeight: _touchTarget, child: button);
     }
 
     if (!_isFullWidth) return button;
     return SizedBox(width: double.infinity, child: button);
+  }
+}
+
+/// Gives a short [child] a [minHeight] tall touch area: it is centred, and a press in the strips
+/// above or below lands on the child itself, so the key's own ink answers it. The same technique
+/// Material's buttons use for their tap target padding.
+class _TouchTarget extends SingleChildRenderObjectWidget {
+  const _TouchTarget({required this.minHeight, required Widget super.child});
+
+  final double minHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderTouchTarget(minHeight);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderTouchTarget renderObject) {
+    renderObject.minHeight = minHeight;
+  }
+}
+
+class _RenderTouchTarget extends RenderShiftedBox {
+  _RenderTouchTarget(this._minHeight) : super(null);
+
+  double _minHeight;
+  set minHeight(double value) {
+    if (value == _minHeight) return;
+    _minHeight = value;
+    markNeedsLayout();
+  }
+
+  Size _sizeFor(Size child, BoxConstraints constraints) =>
+      constraints.constrain(Size(child.width, math.max(child.height, _minHeight)));
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      math.max(super.computeMinIntrinsicHeight(width), _minHeight);
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      math.max(super.computeMaxIntrinsicHeight(width), _minHeight);
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      _sizeFor(child!.getDryLayout(constraints), constraints);
+
+  @override
+  void performLayout() {
+    child!.layout(constraints, parentUsesSize: true);
+    size = _sizeFor(child!.size, constraints);
+    (child!.parentData! as BoxParentData).offset = Alignment.center.alongOffset(
+      size - child!.size as Offset,
+    );
+  }
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (super.hitTest(result, position: position)) return true;
+    if (!size.contains(position)) return false;
+    final center = child!.size.center(Offset.zero);
+    return result.addWithRawTransform(
+      transform: MatrixUtils.forceToPoint(center),
+      position: center,
+      hitTest: (result, _) => child!.hitTest(result, position: center),
+    );
   }
 }
