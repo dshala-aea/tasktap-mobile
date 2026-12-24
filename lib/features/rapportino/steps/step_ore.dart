@@ -1,10 +1,11 @@
 // dart format width=100
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/widgets/widgets.dart';
 
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/time/business_time.dart';
@@ -445,19 +446,19 @@ class _RunningTimerBadge extends StatefulWidget {
   State<_RunningTimerBadge> createState() => _RunningTimerBadgeState();
 }
 
-class _RunningTimerBadgeState extends State<_RunningTimerBadge>
-    with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker((_) => setState(() {}));
+class _RunningTimerBadgeState extends State<_RunningTimerBadge> {
+  // Once a second: the label has no finer digit to redraw.
+  late final Timer _ticker;
 
   @override
   void initState() {
     super.initState();
-    _ticker.start();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _ticker.cancel();
     super.dispose();
   }
 
@@ -472,7 +473,7 @@ class _RunningTimerBadgeState extends State<_RunningTimerBadge>
 
     final label = '$hh:$mm:$ss';
     return Semantics(
-      liveRegion: true,
+      // No live region: it would announce the running time every second.
       button: true,
       label: 'Timer in corso $label, tocca per fermare',
       child: AppTappable(
@@ -482,7 +483,7 @@ class _RunningTimerBadgeState extends State<_RunningTimerBadge>
         border: Border.all(color: context.colors.accent),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         child: ExcludeSemantics(
-          // The tappable's own Semantics above already carries the label + liveRegion; excluding
+          // The tappable's own Semantics above already carries the label; excluding
           // this Text keeps a screen reader from announcing the raw digits a second time.
           child: Text(
             label,

@@ -165,7 +165,7 @@ void main() {
       expect(find.text('Dettagli'), findsOneWidget);
       expect(find.text('Ore'), findsOneWidget);
       expect(find.text('Materiali'), findsOneWidget);
-      expect(find.text('Allegati'), findsOneWidget);
+      expect(find.text('Foto e allegati (0)'), findsOneWidget);
       expect(find.text('Rivedi e invia'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -262,6 +262,92 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
+    });
+  });
+
+  group('RapportinoFormScreen — ready card, tile state, header', () {
+    const tech = StaffRow(id: 'staff-1', userId: 'user-1', hoursWorked: 8);
+
+    Widget form({
+      String? customerId = 'cust-1',
+      List<StaffRow> staff = const [tech],
+      List<AllegatoRow> allegati = const [],
+    }) => ProviderScope(
+      retry: (_, _) => null,
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        reportEditorProvider(reportId).overrideWith(
+          (ref) => ReportEditorNotifier(
+            initialState: ReportEditorState(
+              reportId: reportId,
+              tenantId: 'tenant-1',
+              insertedUserId: 'user-1',
+              title: 'Test',
+              details: 'Fatto',
+              customerId: customerId,
+              locationId: 'loc-1',
+              materialiNotRequired: true,
+              staffRows: staff,
+              allegatoRows: allegati,
+            ),
+            repo: DraftReportRepository(db),
+          ),
+        ),
+      ],
+      child: MaterialApp(home: RapportinoFormScreen(reportId: reportId)),
+    );
+
+    Future<void> close(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
+
+    testWidgetsNoSemantics('says ready only when sending would be accepted', (tester) async {
+      await tester.pumpWidget(form());
+      await tester.pumpAndSettle();
+      expect(find.text('Pronto per l\'invio'), findsOneWidget);
+      expect(find.text('Fatto'), findsNWidgets(4));
+      await close(tester);
+    });
+
+    testWidgetsNoSemantics('names what is missing instead of saying ready', (tester) async {
+      await tester.pumpWidget(form(customerId: null));
+      await tester.pumpAndSettle();
+      expect(find.text('4 di 4'), findsOneWidget);
+      expect(find.text('Pronto per l\'invio'), findsNothing);
+      expect(find.textContaining('Cliente non specificato'), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgetsNoSemantics('a technician with zero hours does not complete Ore', (tester) async {
+      await tester.pumpWidget(form(staff: const [StaffRow(id: 'staff-1', userId: 'user-1')]));
+      await tester.pumpAndSettle();
+      expect(find.text('3 di 4'), findsOneWidget);
+      expect(find.text('Da fare'), findsOneWidget);
+      expect(find.textContaining('Ore a zero'), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgetsNoSemantics('the header says saved on the phone, photos are counted', (
+      tester,
+    ) async {
+      AllegatoRow file(String id, {bool isSignature = false}) => AllegatoRow(
+        id: id,
+        fileName: '$id.jpg',
+        contentType: 'image/jpeg',
+        localPath: '/tmp/b2-$id.jpg',
+        sizeBytes: 1,
+        isSignature: isSignature,
+      );
+      // A small phone: the header words and the tile states must fit without overflowing.
+      tester.view.physicalSize = const Size(720, 1400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(form(allegati: [file('a'), file('b'), file('s', isSignature: true)]));
+      await tester.pumpAndSettle();
+      expect(find.text('Salvato sul telefono'), findsOneWidget);
+      expect(find.text('Foto e allegati (2)'), findsOneWidget);
+      await close(tester);
     });
   });
 
