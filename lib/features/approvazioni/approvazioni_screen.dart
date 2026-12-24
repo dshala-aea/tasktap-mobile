@@ -69,16 +69,22 @@ class _ApprovazioniScreenState extends ConsumerState<ApprovazioniScreen> {
             ),
             child: Row(
               children: [
-                AppChip(
-                  label: 'Ferie e permessi',
-                  active: _tab == _ApprovalTab.assenze,
-                  onTap: () => setState(() => _tab = _ApprovalTab.assenze),
+                Semantics(
+                  selected: _tab == _ApprovalTab.assenze,
+                  child: AppChip(
+                    label: 'Ferie e permessi',
+                    active: _tab == _ApprovalTab.assenze,
+                    onTap: () => setState(() => _tab = _ApprovalTab.assenze),
+                  ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                AppChip(
-                  label: 'Smart working',
-                  active: _tab == _ApprovalTab.smartWorking,
-                  onTap: () => setState(() => _tab = _ApprovalTab.smartWorking),
+                Semantics(
+                  selected: _tab == _ApprovalTab.smartWorking,
+                  child: AppChip(
+                    label: 'Smart working',
+                    active: _tab == _ApprovalTab.smartWorking,
+                    onTap: () => setState(() => _tab = _ApprovalTab.smartWorking),
+                  ),
                 ),
               ],
             ),

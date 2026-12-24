@@ -497,6 +497,7 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
   /// The sentence an AI error was written with, or a plain one: never a raw exception.
   String _errorText(Object e) => switch (e) {
     AiConversationException(:final message) => message,
+    AiQuotaExhaustedException() => 'Crediti AI esauriti: puoi completare il rapporto a mano.',
     AiFailure(:final message) => message,
     AiVoiceUploadException(:final message) => message,
     AiFeedReportLockedException(:final message) => message,
@@ -791,8 +792,8 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
             _sending = false;
             _micBlockedMessage =
                 'Crediti AI esauriti: la registrazione vocale non è disponibile e non puoi inviare '
-                'altri messaggi. La registrazione resta salvata; per finire il rapporto usa '
-                '«Continua senza AI».';
+                'altri messaggi. La registrazione resta salvata; puoi completare il rapporto a mano '
+                'con «Continua senza AI».';
             if (o.recording != null && !_pendingRecs.any((r) => r.id == o.recording!.id)) {
               _pendingRecs = [..._pendingRecs, o.recording!];
             }
@@ -1861,7 +1862,14 @@ class _AiCopilotScreenState extends ConsumerState<AiCopilotScreen> with WidgetsB
         ),
       if (_micBlockedMessage != null)
         banner(context.colors.amber, _micBlockedMessage!, [
-          TextButton(onPressed: _continueWithoutAi, child: const Text('Continua senza AI')),
+          TextButton(
+            // With a report already linked, or a compiled draft, carry on in that one: a blank
+            // manual report would split the work in two.
+            onPressed: _linkedReportId != null || _step == _AiStep.review
+                ? _openInEditor
+                : _continueWithoutAi,
+            child: const Text('Continua senza AI'),
+          ),
         ]),
       // Once the OS stops asking, Settings is the only route back to a working microphone, and a
       // toast is gone before the technician can act on it. The message stays until a recording
