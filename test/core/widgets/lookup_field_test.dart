@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 import 'package:tasktap_mobile/core/widgets/lookup_field.dart';
 
 /// One field per fact, instead of a picker plus a mode switch plus a plain field.
@@ -155,6 +156,17 @@ void main() {
 
       expect(freeText, '');
       expect(find.widgetWithText(TextField, 'Rossi Impianti Srl'), findsNothing);
+    });
+
+    testWidgets('the tick is a sign, not the button that removes the link', (tester) async {
+      await pump(tester, selectedId: 'c1');
+      await tester.tap(find.byIcon(LucideIcons.check));
+      await tester.pumpAndSettle();
+
+      expect(freeText, isNull);
+      expect(find.widgetWithText(TextField, 'Rossi Impianti Srl'), findsOneWidget);
+      expect(find.widgetWithIcon(IconButton, LucideIcons.x), findsOneWidget);
+      expect(tester.getSize(find.byType(IconButton)).width, greaterThanOrEqualTo(44));
     });
 
     testWidgets('typing a full name and moving on resolves it without a second tap', (tester) async {

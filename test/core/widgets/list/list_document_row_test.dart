@@ -93,6 +93,43 @@ void main() {
       );
     });
 
+    testWidgets('text follows the design scale: 14 title, 12 lines', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          const ListDocumentRow(
+            data: ListRowData(title: 'Titolo', meta: 'Meta', secondary: 'Seconda'),
+          ),
+        ),
+      );
+
+      double size(String t) => tester.widget<Text>(find.text(t)).style!.fontSize!;
+      expect(size('Titolo'), 14);
+      expect(size('Meta'), 12);
+      expect(size('Seconda'), 12);
+    });
+
+    testWidgets('a full row does not overflow a narrow phone', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 640);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _app(
+          ListDocumentRow(
+            data: ListRowData(
+              title: 'Manutenzione straordinaria impianto di climatizzazione',
+              meta: 'Condominio Giardini di Via Roma · Milano · 3 operatori',
+              secondary: 'In lavorazione · 08:30–12:30',
+              status: 'In lavorazione',
+              leading: const Icon(Icons.build),
+              onTap: () {},
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a leading slot renders before the text column', (
       tester,
     ) async {

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:tasktap_mobile/core/theme/app_palette.dart';
 import 'package:tasktap_mobile/core/theme/app_spacing.dart';
 
-/// Quick action — 50 px accent circle + icon (20) + centered Inter 700/10
+/// Quick action — 50 px accent circle + icon (20) + centered Archivo 700/11
 /// label.
 ///
 /// ```dart
@@ -56,7 +56,7 @@ class QuickAction extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: 'Archivo',
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: context.colors.ink,
                 ),

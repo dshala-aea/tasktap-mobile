@@ -50,7 +50,7 @@ class ListDocumentRow extends StatelessWidget {
                         maxLines: titleMaxLines,
                         overflow: titleMaxLines == null ? null : TextOverflow.ellipsis,
                         style: AppTextStyles.bodySmall.copyWith(
-                          fontSize: 11.5,
+                          fontSize: 14,
                           height: 1.25,
                           fontWeight: FontWeight.w600,
                           color: colors.ink,
@@ -78,7 +78,7 @@ class ListDocumentRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.bodySmall.copyWith(
-                      fontSize: 10,
+                      fontSize: 12,
                       height: 1.4,
                       color: colors.inkMuted,
                     ),
@@ -91,7 +91,7 @@ class ListDocumentRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.bodySmall.copyWith(
-                      fontSize: 9.5,
+                      fontSize: 12,
                       height: 1.35,
                       color: colors.inkMuted,
                     ),

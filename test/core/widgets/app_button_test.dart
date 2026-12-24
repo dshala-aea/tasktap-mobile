@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasktap_mobile/core/theme/app_colors.dart';
+import 'package:tasktap_mobile/core/theme/app_rack.dart';
 import 'package:tasktap_mobile/core/widgets/app_button.dart';
 
 Widget _wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
@@ -128,18 +129,60 @@ void main() {
       }
     });
 
-    testWidgets('sm gets a smaller 32pt floor, not the full 44pt', (tester) async {
-      // sm exists specifically for tight inline-row contexts (a status row's "Prendi in carico",
-      // a timer bar's Avvia/Ferma) — forcing the same 44pt floor as md/lg made it read as
-      // stretched/oversized next to the compact pills and chips those rows already run at.
+    testWidgets('sm draws a compact key inside a 44pt touch area', (tester) async {
+      var taps = 0;
       await tester.pumpWidget(
-        _wrap(AppButton(label: 'X', onPressed: () {}, size: AppButtonSize.sm, fullWidth: false)),
+        _wrap(
+          Column(
+            children: [
+              AppButton(
+                label: 'X',
+                onPressed: () => taps++,
+                size: AppButtonSize.sm,
+                fullWidth: false,
+              ),
+            ],
+          ),
+        ),
       );
-      final constraints = tester.widget<ConstrainedBox>(
-        find.descendant(of: find.byType(AppButton), matching: find.byType(ConstrainedBox)).first,
+      final button = tester.getRect(find.byType(AppButton));
+      final key = tester.getRect(
+        find.descendant(of: find.byType(AppButton), matching: find.byType(DecoratedBox)).first,
       );
-      expect(constraints.constraints.minHeight, 32);
-      expect(constraints.constraints.minWidth, 32);
+      expect(button.height, 44);
+      expect(button.width, greaterThanOrEqualTo(44));
+      expect(key.height, 32);
+
+      // Above and below the drawn key still presses it, once.
+      await tester.tapAt(Offset(button.center.dx, button.top + 2));
+      await tester.tapAt(Offset(button.center.dx, button.bottom - 2));
+      await tester.tapAt(button.center);
+      expect(taps, 3);
+    });
+
+    testWidgets('a full-width sm key stays full width', (tester) async {
+      await tester.pumpWidget(
+        _wrap(AppButton(label: 'X', onPressed: () {}, size: AppButtonSize.sm)),
+      );
+      final key = tester.getSize(
+        find.descendant(of: find.byType(AppButton), matching: find.byType(DecoratedBox)).first,
+      );
+      expect(key.width, tester.getSize(find.byType(Scaffold)).width);
+    });
+
+    testWidgets('sm label is 12pt and every size uses the 2px corner', (tester) async {
+      await tester.pumpWidget(
+        _wrap(AppButton(label: 'Piccolo', onPressed: () {}, size: AppButtonSize.sm)),
+      );
+      expect(tester.widget<Text>(find.text('Piccolo')).style!.fontSize, 12);
+
+      for (final size in AppButtonSize.values) {
+        await tester.pumpWidget(_wrap(AppButton(label: 'X', onPressed: () {}, size: size)));
+        final box = tester.widget<DecoratedBox>(
+          find.descendant(of: find.byType(AppButton), matching: find.byType(DecoratedBox)).first,
+        );
+        expect((box.decoration as BoxDecoration).borderRadius, AppRack.freeShape);
+      }
     });
 
     testWidgets('backward-compat: AppButton.danger named constructor', (tester) async {

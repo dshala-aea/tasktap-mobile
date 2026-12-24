@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_rack.dart';
 import '../theme/app_spacing.dart';
 
 import 'package:tasktap_mobile/core/theme/app_palette.dart';
@@ -15,9 +16,9 @@ enum AppButtonVariant { primary, secondary, dark, ghost, danger }
 
 /// Button size.
 ///
-/// - [lg] — vPad 14, hPad 24, fontSize 16, radius 10, iconSize 18
-/// - [md] — vPad 11, hPad 20, fontSize 14, radius 8, iconSize 16  (default)
-/// - [sm] — vPad 6,  hPad 14, fontSize 10, radius 6, iconSize 12
+/// - [lg] — vPad 14, hPad 24, fontSize 16, iconSize 18
+/// - [md] — vPad 11, hPad 20, fontSize 14, iconSize 16  (default)
+/// - [sm] — vPad 6,  hPad 14, fontSize 12, iconSize 14; drawn 32 high inside a 44 touch area
 enum AppButtonSize { lg, md, sm }
 
 /// TaskTap brand button — 5 variants × 3 sizes.
@@ -128,34 +129,25 @@ class AppButton extends StatelessWidget {
   double get _fontSize => switch (size) {
     AppButtonSize.lg => 16,
     AppButtonSize.md => 14,
-    AppButtonSize.sm => 10,
-  };
-
-  // Matches VetroButton's own two-tier scale (16 full-size, 12 compact) rather than a third,
-  // independent radius set — a form still on AppButton and a Vetro screen next to it used to
-  // round their buttons by two unrelated amounts.
-  double get _radius => switch (size) {
-    AppButtonSize.lg => 16,
-    AppButtonSize.md => 16,
     AppButtonSize.sm => 12,
   };
 
   double get _iconSize => switch (size) {
     AppButtonSize.lg => 18,
     AppButtonSize.md => 16,
-    AppButtonSize.sm => 12,
+    AppButtonSize.sm => 14,
   };
 
-  /// `sm`'s own padding (vPad 6, fontSize 10) is deliberately tiny — it exists for exactly the
-  /// tight inline-row contexts (a status row's "Prendi in carico", a timer bar's Avvia/Ferma) that
-  /// a blanket 44pt floor defeats outright: forced to the same height as `lg`, `sm` reads as
-  /// stretched/oversized next to the compact pills and chips those rows already run at. 32
-  /// (AppSpacing.xxl) still clears WCAG's 24px AA minimum; `md`/`lg` keep the full AAA 44pt floor
-  /// since those are primary, standalone actions.
-  double get _minTapSize => switch (size) {
+  /// Height of the drawn key. `sm` stays compact for inline rows (a status row's "Prendi in
+  /// carico", a timer bar's Avvia/Ferma), where a 44 high fill reads as oversized next to the
+  /// pills around it. Its touch area is still 44 — see [_touchTarget].
+  double get _minKeyHeight => switch (size) {
     AppButtonSize.sm => AppSpacing.xxl,
-    AppButtonSize.md || AppButtonSize.lg => 44,
+    AppButtonSize.md || AppButtonSize.lg => _touchTarget,
   };
+
+  /// The smallest area that answers a press, at every size: the app is used with gloves on.
+  static const double _touchTarget = 44;
 
   // ── Colour tokens ────────────────────────────────────────────────────────
 
@@ -181,15 +173,6 @@ class AppButton extends StatelessWidget {
     // app uses).
     AppButtonVariant.danger => context.colors.red,
   };
-
-  // No shadow on primary/dark, deliberately. This button sits in normal page flow, not as a
-  // floating overlay (compare AppFab, which stays shadowed because it genuinely floats above
-  // content) — and every modern reference this session's design research checked (Linear, Vercel,
-  // Stripe, Notion) reserves box-shadow for transient overlays, never a static in-flow control.
-  // A soft shadow is also invisible outdoors in direct sun, which this app cannot afford to rely
-  // on: the accent fill and the ink-on-accent contrast already carry the button with no shadow
-  // needed at all.
-  List<BoxShadow> _shadows(BuildContext context) => const [];
 
   @override
   Widget build(BuildContext context) {
@@ -264,20 +247,19 @@ class AppButton extends StatelessWidget {
     Widget button = DecoratedBox(
       decoration: BoxDecoration(
         color: enabled ? _bg(context) : bgDisabled,
-        borderRadius: BorderRadius.circular(_radius),
-        boxShadow: onPressed != null ? _shadows(context) : const [],
+        borderRadius: AppRack.freeShape,
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(_radius),
+        borderRadius: AppRack.freeShape,
         child: InkWell(
           onTap: isLoading ? null : onPressed,
-          borderRadius: BorderRadius.circular(_radius),
+          borderRadius: AppRack.freeShape,
           splashColor: _fg(context).withAlpha(30),
           highlightColor: _fg(context).withAlpha(15),
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: _hPad, vertical: _vPad),
-            // Center: the ≥44pt ConstrainedBox below forces this Padding to grow past its
+            // Center: the minimum-height ConstrainedBox below forces this Padding to grow past its
             // natural content height on sm/md sizes, but RenderPadding always places its child at
             // (padding.left, padding.top) rather than redistributing the extra space — without
             // Center the label sits top-aligned in the enforced touch target instead of centered.
@@ -297,14 +279,26 @@ class AppButton extends StatelessWidget {
       ),
     );
 
-    // Minimum touch target — see _minTapSize's own doc comment on why `sm` gets a smaller floor.
     button = ConstrainedBox(
       constraints: BoxConstraints(
-        minHeight: _minTapSize,
-        minWidth: _minTapSize,
+        minHeight: _minKeyHeight,
+        minWidth: _touchTarget,
       ),
       child: button,
     );
+
+    // A compact key still takes a full-size press: the strips above and below it answer too.
+    if (_minKeyHeight < _touchTarget) {
+      button = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: isLoading ? null : onPressed,
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: (_touchTarget - _minKeyHeight) / 2),
+          child: button,
+        ),
+      );
+    }
 
     if (!_isFullWidth) return button;
     return SizedBox(width: double.infinity, child: button);

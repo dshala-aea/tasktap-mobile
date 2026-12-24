@@ -192,18 +192,26 @@ class _AppLookupFieldState extends State<AppLookupField> {
           onChanged: _onChanged,
           suffixIcon: _ctrl.text.isEmpty
               ? null
-              : IconButton(
-                  icon: Icon(
-                    resolved ? LucideIcons.check : LucideIcons.x,
-                    size: 18,
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     // The tick is the one piece of feedback that distinguishes "this is a real
-                    // record" from "this is a note", which is the whole point of the field.
-                    color: resolved ? context.colors.green : context.colors.inkMuted,
-                  ),
-                  onPressed: _clear,
-                  tooltip: resolved ? 'Rimuovi collegamento' : 'Cancella',
-                  // Full target even though the icon is small — this is used with gloves on.
-                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                    // record" from "this is a note". It only says so: it is not a button, so
+                    // tapping it cannot undo the pick it confirms.
+                    if (resolved)
+                      Semantics(
+                        container: true,
+                        label: 'Collegato',
+                        child: Icon(LucideIcons.check, size: 18, color: context.colors.green),
+                      ),
+                    IconButton(
+                      icon: Icon(LucideIcons.x, size: 18, color: context.colors.inkMuted),
+                      onPressed: _clear,
+                      tooltip: resolved ? 'Rimuovi collegamento' : 'Cancella',
+                      // Full target even though the icon is small — this is used with gloves on.
+                      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                    ),
+                  ],
                 ),
         ),
         if (suggestions.isNotEmpty) _SuggestionList(items: suggestions, onTap: _select),

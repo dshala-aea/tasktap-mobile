@@ -107,7 +107,7 @@ class DetailHeroData {
   /// Muted lines under the title (up to two).
   final String? subtitle;
 
-  /// The line under the state label / timer row. Rendered 11.5 muted; wrap emphasis in a bold
+  /// The line under the state label / timer row. Rendered 12 muted; wrap emphasis in a bold
   /// [TextSpan] / `Text.rich`.
   final Widget? heroCopy;
 
@@ -142,7 +142,7 @@ class DetailHero extends StatelessWidget {
     }
     final colors = context.colors;
     final kickerStyle = AppTextStyles.docCode.copyWith(
-      fontSize: 9,
+      fontSize: 11,
       fontWeight: FontWeight.w600,
       letterSpacing: 0.9,
       color: colors.inkMuted,
@@ -202,7 +202,7 @@ class DetailHero extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: AppTextStyles.bodySmall.copyWith(
-              fontSize: 11.5,
+              fontSize: 12,
               height: 1.45,
               color: colors.inkMuted,
             ),
@@ -220,7 +220,7 @@ class DetailHero extends StatelessWidget {
                   Text(
                     data.status.label.toUpperCase(),
                     style: AppTextStyles.docCode.copyWith(
-                      fontSize: 9,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.9,
                       color: colors.inkMuted,
@@ -233,7 +233,7 @@ class DetailHero extends StatelessWidget {
                         child: DefaultTextStyle.merge(
                           textAlign: TextAlign.right,
                           style: AppTextStyles.bodySmall.copyWith(
-                            fontSize: 11.5,
+                            fontSize: 12,
                             color: colors.inkMuted,
                           ),
                           child: data.liveValue!,
@@ -246,7 +246,7 @@ class DetailHero extends StatelessWidget {
                 const SizedBox(height: 6),
                 DefaultTextStyle.merge(
                   style: AppTextStyles.bodySmall.copyWith(
-                    fontSize: 11.5,
+                    fontSize: 12,
                     color: colors.inkMuted,
                   ),
                   child: data.heroCopy!,
@@ -292,7 +292,7 @@ class DetailHero extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.docCode.copyWith(
-                          fontSize: 8,
+                          fontSize: 11,
                           fontWeight: FontWeight.w500,
                           letterSpacing: 0.64,
                           color: colors.inkMuted,
@@ -330,7 +330,7 @@ class DetailHero extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.bodySmall.copyWith(
-                    fontSize: 9.5,
+                    fontSize: 12,
                     height: 1.4,
                     color: colors.inkMuted,
                   ),
@@ -340,7 +340,7 @@ class DetailHero extends StatelessWidget {
                 const SizedBox(height: 6),
                 DefaultTextStyle.merge(
                   style: AppTextStyles.bodySmall.copyWith(
-                    fontSize: 9.5,
+                    fontSize: 12,
                     height: 1.4,
                     color: colors.inkMuted,
                   ),
