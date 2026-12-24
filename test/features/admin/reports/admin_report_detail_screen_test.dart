@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:tasktap_mobile/core/auth/access.dart';
 import 'package:tasktap_mobile/data/entitlements/entitlement_providers.dart';
@@ -48,6 +49,7 @@ class _FakeAdminApiClient extends AdminApiClient {
 
 void main() {
   setUpAll(() async => initializeDateFormatting('it'));
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('renders the shell: Documenti → Sintesi → Attività, Apri PDF, no FAB', (
     tester,
@@ -97,6 +99,9 @@ void main() {
     final attivita = tester.getTopLeft(find.text('Attività')).dy;
     expect(documenti, lessThan(sintesi));
     expect(sintesi, lessThan(attivita));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a state transition invalidates adminReportsProvider, not just the pop', (
@@ -157,6 +162,9 @@ void main() {
 
     expect(api.controllaCalls, 1);
     expect(fetchCalls, greaterThan(fetchesBeforeTransition));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
   });
 
   testWidgets('the Fattura action stays on this screen showing Fatturato + an XML download action, '
@@ -200,6 +208,9 @@ void main() {
     expect(find.byType(AdminReportDetailScreen), findsOneWidget);
     expect(find.text('Scarica XML fattura'), findsOneWidget);
     expect(find.text('Segna come fatturato'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
   });
 
   testWidgets('offline detail facts come from the mirror row, including photos', (tester) async {
