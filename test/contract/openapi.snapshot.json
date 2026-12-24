@@ -9566,6 +9566,1030 @@
         }
       }
     },
+    "/api/fatture-emesse": {
+      "get": {
+        "tags": [
+          "FattureEmesse"
+        ],
+        "summary": "Invoices and drafts, newest first.",
+        "parameters": [
+          {
+            "name": "stato",
+            "in": "query",
+            "description": "Only this state.",
+            "schema": {
+              "$ref": "#/components/schemas/StatoFattura"
+            }
+          },
+          {
+            "name": "clienteId",
+            "in": "query",
+            "description": "Only invoices that serve or bill this customer.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "anno",
+            "in": "query",
+            "description": "Only invoices dated in this year.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "Page",
+            "in": "query",
+            "description": "1-based page number. Defaults to 1.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "description": "Items per page. Defaults to 20; clamped to 1\u2013100.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "Sort",
+            "in": "query",
+            "description": "Sort field. Prefix with \u0027-\u0027 for descending (e.g. \u0022-nome\u0022).\nAllowed fields are defined per-endpoint via a whitelist; unknown values are rejected.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Q",
+            "in": "query",
+            "description": "Free-text search term (applied per-endpoint).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "SafePage",
+            "in": "query",
+            "description": "Page clamped to [1, \u221E).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "SafePageSize",
+            "in": "query",
+            "description": "PageSize clamped to [1, 100].",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResultOfFatturaElencoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResultOfFatturaElencoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResultOfFatturaElencoDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "FattureEmesse"
+        ],
+        "summary": "Creates a draft for a customer or from rapportini.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NuovaFatturaRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NuovaFatturaRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NuovaFatturaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-emesse/{id}": {
+      "get": {
+        "tags": [
+          "FattureEmesse"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "FattureEmesse"
+        ],
+        "summary": "Replaces the header and the lines of a draft, if it is still at the version that was read.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FatturaBozzaRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FatturaBozzaRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/FatturaBozzaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "FattureEmesse"
+        ],
+        "summary": "Deletes a draft and frees its rapportini. Needs the module, but not the TaskTap invoicing mode.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-emesse/{id}/rapportini": {
+      "post": {
+        "tags": [
+          "FattureEmesse"
+        ],
+        "summary": "Adds rapportini to a draft, with their lines, if it is still at the version that was read.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AggiungiRapportiniRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AggiungiRapportiniRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/AggiungiRapportiniRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-emesse/{id}/rapportini/{reportId}": {
+      "delete": {
+        "tags": [
+          "FattureEmesse"
+        ],
+        "summary": "Takes a rapportino out of a draft, with its lines, and frees it.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the draft.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "reportId",
+            "in": "path",
+            "description": "Id of the rapportino.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versione",
+            "in": "query",
+            "description": "The version that was read. If the draft has changed since, the answer is a 409.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-emesse/{id}/contratti": {
+      "post": {
+        "tags": [
+          "FattureEmesse"
+        ],
+        "summary": "Adds the fee of a contract for a period to a draft. Needs the contracts module and the permission to read contracts\ntoo: the answer shows the contract\u0027s price.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AggiungiContrattoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AggiungiContrattoRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/AggiungiContrattoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-emesse/{id}/emetti": {
+      "post": {
+        "tags": [
+          "FattureEmesse"
+        ],
+        "summary": "Issues a draft: gives it the next number of its series and year, freezes it and stores its XML. An invoice that SDI\nrejected is issued again with its number and date. Refused with the first of the \u0060blocchi\u0060 of the invoice.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmettiFatturaRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmettiFatturaRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/EmettiFatturaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-emesse/{id}/xml": {
+      "get": {
+        "tags": [
+          "FattureEmesse"
+        ],
+        "summary": "The XML of an issued invoice, unsigned, to send to SDI. A draft or a rejected invoice has none.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContentResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContentResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContentResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fatture-ricevute": {
       "post": {
         "tags": [
@@ -37881,6 +38905,59 @@
         },
         "description": "Request model for an admin/supervisor force-close of another user\u0027s open entry."
       },
+      "AggiungiContrattoRequest": {
+        "required": [
+          "versione",
+          "contractId",
+          "periodoDal",
+          "periodoAl"
+        ],
+        "type": "object",
+        "properties": {
+          "versione": {
+            "type": "string",
+            "description": "The version that was read. If the draft has changed since, the request is refused with a 409."
+          },
+          "contractId": {
+            "type": "string",
+            "description": "A contract billed to the customer of the draft.",
+            "format": "uuid"
+          },
+          "periodoDal": {
+            "type": "string",
+            "description": "First day billed.",
+            "format": "date"
+          },
+          "periodoAl": {
+            "type": "string",
+            "description": "Last day billed.",
+            "format": "date"
+          }
+        },
+        "description": "A contract fee to add to a draft."
+      },
+      "AggiungiRapportiniRequest": {
+        "required": [
+          "versione",
+          "reportIds"
+        ],
+        "type": "object",
+        "properties": {
+          "versione": {
+            "type": "string",
+            "description": "The version that was read. If the draft has changed since, the request is refused with a 409."
+          },
+          "reportIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "In the order their lines should appear, after those the draft has. A draft holds up to 200 rapportini."
+          }
+        },
+        "description": "Checked rapportini to add to a draft."
+      },
       "AiCallLogDto": {
         "required": [
           "id",
@@ -39870,6 +40947,22 @@
             "default": false
           }
         }
+      },
+      "AvvisoFatturaDto": {
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "description": "A code the client can act on, and what to tell the user."
       },
       "BadgeCard": {
         "required": [
@@ -46982,6 +48075,19 @@
           }
         }
       },
+      "EmettiFatturaRequest": {
+        "required": [
+          "versione"
+        ],
+        "type": "object",
+        "properties": {
+          "versione": {
+            "type": "string",
+            "description": "The version that was reviewed. If the invoice has changed since, the request is refused with a 409."
+          }
+        },
+        "description": "The issue of a draft, or of an invoice that SDI rejected."
+      },
       "EndCantiereWorkLogRequest": {
         "type": "object",
         "properties": {
@@ -48193,6 +49299,130 @@
         },
         "description": "The exclusion body: one local date. Nullable so an omitted \u0060date\u0060 fails model validation\nwith a 400 instead of binding to \u00600001-01-01\u0060 \u2014 a \u0060DateOnly\u0060 struct is never null on\nits own."
       },
+      "FatturaBozzaRequest": {
+        "required": [
+          "versione",
+          "tipo",
+          "data",
+          "regime",
+          "naturaReverseCharge",
+          "dichiarazioneIntentoId",
+          "modalitaPagamento",
+          "terminiGiorni",
+          "terminiFineMese",
+          "terminiRate",
+          "riferimentoContratto",
+          "riferimentoDocumento",
+          "cig",
+          "cup",
+          "causale",
+          "righe"
+        ],
+        "type": "object",
+        "properties": {
+          "versione": {
+            "type": "string",
+            "description": "The version that was read. If the draft has changed since, the PUT is refused with a 409."
+          },
+          "tipo": {
+            "description": "TD01 or TD24. A credit note stays one.",
+            "$ref": "#/components/schemas/TipoDocumentoFattura"
+          },
+          "data": {
+            "type": "string",
+            "description": "Invoice date.",
+            "format": "date"
+          },
+          "regime": {
+            "description": "VAT treatment; a flat-rate supplier only has the ordinary one.",
+            "$ref": "#/components/schemas/RegimeIvaFattura"
+          },
+          "naturaReverseCharge": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "N6.x for a reverse charge invoice; null for the default."
+          },
+          "dichiarazioneIntentoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A letter of intent of the billed customer. Dropped when no line needs it.",
+            "format": "uuid"
+          },
+          "modalitaPagamento": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FatturaPA payment method, MP01 to MP23."
+          },
+          "terminiGiorni": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "0, 30, 60 or 90.",
+            "format": "int32"
+          },
+          "terminiFineMese": {
+            "type": "boolean",
+            "description": "Whether due dates fall at the end of the month."
+          },
+          "terminiRate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of instalments, 1 to 12.",
+            "format": "int32"
+          },
+          "riferimentoContratto": {
+            "type": "boolean",
+            "description": "Whether the document below is a contract rather than a purchase order."
+          },
+          "riferimentoDocumento": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Id of the order or contract, up to 20 characters. Required with a CIG or CUP."
+          },
+          "cig": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Public tender code."
+          },
+          "cup": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Public project code."
+          },
+          "causale": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free text printed on the invoice."
+          },
+          "righe": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RigaBozzaRequest"
+            },
+            "description": "Every line, up to 500, in order. The stamp duty line is computed and never sent."
+          }
+        },
+        "description": "The whole draft: a PUT replaces the header and every line."
+      },
       "FatturaCaricoDto": {
         "required": [
           "fornitoreId",
@@ -48343,6 +49573,327 @@
             "format": "double"
           }
         }
+      },
+      "FatturaDto": {
+        "required": [
+          "id",
+          "versione",
+          "tipo",
+          "stato",
+          "numero",
+          "data",
+          "customerId",
+          "intestatarioCustomerId",
+          "intestatario",
+          "pubblicaAmministrazione",
+          "codiceIpa",
+          "forfettario",
+          "regime",
+          "naturaReverseCharge",
+          "dichiarazioneIntentoId",
+          "modalitaPagamento",
+          "terminiGiorni",
+          "terminiFineMese",
+          "terminiRate",
+          "riferimentoContratto",
+          "riferimentoDocumento",
+          "cig",
+          "cup",
+          "causale",
+          "addebitaBollo",
+          "fatturaOrigineId",
+          "emessaAt",
+          "inviataAt",
+          "accettataAt",
+          "righe",
+          "totali",
+          "riepiloghi",
+          "scadenze",
+          "rapportini",
+          "avvisi",
+          "blocchi"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versione": {
+            "type": "string",
+            "description": "Opaque; changes with every write. Send it back to change the draft."
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoDocumentoFattura"
+          },
+          "stato": {
+            "$ref": "#/components/schemas/StatoFattura"
+          },
+          "numero": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Number with its series, such as \u002212\u0022 or \u002212/A\u0022; null on a draft."
+          },
+          "data": {
+            "type": "string",
+            "format": "date"
+          },
+          "customerId": {
+            "type": "string",
+            "description": "The customer served, or the billed one when the invoice covers several.",
+            "format": "uuid"
+          },
+          "intestatarioCustomerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "intestatario": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Name of the billed customer; null if it no longer exists."
+          },
+          "pubblicaAmministrazione": {
+            "type": "boolean"
+          },
+          "codiceIpa": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "forfettario": {
+            "type": "boolean"
+          },
+          "regime": {
+            "$ref": "#/components/schemas/RegimeIvaFattura"
+          },
+          "naturaReverseCharge": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dichiarazioneIntentoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "modalitaPagamento": {
+            "type": "string"
+          },
+          "terminiGiorni": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "terminiFineMese": {
+            "type": "boolean"
+          },
+          "terminiRate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "riferimentoContratto": {
+            "type": "boolean"
+          },
+          "riferimentoDocumento": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cig": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cup": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "causale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "addebitaBollo": {
+            "type": "boolean"
+          },
+          "fatturaOrigineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "emessaAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "inviataAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "accettataAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "righe": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RigaFatturaDto"
+            },
+            "description": "The lines, without the stamp duty charged: see TotaliFatturaDto."
+          },
+          "totali": {
+            "$ref": "#/components/schemas/TotaliFatturaDto"
+          },
+          "riepiloghi": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiepilogoIva"
+            }
+          },
+          "scadenze": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Scadenza"
+            }
+          },
+          "rapportini": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RapportinoFatturaDto"
+            }
+          },
+          "avvisi": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvvisoFatturaDto"
+            },
+            "description": "What to look at, without stopping the invoice. Empty on an issued invoice, except in the answer to the issue itself."
+          },
+          "blocchi": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvvisoFatturaDto"
+            },
+            "description": "What issuing would refuse."
+          }
+        },
+        "description": "An invoice. On a draft the amounts, due dates, warnings and blocks are computed on reading; on an issued invoice\neverything is as it was issued."
+      },
+      "FatturaElencoDto": {
+        "required": [
+          "id",
+          "tipo",
+          "stato",
+          "numero",
+          "data",
+          "customerId",
+          "intestatarioCustomerId",
+          "intestatario",
+          "imponibile",
+          "imposta",
+          "totale",
+          "importoDovuto"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoDocumentoFattura"
+          },
+          "stato": {
+            "$ref": "#/components/schemas/StatoFattura"
+          },
+          "numero": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "type": "string",
+            "format": "date"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "intestatarioCustomerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "intestatario": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "imponibile": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "imposta": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "totale": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "importoDovuto": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "One row of the invoice list."
       },
       "FatturaFornitoreRequest": {
         "type": "object",
@@ -54007,6 +55558,35 @@
         },
         "description": "A new letter of intent of a customer."
       },
+      "NuovaFatturaRequest": {
+        "required": [
+          "customerId",
+          "reportIds"
+        ],
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer served; the draft is addressed to its billing customer when it has one.",
+            "format": "uuid"
+          },
+          "reportIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Checked rapportini to bill, up to 200, in the order their lines should appear."
+          }
+        },
+        "description": "A new draft: for a customer, or from rapportini that share the customer to bill. One of the two is required."
+      },
       "OdometerSource": {
         "type": "integer",
         "description": "Where an odometer reading came from; the reading itself is append-only."
@@ -54582,6 +56162,16 @@
           }
         }
       },
+      "OrigineRiga": {
+        "enum": [
+          "Materiale",
+          "Manodopera",
+          "Contratto",
+          "Libera",
+          "Bollo"
+        ],
+        "description": "Where an invoice line comes from. OrigineRiga.Bollo lines are only ever computed."
+      },
       "PagedResultOfTenantActivityEntry": {
         "required": [
           "items",
@@ -55032,6 +56622,55 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ErpSyncRunDto"
+            },
+            "description": "Items for current page."
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Current page number.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of items per page.",
+            "format": "int32"
+          },
+          "totalItems": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Total number of items across all pages.",
+            "format": "int32"
+          },
+          "totalPages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Total number of pages.",
+            "format": "int32"
+          }
+        },
+        "description": "Paginated result wrapper."
+      },
+      "PaginatedResultOfFatturaElencoDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FatturaElencoDto"
             },
             "description": "Items for current page."
           },
@@ -57325,6 +58964,53 @@
         },
         "description": "Ready-to-render payload for the Rapportino detail/review screen\n(\u0060GET /api/app/rapportini/{id}\u0060). Application-tier contract\n(\u0060docs/patterns/application-api.md\u0060): Italian property names, no \u0060[JsonPropertyName]\u0060,\nowned by the web app, no external compatibility promise. Replaces the previous mocked detail\nwith a composed read: report header \u002B staff \u002B materiali \u002B control values \u002B signature state.\nWrites stay on canonical \u0060/api/reports/*\u0060 \u2014 the app tier is read-only."
       },
+      "RapportinoFatturaDto": {
+        "required": [
+          "reportId",
+          "numero",
+          "titolo",
+          "stato",
+          "rilasciatoAt"
+        ],
+        "type": "object",
+        "properties": {
+          "reportId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "numero": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "titolo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stato": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReportStatoEnum"
+              }
+            ]
+          },
+          "rilasciatoAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When a credit note freed it to be billed again.",
+            "format": "date-time"
+          }
+        },
+        "description": "A rapportino billed by an invoice."
+      },
       "RapportinoMaterialeDto": {
         "required": [
           "id",
@@ -59166,7 +60852,16 @@
         "description": "One work interval of a staff line, as stored. Read-only on this projection: the office edits\na report\u0027s hours through the staff row, and the intervals are what the timer recorded."
       },
       "ReportStatoEnum": {
-        "type": "integer"
+        "enum": [
+          "Bozza",
+          "Inviato",
+          "Controllato",
+          "Fatturato",
+          "Respinto",
+          "Annullato",
+          "NonFatturabile",
+          null
+        ]
       },
       "ReportStrumentoDto": {
         "required": [
@@ -59793,6 +61488,264 @@
           }
         }
       },
+      "RiepilogoIva": {
+        "required": [
+          "aliquota",
+          "natura",
+          "imponibile",
+          "imposta",
+          "esigibilita",
+          "riferimentoNormativo"
+        ],
+        "type": "object",
+        "properties": {
+          "aliquota": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "natura": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "imponibile": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "imposta": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "esigibilita": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "riferimentoNormativo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "VAT summary of one (rate, natura) group."
+      },
+      "RigaBozzaRequest": {
+        "required": [
+          "id",
+          "descrizione",
+          "quantita",
+          "unitaMisura",
+          "prezzoUnitario",
+          "aliquotaIva",
+          "natura"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Id of a line of this draft, which keeps its origin; null for a new free line.",
+            "format": "uuid"
+          },
+          "descrizione": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Up to 1000 characters."
+          },
+          "quantita": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Null while still to complete.",
+            "format": "double"
+          },
+          "unitaMisura": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Up to 20 characters."
+          },
+          "prezzoUnitario": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Null while still to complete.",
+            "format": "double"
+          },
+          "aliquotaIva": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "VAT rate in percent.",
+            "format": "double"
+          },
+          "natura": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Reason of a 0% rate, such as N4 or N2.2. Ignored on other rates."
+          }
+        },
+        "description": "One line of a draft."
+      },
+      "RigaFatturaDto": {
+        "required": [
+          "id",
+          "descrizione",
+          "quantita",
+          "unitaMisura",
+          "prezzoUnitario",
+          "aliquotaIva",
+          "natura",
+          "aliquotaApplicata",
+          "naturaApplicata",
+          "imponibile",
+          "origine",
+          "reportId",
+          "contractId",
+          "periodoDal",
+          "periodoAl",
+          "daCompletare"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "descrizione": {
+            "type": "string"
+          },
+          "quantita": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitaMisura": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "prezzoUnitario": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "aliquotaIva": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The line\u0027s own rate, before the invoice regime.",
+            "format": "double"
+          },
+          "natura": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "aliquotaApplicata": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The rate the regime gives it.",
+            "format": "double"
+          },
+          "naturaApplicata": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The natura the regime gives it."
+          },
+          "imponibile": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "origine": {
+            "$ref": "#/components/schemas/OrigineRiga"
+          },
+          "reportId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "contractId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "periodoDal": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "periodoAl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "daCompletare": {
+            "type": "boolean",
+            "description": "Whether its quantity or price is missing."
+          }
+        },
+        "description": "One line of an invoice."
+      },
       "RolePermissionDto": {
         "required": [
           "role",
@@ -59893,6 +61846,28 @@
             "$ref": "#/components/schemas/JsonElement"
           }
         }
+      },
+      "Scadenza": {
+        "required": [
+          "data",
+          "importo"
+        ],
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "format": "date"
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "One due date and the amount falling due on it."
       },
       "ScartaDdtRequest": {
         "required": [
@@ -62068,6 +64043,14 @@
           }
         },
         "description": "Request model for starting work (clock in). Moved from \u0060WorkLogController\u0060 \u2014\nthe Api layer references this type directly (it already depends on Application)."
+      },
+      "StatoFattura": {
+        "enum": [
+          "Bozza",
+          "Emessa",
+          "Scartata"
+        ],
+        "description": "Lifecycle of a customer invoice."
       },
       "StornoRequest": {
         "required": [
@@ -67560,6 +69543,87 @@
           }
         }
       },
+      "TipoDocumentoFattura": {
+        "enum": [
+          "TD01",
+          "TD24",
+          "TD04"
+        ],
+        "description": "FatturaPA document type."
+      },
+      "TotaliFatturaDto": {
+        "required": [
+          "imponibile",
+          "imposta",
+          "totale",
+          "ritenuta",
+          "bollo",
+          "bolloAddebitato",
+          "importoDovuto"
+        ],
+        "type": "object",
+        "properties": {
+          "imponibile": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "imposta": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "totale": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "ritenuta": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "bollo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Stamp duty owed, charged to the customer or not.",
+            "format": "double"
+          },
+          "bolloAddebitato": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The part of it charged to the customer, included in the total.",
+            "format": "double"
+          },
+          "importoDovuto": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "The amounts of an invoice."
+      },
       "TrasferimentoRequest": {
         "required": [
           "materialeId",
@@ -72539,6 +74603,9 @@
     },
     {
       "name": "ExtensionFields"
+    },
+    {
+      "name": "FattureEmesse"
     },
     {
       "name": "FattureRicevute"
