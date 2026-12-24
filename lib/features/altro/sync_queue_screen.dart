@@ -25,15 +25,20 @@ final syncQueueProvider = StreamProvider.autoDispose<List<WorkSession>>(
 );
 
 /// Every queue on this phone, recounted whenever the banner's own count moves.
-final _queueCountsProvider = FutureProvider.autoDispose<UnsentWorkBreakdown>((ref) {
+final _queueCountsProvider = FutureProvider.autoDispose<_Counts>((ref) async {
   ref.watch(pendingSyncCountProvider);
-  return ref.watch(unsentWorkCounterProvider).count();
+  final counter = ref.watch(unsentWorkCounterProvider);
+  final siteSync = ref.watch(cantiereTimbraSyncServiceProvider);
+  return (work: await counter.count(), office: (await siteSync.heldForOffice()).length);
 });
+
+/// [office] is the share of refused site punches no retry will send.
+typedef _Counts = ({UnsentWorkBreakdown work, int office});
 
 typedef _Queue = ({String label, int queued, int failed});
 
 /// The queues other than personal punches, which are listed one by one.
-List<_Queue> _queuesOf(UnsentWorkBreakdown b) => [
+List<_Queue> _queuesOf(UnsentWorkBreakdown b, {required int office}) => [
   (label: 'Rapporti', queued: b.queuedReports, failed: b.failedReports),
   (label: 'Ticket', queued: b.pendingTickets - b.failedTickets, failed: b.failedTickets),
   (
@@ -45,7 +50,7 @@ List<_Queue> _queuesOf(UnsentWorkBreakdown b) => [
   (
     label: 'Timbrature cantiere',
     queued: b.cantierePunches - b.refusedCantierePunches,
-    failed: b.refusedCantierePunches,
+    failed: b.refusedCantierePunches - office,
   ),
   (
     label: 'Timer dei ticket',
@@ -75,7 +80,7 @@ String _when(DateTime t) {
 }
 
 /// "Coda di sincronizzazione": everything this phone still owes the server. Personal punches are
-/// listed one by one (in attesa / non inviato — rifiutato) with delete; the other queues by kind.
+/// listed one by one (in attesa / rifiutata) with delete; the other queues by kind.
 ///
 /// Delete safety — see [SyncQueueRepository.canDelete]: a waiting punch can only be removed when it
 /// is the newest waiting one; a refused punch can always be removed. Anything else is refused with a
@@ -97,20 +102,25 @@ class _SyncQueueScreenState extends ConsumerState<SyncQueueScreen> {
   /// Sends through the same queues as logout's "Invia ora", then recounts: the queues record their
   /// own failures and swallow the errors, so what is left is the only honest result.
   Future<void> _retry() async {
+    // All read before the first await: leaving the screen must not cut the send short.
+    // The reading only words the answer: the send is attempted either way, since it can be wrong.
+    final online = ref.read(connectivityProvider).value ?? true;
+    final siteSync = ref.read(cantiereTimbraSyncServiceProvider);
+    final flusher = ref.read(unsentWorkFlusherProvider);
+    final counter = ref.read(unsentWorkCounterProvider);
+    final repository = ref.read(syncQueueRepositoryProvider);
     setState(() => _retrying = true);
     try {
-      // Only words the answer: the send is attempted either way, since the reading can be wrong.
-      final online = await ref.read(connectivityProvider.future);
       // Before the shared flush, which runs the site queue without releasing refused punches.
       try {
-        await ref.read(cantiereTimbraSyncServiceProvider).syncNow(manual: true);
+        await siteSync.syncNow(manual: true);
       } catch (_) {
         // The recount below reports whatever did not leave.
       }
-      await ref.read(unsentWorkFlusherProvider).flush();
-      final left = await ref.read(unsentWorkCounterProvider).count();
-      final punches = await ref.read(syncQueueRepositoryProvider).getQueue();
-      if (mounted) _say(_resultOf(left, punches, online: online));
+      await flusher.flush();
+      final counts = (work: await counter.count(), office: (await siteSync.heldForOffice()).length);
+      final punches = await repository.getQueue();
+      if (mounted) _say(_resultOf(counts, punches, online: online));
     } catch (_) {
       if (mounted) _say('Non è stato possibile controllare l\'esito. Riprova più tardi.');
     } finally {
@@ -121,27 +131,29 @@ class _SyncQueueScreenState extends ConsumerState<SyncQueueScreen> {
     }
   }
 
-  static String _resultOf(
-    UnsentWorkBreakdown left,
-    List<WorkSession> punches, {
-    required bool online,
-  }) {
+  static String _resultOf(_Counts counts, List<WorkSession> punches, {required bool online}) {
     final refusedPunches = punches.where((p) => p.notes == syncFailedMarker).length;
     var queued = punches.length - refusedPunches;
-    var failed = refusedPunches;
-    for (final q in _queuesOf(left)) {
+    var failed = 0;
+    for (final q in _queuesOf(counts.work, office: counts.office)) {
       queued += q.queued;
       failed += q.failed;
     }
-    if (queued + failed > 0 && !online) {
-      return 'Nessuna connessione: tutto resta sul telefono.';
-    }
+    final office = refusedPunches + counts.office;
+    final officeText = switch (office) {
+      0 => '',
+      1 => ' 1 timbratura rifiutata non viene rinviata: avvisa l\'ufficio.',
+      _ => ' $office timbrature rifiutate non vengono rinviate: avvisa l\'ufficio.',
+    };
     if (queued + failed > 0) {
+      if (!online) return 'Nessuna connessione: tutto resta sul telefono.';
       final stays = queued + failed == 1 ? 'Resta' : 'Restano';
-      return 'Non tutto è partito: ${_stateText(queued, failed)}. $stays sul telefono.';
+      return 'Non tutto è partito: ${_stateText(queued, failed)}. $stays sul telefono.$officeText';
     }
+    if (office > 0) return 'Coda inviata.$officeText';
     // Drafts and recordings are not queued: nothing here sends them.
-    return left.unfinishedDrafts + left.voiceRecordings > 0 ? 'Coda inviata.' : 'Tutto inviato.';
+    final unsent = counts.work.unfinishedDrafts + counts.work.voiceRecordings;
+    return unsent > 0 ? 'Coda inviata.' : 'Tutto inviato.';
   }
 
   Future<void> _delete(WorkSession item, List<WorkSession> queue) async {
@@ -170,6 +182,8 @@ class _SyncQueueScreenState extends ConsumerState<SyncQueueScreen> {
   @override
   Widget build(BuildContext context) {
     final punches = ref.watch(syncQueueProvider);
+    // Kept alive for the retry's wording.
+    ref.watch(connectivityProvider);
     final counts = ref.watch(_queueCountsProvider);
     return Scaffold(
       backgroundColor: context.colors.bg2,
@@ -188,20 +202,24 @@ class _SyncQueueScreenState extends ConsumerState<SyncQueueScreen> {
     );
   }
 
-  Widget _list(AsyncValue<List<WorkSession>> punches, AsyncValue<UnsentWorkBreakdown> counts) {
+  Widget _list(AsyncValue<List<WorkSession>> punches, AsyncValue<_Counts> counts) {
     final items = punches.value ?? const <WorkSession>[];
-    final breakdown = counts.hasError ? null : counts.value;
+    final read = counts.hasError ? null : counts.value;
+    final breakdown = read?.work;
+    final office = read?.office ?? 0;
     final queues = [
       if (breakdown != null)
-        for (final q in _queuesOf(breakdown))
+        for (final q in _queuesOf(breakdown, office: office))
           if (q.queued + q.failed > 0) q,
     ];
     final drafts = breakdown?.unfinishedDrafts ?? 0;
     final recordings = breakdown?.voiceRecordings ?? 0;
     final unreadable = punches.hasError || counts.hasError;
-    final sendable = unreadable || items.isNotEmpty || queues.isNotEmpty;
+    // Refused punches stay listed, but no retry sends them.
+    final sendable =
+        unreadable || items.any((p) => p.notes != syncFailedMarker) || queues.isNotEmpty;
 
-    if (!sendable && drafts == 0 && recordings == 0) {
+    if (!sendable && items.isEmpty && office == 0 && drafts == 0 && recordings == 0) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(AppSpacing.pagePadding),
@@ -220,6 +238,13 @@ class _SyncQueueScreenState extends ConsumerState<SyncQueueScreen> {
           ),
         for (final q in queues)
           _KindTile(label: q.label, state: _stateText(q.queued, q.failed), failed: q.failed > 0),
+        if (office > 0)
+          _KindTile(
+            label: 'Uscite cantiere senza ingresso',
+            state: '$office ${office == 1 ? 'rifiutata' : 'rifiutate'}: non '
+                '${office == 1 ? 'viene rinviata' : 'vengono rinviate'}, avvisa l\'ufficio',
+            failed: true,
+          ),
         for (final item in items) _QueueTile(item: item, onDelete: () => _delete(item, items)),
         if (drafts > 0)
           _KindTile(
@@ -272,7 +297,7 @@ class _QueueTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final failed = item.notes == syncFailedMarker;
     final kind = _kindLabel(item.eventType);
-    final state = failed ? 'non inviato — rifiutato' : 'in attesa';
+    final state = failed ? 'rifiutata: non viene rinviata, avvisa l\'ufficio' : 'in attesa';
     return Card(
       child: ListTile(
         leading: Icon(failed ? LucideIcons.alertTriangle : LucideIcons.clock),

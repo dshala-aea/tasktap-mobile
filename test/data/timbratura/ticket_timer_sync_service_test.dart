@@ -331,6 +331,32 @@ void main() {
     expect(await repo.pending(), isEmpty);
   });
 
+  test('a manual sync sends a previously refused row apart from the healthy ones', () async {
+    final bad = await repo.start(ticketId: 'gone', userId: 'u1');
+    await repo.stop('gone', now: now.add(const Duration(hours: 1)));
+    await repo.markSyncError(bad.id, 'rifiutata');
+    await repo.start(ticketId: 't2', userId: 'u1');
+    final batches = <List<String>>[];
+    adapter = _Adapter((options) async {
+      final sent = (options.data as Map<String, dynamic>)['sessions'] as List<dynamic>;
+      final tickets = [for (final s in sent) (s as Map<String, dynamic>)['ticketId'] as String];
+      batches.add(tickets);
+      return tickets.contains('gone')
+          ? ResponseBody.fromString('', 400)
+          : _echoAll(options);
+    });
+
+    await serviceFor().syncNow(manual: true);
+
+    expect(batches, [
+      ['t2'],
+      ['gone'],
+    ]);
+    final left = await repo.pending();
+    expect(left.single.ticketId, 'gone');
+    expect(left.single.syncError, isNotNull);
+  });
+
   test('nothing pending means no request at all', () async {
     var called = false;
     adapter = _Adapter((options) async {
