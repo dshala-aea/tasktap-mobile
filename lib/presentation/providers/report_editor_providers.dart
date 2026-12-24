@@ -1230,9 +1230,8 @@ class ReportEditorNotifier extends StateNotifier<ReportEditorState> {
     final coords = await _captureGpsSilently();
     // A fix can arrive after the screen closed and an untouched draft was discarded: saving it
     // then would bring the draft back.
-    if (coords != null && await _repo.getDraft(state.reportId) != null && mounted) {
-      setGps(coords.lat, coords.lng);
-    }
+    if (coords == null || !mounted) return coords;
+    if (await _repo.getDraft(state.reportId) != null && mounted) setGps(coords.lat, coords.lng);
     return coords;
   }
 

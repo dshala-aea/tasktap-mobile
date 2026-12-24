@@ -1,13 +1,14 @@
 // A report created by "Nuovo" and left as it was is not kept (UX audit D24). Anything the
 // technician put in it keeps it.
 
-import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/reports/draft_report_repository.dart';
 import 'package:tasktap_mobile/features/rapportino/create_draft.dart';
+import 'package:tasktap_mobile/presentation/providers/report_editor_providers.dart';
 
 void main() {
   late AppDatabase db;
@@ -82,6 +83,25 @@ void main() {
         strumentiPrefilled: const Value(true),
       ),
     );
+    expect(await kept(), isFalse);
+  });
+
+  // The editor rewrites the whole header when the silent GPS fix lands.
+  test('what the real editor saves on its own does not count', () async {
+    final notifier = ReportEditorNotifier(
+      initialState: const ReportEditorState(reportId: 'r1', isLoading: true),
+      repo: repo,
+    );
+    addTearDown(notifier.dispose);
+    for (var i = 0; i < 100 && notifier.state.isLoading; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    notifier.setGps(45.1, 9.1);
+    for (var i = 0; i < 100 && (await repo.getDraft('r1'))!.metadataJson == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect((await repo.getDraft('r1'))!.metadataJson, isNotNull);
+
     expect(await kept(), isFalse);
   });
 
