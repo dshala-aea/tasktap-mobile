@@ -178,7 +178,11 @@ class _AdminMaterialeFormScreenState extends ConsumerState<AdminMaterialeFormScr
 
     // Checked here too: the Form's validators only reach fields the list still has mounted.
     if ([_purchasePriceCtrl.text, _salePriceCtrl.text, _aliquotaIvaCtrl.text].any(isInvalidDecimal)) {
-      showAppToast(context, message: 'Controlla i numeri: scrivi per esempio 12,50', tone: ToastTone.error);
+      showAppToast(
+        context,
+        message: 'Controlla i numeri: scrivi per esempio 12,50',
+        tone: ToastTone.error,
+      );
       return;
     }
 
