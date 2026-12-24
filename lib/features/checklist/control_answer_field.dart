@@ -39,8 +39,10 @@ class _ControlAnswerFieldState extends ConsumerState<ControlAnswerField> {
 
   ChecklistControl get _c => widget.control;
 
-  ChecklistAnswer get _base =>
-      ref.read(controlAnswersProvider(widget.reportId))[_c.id] ?? _c.stored;
+  /// What this report holds for the control; null until the technician answers here.
+  ChecklistAnswer? get _local => ref.read(controlAnswersProvider(widget.reportId))[_c.id];
+
+  ChecklistAnswer get _base => _local ?? _c.stored;
 
   @override
   void initState() {
@@ -188,7 +190,9 @@ class _ControlAnswerFieldState extends ConsumerState<ControlAnswerField> {
               child: _ChoiceButton(
                 label: 'Sì',
                 selected: shown.boolValue == true,
-                onTap: () => _commit(_answer(boolValue: shown.boolValue == true ? null : true)),
+                // Only an answer given here can be taken back: a previous visit's one, shown
+                // highlighted, is confirmed by the tap.
+                onTap: () => _commit(_answer(boolValue: _local?.boolValue == true ? null : true)),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -196,7 +200,7 @@ class _ControlAnswerFieldState extends ConsumerState<ControlAnswerField> {
               child: _ChoiceButton(
                 label: 'No',
                 selected: shown.boolValue == false,
-                onTap: () => _commit(_answer(boolValue: shown.boolValue == false ? null : false)),
+                onTap: () => _commit(_answer(boolValue: _local?.boolValue == false ? null : false)),
               ),
             ),
           ],

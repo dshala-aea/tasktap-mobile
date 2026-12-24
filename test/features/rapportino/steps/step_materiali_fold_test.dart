@@ -180,6 +180,51 @@ void main() {
     });
   });
 
+  group("Controlli checklist — a previous visit's answer", () {
+    testWidgets('one tap on the highlighted No records it', (tester) async {
+      final dio = MockDio();
+      when(() => dio.get<Map<String, dynamic>>('/api/tickets/$_ticketId/controls')).thenAnswer(
+        (_) async => _okResponse({
+          'groups': [
+            {
+              'id': 'grp-1',
+              'name': 'Sezione A',
+              'sortOrder': 0,
+              'subgroups': <dynamic>[],
+              'controls': [
+                {
+                  'id': 'tc-1',
+                  'templateControlId': 'tpl-1',
+                  'label': 'Pressione',
+                  'type': 'TrueFalse',
+                  'isRequired': true,
+                  'sortOrder': 0,
+                  'status': 'Completed',
+                  'boolValue': false,
+                },
+              ],
+            },
+          ],
+          'assetProgress': <dynamic>[],
+        }, '/api/tickets/$_ticketId/controls'),
+      );
+      final container = _buildContainer(db: db, dio: dio);
+      await tester.pumpWidget(_buildControlliStep(container));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('No'));
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(reportEditorProvider(_reportId)).controlloRows.single.boolValue,
+        isFalse,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pumpAndSettle();
+    });
+  });
+
   group('controlliCompletionFor', () {
     bool done(ControlloRow row) =>
         controlliCompletionFor(requiredControlIds: ['tc-1'], recordedRows: [row]);

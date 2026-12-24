@@ -990,8 +990,12 @@ class ReportEditorNotifier extends StateNotifier<ReportEditorState> {
     }
     await _autosaveHeader();
     return () async {
-      // Already added again by hand: the newer row stands.
-      if (removed == null || (mounted && state.staffRows.any((r) => r.id == staffId))) return;
+      // Already added again: the newer row stands. Matched on the person, not the row id (an
+      // imported row has a server id, a re-added one `staff-<userId>`): twice would be paid twice.
+      if (removed == null ||
+          (await _repo.getStaff(reportId)).any((r) => r.userId == removed.userId)) {
+        return;
+      }
       for (final r in saved) {
         await _repo.upsertStaff(r.toCompanion(false));
       }

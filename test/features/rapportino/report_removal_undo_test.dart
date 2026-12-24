@@ -64,6 +64,16 @@ void main() {
     expect(editor.state.staffRows.single.displayName, 'Mario');
   });
 
+  test('undo does not add a person who was added again', () async {
+    await editor.addStaff(const StaffRow(id: 'srv-1', userId: 'user-1', hoursWorked: 4));
+    final undo = await editor.removeStaff('srv-1');
+    await editor.addStaff(const StaffRow(id: 'staff-user-1', userId: 'user-1'));
+    await undo();
+
+    expect(editor.state.staffRows.map((r) => r.id), ['staff-user-1']);
+    expect(await DraftReportRepository(db).getStaff(_reportId), hasLength(1));
+  });
+
   test('a material comes back in its place', () async {
     for (final id in ['m1', 'm2', 'm3']) {
       await editor.addMateriale(

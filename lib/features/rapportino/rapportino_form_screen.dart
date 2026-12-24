@@ -390,99 +390,99 @@ class _CompletionCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Compilazione',
-                    style: TextStyle(
-                      fontFamily: 'Archivo',
-                      color: Colors.white.withAlpha(200),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  // The one number on this whole screen that actually answers "am I done" — used
-                  // to jump straight from one digit to the next with no transition, on the card
-                  // that is the sole way into Riepilogo. A fade-through (out then in, not a
-                  // crossfade) reads as the count ticking over rather than two different cards
-                  // being swapped.
-                  AnimatedSwitcher(
-                    duration: reducedMotion ? Duration.zero : AppMotion.base,
-                    transitionBuilder: (child, animation) =>
-                        FadeTransition(opacity: animation, child: child),
-                    child: Text(
-                      '$completed di $_total',
-                      key: ValueKey(completed),
-                      style: const TextStyle(
-                        fontFamily: 'Archivo Narrow',
-                        color: Colors.white,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Compilazione',
+                      style: TextStyle(
+                        fontFamily: 'Archivo',
+                        color: Colors.white.withAlpha(200),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  AnimatedSwitcher(
-                    duration: reducedMotion ? Duration.zero : AppMotion.base,
-                    transitionBuilder: (child, animation) =>
-                        FadeTransition(opacity: animation, child: child),
-                    child: Row(
-                      key: ValueKey(ready),
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          ready ? LucideIcons.checkCircle2 : LucideIcons.circleDot,
-                          size: 18,
+                    const SizedBox(height: 4),
+                    // The one number on this whole screen that actually answers "am I done" — used
+                    // to jump straight from one digit to the next with no transition, on the card
+                    // that is the sole way into Riepilogo. A fade-through (out then in, not a
+                    // crossfade) reads as the count ticking over rather than two different cards
+                    // being swapped.
+                    AnimatedSwitcher(
+                      duration: reducedMotion ? Duration.zero : AppMotion.base,
+                      transitionBuilder: (child, animation) =>
+                          FadeTransition(opacity: animation, child: child),
+                      child: Text(
+                        '$completed di $_total',
+                        key: ValueKey(completed),
+                        style: const TextStyle(
+                          fontFamily: 'Archivo Narrow',
                           color: Colors.white,
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            ready ? 'Pronto per l\'invio' : 'Da completare',
-                            textAlign: TextAlign.end,
-                            style: AppTextStyles.titleMedium.copyWith(color: Colors.white),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          'Rivedi e invia',
-                          textAlign: TextAlign.end,
-                          style: TextStyle(
-                            fontFamily: 'Archivo',
-                            color: Colors.white.withAlpha(200),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                      Icon(LucideIcons.chevronRight, size: 14, color: Colors.white.withAlpha(200)),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      AnimatedSwitcher(
+                        duration: reducedMotion ? Duration.zero : AppMotion.base,
+                        transitionBuilder: (child, animation) =>
+                            FadeTransition(opacity: animation, child: child),
+                        child: Row(
+                          key: ValueKey(ready),
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              ready ? LucideIcons.checkCircle2 : LucideIcons.circleDot,
+                              size: 18,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                ready ? 'Pronto per l\'invio' : 'Da completare',
+                                textAlign: TextAlign.end,
+                                style: AppTextStyles.titleMedium.copyWith(color: Colors.white),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Rivedi e invia',
+                              textAlign: TextAlign.end,
+                              style: TextStyle(
+                                fontFamily: 'Archivo',
+                                color: Colors.white.withAlpha(200),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Icon(LucideIcons.chevronRight, size: 14, color: Colors.white.withAlpha(200)),
+                        ],
+                      ),
                     ],
                   ),
-                ],
-              ),
-              ),
-            ],
-          ),
+                ),
+              ],
+            ),
               if (missing.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'Manca: ${missing.join(' · ')}',
+                  missing.join(' · '),
                   style: AppTextStyles.bodySmall.copyWith(color: Colors.white),
                 ),
               ],
@@ -593,41 +593,41 @@ class _StepTile extends StatelessWidget {
     // Merged so a screen reader hears "Ore, Da fare" as one thing.
     return MergeSemantics(
       child: Stack(
-      fit: StackFit.expand,
-      children: [
-        AppCompartmentTile(icon: icon, label: label, onTap: onTap),
-        Positioned(
-          top: 10,
-          right: 10,
-          // The one confirmation that a compartment's work actually registered — returning from
-          // Ore or Materiali having just filled something in, this badge used to just flip with
-          // no transition at all. A scale+fade reads as the tile "catching" the checkmark rather
-          // than silently being a different icon on the next frame.
-          child: AnimatedSwitcher(
-            duration: AppMotion.duration(context, AppMotion.base),
-            transitionBuilder: (child, animation) => ScaleTransition(
-              scale: animation,
-              child: FadeTransition(opacity: animation, child: child),
-            ),
-            child: Row(
-              key: ValueKey(done),
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  done ? 'Fatto' : 'Da fare',
-                  style: AppTextStyles.bodySmall.copyWith(color: context.colors.inkMuted),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Icon(
-                  done ? LucideIcons.checkCircle2 : LucideIcons.circle,
-                  size: 16,
-                  color: done ? context.colors.green : context.colors.borderMedium,
-                ),
-              ],
+        fit: StackFit.expand,
+        children: [
+          AppCompartmentTile(icon: icon, label: label, onTap: onTap),
+          Positioned(
+            top: 10,
+            right: 10,
+            // The one confirmation that a compartment's work actually registered — returning from
+            // Ore or Materiali having just filled something in, this badge used to just flip with
+            // no transition at all. A scale+fade reads as the tile "catching" the checkmark rather
+            // than silently being a different icon on the next frame.
+            child: AnimatedSwitcher(
+              duration: AppMotion.duration(context, AppMotion.base),
+              transitionBuilder: (child, animation) => ScaleTransition(
+                scale: animation,
+                child: FadeTransition(opacity: animation, child: child),
+              ),
+              child: Row(
+                key: ValueKey(done),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    done ? 'Fatto' : 'Da fare',
+                    style: AppTextStyles.bodySmall.copyWith(color: context.colors.inkMuted),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Icon(
+                    done ? LucideIcons.checkCircle2 : LucideIcons.circle,
+                    size: 16,
+                    color: done ? context.colors.green : context.colors.borderMedium,
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
       ),
     );
   }
