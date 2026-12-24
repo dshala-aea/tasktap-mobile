@@ -117,8 +117,10 @@ class TicketTimerSyncService {
     final healthy = pending.where((r) => r.syncError == null).toList();
     if (healthy.isNotEmpty && !await _send(healthy)) return;
     if (!manual) return;
-    for (final row in pending.where((r) => r.syncError != null)) {
-      if (!await _send([row])) return;
+    for (final held in pending.where((r) => r.syncError != null)) {
+      // Read again: the earlier requests take time, and this timer may have been stopped or sent.
+      final row = (await _repo.pending()).where((r) => r.id == held.id).toList();
+      if (row.isNotEmpty && !await _send(row)) return;
     }
   }
 

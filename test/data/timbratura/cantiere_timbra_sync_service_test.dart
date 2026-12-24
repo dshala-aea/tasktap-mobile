@@ -142,6 +142,12 @@ class _FakeApiClient extends CantiereWorklogApiClient {
   Object? endErrorToThrow;
   Completer<void>? endGate;
 
+  /// What reached the server, in order.
+  final List<String> ops = [];
+
+  /// A customer whose sessions the server refuses.
+  String? refuseCustomer;
+
   /// When set, [upsertSessions] throws exactly this instead of [shouldThrow]'s generic exception —
   /// for the classification tests, which need a real server answer.
   Object? errorToThrow;
@@ -153,6 +159,7 @@ class _FakeApiClient extends CantiereWorklogApiClient {
   Future<int?> endCantiere([EndCantiereRequest? request]) async {
     if (endErrorToThrow != null) throw endErrorToThrow!;
     await endGate?.future;
+    ops.add('end');
     endedCalls.add(request ?? const EndCantiereRequest());
     return null;
   }
@@ -163,7 +170,9 @@ class _FakeApiClient extends CantiereWorklogApiClient {
   ) async {
     if (errorToThrow != null) throw errorToThrow!;
     if (shouldThrow) throw Exception('Network error');
+    if (sessions.any((s) => s.customerId == refuseCustomer)) throw _serverRefusal(409);
     calls.add(List.of(sessions));
+    ops.add('upsert ${sessions.map((s) => s.clientId).join(',')}');
     return sessions
         .map(
           (s) => CantiereMobileSessionResult(
@@ -263,43 +272,75 @@ void main() {
       expect(repo.markedSynced, ['out']);
     });
 
-    test('a manual retry leaves a waiting close alone and still sends the rest', () async {
-      // Sent now it could close a newer visit; the backoff says it has been waiting.
-      final repo = _FakeRepo([
-        _cp('in', 'ingresso', at(-3000), cantiereId: 'c', customerId: 'u'),
-        _cp('out', 'uscita', at(-2990)),
-        _cp('lone', 'uscita', at(0)),
-      ]);
-      final api = _FakeApiClient()..errorToThrow = noSignal();
-      final service = clocked(repo, api);
+    test('while a close waits, a manual retry leaves the whole site queue alone', () async {
+      // Anything sent now could open a visit that the old close would then end.
+      final repo = _FakeRepo([_cp('lone', 'uscita', at(0))]);
+      final api = _FakeApiClient()..endErrorToThrow = noSignal();
+      final service = clocked(_Draining(repo), api);
       await service.syncNow();
+      repo.events.add(_cp('in', 'ingresso', at(5), cantiereId: 'c', customerId: 'u'));
 
-      api.errorToThrow = null;
+      api.endErrorToThrow = null;
       await service.syncNow(manual: true);
-
-      expect(api.endedCalls, isEmpty);
-      expect(api.calls.single.single.clientId, 'in');
+      await service.syncNow(manual: true);
+      expect(api.ops, isEmpty);
       expect(repo.syncErrors, isEmpty);
-    });
 
-    test('failed manual retries do not push a waiting close further back', () async {
-      final repo = _FakeRepo([
-        _cp('in', 'ingresso', at(-3000), cantiereId: 'c', customerId: 'u'),
-        _cp('out', 'uscita', at(-2990)),
-        _cp('lone', 'uscita', at(0)),
-      ]);
-      final api = _FakeApiClient()..errorToThrow = noSignal();
-      final service = clocked(repo, api);
-      await service.syncNow();
-      for (var i = 0; i < 6; i++) {
-        await service.syncNow(manual: true);
-      }
-
-      api.errorToThrow = null;
       now = now.add(const Duration(hours: 1));
       await service.syncNow();
 
-      expect(api.endedCalls, hasLength(1));
+      expect(api.ops, ['end', 'upsert in']);
+    });
+
+    // Two business days; the server refuses the older one.
+    List<CantierePunche> twoDays() => [
+      _cp('in1', 'ingresso', at(-3000), cantiereId: 'c', customerId: 'bad'),
+      _cp('out1', 'uscita', at(-2990)),
+      _cp('in2', 'ingresso', at(0), cantiereId: 'c', customerId: 'u'),
+    ];
+
+    test('in a manual retry a refused day does not stop the later ones', () async {
+      final repo = _FakeRepo(twoDays());
+      final api = _FakeApiClient()..refuseCustomer = 'bad';
+
+      await clocked(repo, api).syncNow(manual: true);
+
+      expect(api.ops, ['upsert in2']);
+      expect(repo.syncErrors.keys, ['in1', 'out1']);
+    });
+
+    test('an automatic run still stops at a refused day', () async {
+      final api = _FakeApiClient()..refuseCustomer = 'bad';
+
+      await clocked(_FakeRepo(twoDays()), api).syncNow();
+
+      expect(api.ops, isEmpty);
+    });
+
+    test('a later day waits if the refused one still has a close to send', () async {
+      // The first close is refused; the second would go later and end the newer visit.
+      final repo = _FakeRepo([
+        _cp('a', 'uscita', at(-3000)),
+        _cp('b', 'uscita', at(-2990)),
+        _cp('in2', 'ingresso', at(0), cantiereId: 'c', customerId: 'u'),
+      ]);
+      final api = _FakeApiClient()..endErrorToThrow = _serverRefusal(409);
+
+      await clocked(repo, api).syncNow(manual: true);
+
+      expect(api.ops, isEmpty);
+    });
+
+    test('a refused lone close does not stop the later days of a manual retry', () async {
+      final repo = _FakeRepo([
+        _cp('a', 'uscita', at(-3000)),
+        _cp('in2', 'ingresso', at(0), cantiereId: 'c', customerId: 'u'),
+      ]);
+      final api = _FakeApiClient()..endErrorToThrow = _serverRefusal(409);
+
+      await clocked(repo, api).syncNow(manual: true);
+
+      expect(api.ops, ['upsert in2']);
     });
 
     test('one never held is still sent by a manual retry', () async {

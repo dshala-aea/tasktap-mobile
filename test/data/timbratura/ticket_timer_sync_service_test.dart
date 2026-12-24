@@ -357,6 +357,30 @@ void main() {
     expect(left.single.syncError, isNotNull);
   });
 
+  test('a refused row is read again just before it is sent', () async {
+    final first = await repo.start(ticketId: 'slow', userId: 'u1');
+    await repo.stop('slow', now: now.add(const Duration(hours: 1)));
+    await repo.markSyncError(first.id, 'rifiutata');
+    final second = await repo.start(ticketId: 't2', userId: 'u1');
+    await repo.markSyncError(second.id, 'rifiutata');
+    final ends = <Object?>[];
+    adapter = _Adapter((options) async {
+      final sent = (options.data as Map<String, dynamic>)['sessions'] as List<dynamic>;
+      final session = sent.single as Map<String, dynamic>;
+      ends.add(session['endTime']);
+      // The technician stops the second timer while the first is on the wire.
+      if (session['ticketId'] == 'slow') {
+        await repo.stop('t2', now: now.add(const Duration(hours: 2)));
+      }
+      return _echoAll(options);
+    });
+
+    await serviceFor().syncNow(manual: true);
+
+    expect(ends, hasLength(2));
+    expect(ends.last, isNotNull);
+  });
+
   test('nothing pending means no request at all', () async {
     var called = false;
     adapter = _Adapter((options) async {
