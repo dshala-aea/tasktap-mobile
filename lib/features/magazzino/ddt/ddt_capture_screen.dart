@@ -421,6 +421,19 @@ class _DdtCaptureScreenState extends ConsumerState<DdtCaptureScreen> {
     }
   }
 
+  /// Leaving deletes the photographed pages, so it asks first. Ignored while submitting, so a
+  /// dialog can never swallow the pop that follows the upload.
+  Future<void> _onPop(bool didPop, Object? result) async {
+    if (didPop || _submitting) return;
+    final leave = await confirmDeleteDialog(
+      context,
+      title: 'Vuoi uscire senza salvare?',
+      message: 'Le pagine fotografate verranno eliminate.',
+      confirmLabel: 'Esci',
+    );
+    if (leave && mounted) _leaveAfterCapture();
+  }
+
   /// Navigates to the list only when the user can read it; a write-only role goes back where it
   /// came from (it never sees the server list).
   void _leaveAfterCapture() {
@@ -453,7 +466,10 @@ class _DdtCaptureScreenState extends ConsumerState<DdtCaptureScreen> {
     // opened, ready for the next capture without network.
     ref.watch(ddtOrdiniApertiProvider);
 
-    return Scaffold(
+    return PopScope(
+      canPop: _pages.isEmpty && !_submitting,
+      onPopInvokedWithResult: _onPop,
+      child: Scaffold(
       backgroundColor: colors.bg2,
       body: SafeArea(
         child: Column(
@@ -703,8 +719,7 @@ class _DdtCaptureScreenState extends ConsumerState<DdtCaptureScreen> {
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
-                      'Il documento viene inviato a POST /api/ddt-ingressi con un identificativo '
-                      'unico: se la rete cade, il caricamento riprende da qui senza duplicati.',
+                      'Se la rete cade, il caricamento riprende da solo, senza doppioni.',
                       style: TextStyle(fontSize: 11, color: colors.inkMuted),
                     ),
                   ],
@@ -713,6 +728,7 @@ class _DdtCaptureScreenState extends ConsumerState<DdtCaptureScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -789,7 +805,7 @@ class _DdtPageCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '$sizeLabel · ${page.contentType}',
+                  '$sizeLabel · ${page.contentType.split('/').last.toUpperCase()}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 10.5, color: colors.inkMuted),

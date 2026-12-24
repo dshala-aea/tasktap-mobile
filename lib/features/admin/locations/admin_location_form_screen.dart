@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/decimal_input.dart';
 import '../../../core/theme/app_rack.dart';
 import '../../../core/widgets/widgets.dart';
 
@@ -94,11 +95,17 @@ class _AdminLocationFormScreenState extends ConsumerState<AdminLocationFormScree
     }
     if (!ensureOnlineOrWarn(context, ref)) return;
 
+    // Checked here too: the Form's validators only reach fields the list still has mounted.
+    if ([_latitudeCtrl.text, _longitudeCtrl.text].any(isInvalidDecimal)) {
+      showAppToast(context, message: 'Controlla i numeri: scrivi per esempio 12,50', tone: ToastTone.error);
+      return;
+    }
+
     setState(() => _isSaving = true);
     try {
       final api = ref.read(adminApiClientProvider);
-      final latitude = double.tryParse(_latitudeCtrl.text.trim());
-      final longitude = double.tryParse(_longitudeCtrl.text.trim());
+      final latitude = parseDecimal(_latitudeCtrl.text);
+      final longitude = parseDecimal(_longitudeCtrl.text);
 
       if (_isEditing) {
         await api.updateLocation(
@@ -269,6 +276,7 @@ class _AdminLocationFormScreenState extends ConsumerState<AdminLocationFormScree
                   child: AppTextField(
                     label: 'Latitudine',
                     controller: _latitudeCtrl,
+                    validator: optionalDecimalValidator,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                       signed: true,
@@ -280,6 +288,7 @@ class _AdminLocationFormScreenState extends ConsumerState<AdminLocationFormScree
                   child: AppTextField(
                     label: 'Longitudine',
                     controller: _longitudeCtrl,
+                    validator: optionalDecimalValidator,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                       signed: true,

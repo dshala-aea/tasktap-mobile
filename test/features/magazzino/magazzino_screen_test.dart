@@ -500,5 +500,105 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     });
+
+    Future<Finder> openAction(WidgetTester tester, String action) async {
+      await openGiacenzeTab(tester);
+      await tester.tap(find.text('Valvola idraulica'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+      return find.descendant(of: find.byType(Dialog), matching: find.byType(TextField)).first;
+    }
+
+    testWidgets('a quantity typed with the comma is sent as a decimal, not ten times over', (
+      tester,
+    ) async {
+      when(
+        () => dio.post<dynamic>('/api/magazzino/mag-1/carico', data: any(named: 'data')),
+      ).thenAnswer((_) async => _okResponse({'message': 'ok'}, '/api/magazzino/mag-1/carico'));
+
+      final qty = await openAction(tester, 'Carico');
+      await tester.enterText(qty, '1,5');
+      await tester.tap(find.text('Conferma'));
+      await tester.pumpAndSettle();
+
+      final sent =
+          verify(
+                () => dio.post<dynamic>(
+                  '/api/magazzino/mag-1/carico',
+                  data: captureAny(named: 'data'),
+                ),
+              ).captured.single
+              as Map;
+      expect(sent['quantita'], 1.5);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('an unreadable or empty quantity says so and posts nothing', (tester) async {
+      final qty = await openAction(tester, 'Scarico');
+      for (final text in ['', '0', '1,5,2']) {
+        await tester.enterText(qty, text);
+        await tester.tap(find.text('Conferma'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Inserisci una quantità maggiore di zero, es. 1,5'),
+          findsOneWidget,
+          reason: text,
+        );
+      }
+      verifyNever(() => dio.post<dynamic>(any(), data: any(named: 'data')));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('trasferimento without a destination says which field is missing', (tester) async {
+      when(
+        () => dio.get<Map<String, dynamic>>(
+          '/api/magazzino',
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenAnswer(
+        (_) async => _okResponse({'items': <Map<String, dynamic>>[]}, '/api/magazzino'),
+      );
+
+      await openAction(tester, 'Trasferisci');
+      await tester.tap(find.text('Conferma'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Scegli il magazzino di destinazione'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('soglia minima accepts the comma', (tester) async {
+      when(
+        () => dio.put<dynamic>(
+          '/api/magazzino/stock/stock-1/stock-minimo',
+          data: any(named: 'data'),
+        ),
+      ).thenAnswer((_) async => _okResponse({'message': 'ok'}, '/api/magazzino/stock/stock-1'));
+
+      final field = await openAction(tester, 'Imposta soglia minima');
+      await tester.tap(find.text('Salva'));
+      await tester.pumpAndSettle();
+      expect(find.text('Inserisci un numero, es. 1,5'), findsOneWidget);
+
+      await tester.enterText(field, '2,5');
+      await tester.tap(find.text('Salva'));
+      await tester.pumpAndSettle();
+
+      final sent =
+          verify(
+                () => dio.put<dynamic>(
+                  '/api/magazzino/stock/stock-1/stock-minimo',
+                  data: captureAny(named: 'data'),
+                ),
+              ).captured.single
+              as Map;
+      expect(sent['stockMinimo'], 2.5);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
   });
 }

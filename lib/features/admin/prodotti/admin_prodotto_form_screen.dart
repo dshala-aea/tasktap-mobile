@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/decimal_input.dart';
 import '../../../core/theme/app_rack.dart';
 import '../../../core/widgets/widgets.dart';
 
@@ -181,11 +182,17 @@ class _AdminProdottoFormScreenState extends ConsumerState<AdminProdottoFormScree
     }
     if (!ensureOnlineOrWarn(context, ref)) return;
 
+    // Checked here too: the Form's validators only reach fields the list still has mounted.
+    if ([_prezzoAcquistoCtrl.text, _prezzoVenditaCtrl.text].any(isInvalidDecimal)) {
+      showAppToast(context, message: 'Controlla i numeri: scrivi per esempio 12,50', tone: ToastTone.error);
+      return;
+    }
+
     setState(() => _isSaving = true);
     try {
       final api = ref.read(adminApiClientProvider);
-      final purchasePrice = double.tryParse(_prezzoAcquistoCtrl.text.trim());
-      final salePrice = double.tryParse(_prezzoVenditaCtrl.text.trim());
+      final purchasePrice = parseDecimal(_prezzoAcquistoCtrl.text);
+      final salePrice = parseDecimal(_prezzoVenditaCtrl.text);
 
       if (_isEditing) {
         await api.updateProdottoAssistenza(
@@ -389,6 +396,7 @@ class _AdminProdottoFormScreenState extends ConsumerState<AdminProdottoFormScree
                       child: AppTextField(
                         label: 'Prezzo acquisto (€)',
                         controller: _prezzoAcquistoCtrl,
+                        validator: optionalDecimalValidator,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       ),
                     ),
@@ -397,6 +405,7 @@ class _AdminProdottoFormScreenState extends ConsumerState<AdminProdottoFormScree
                       child: AppTextField(
                         label: 'Prezzo vendita (€)',
                         controller: _prezzoVenditaCtrl,
+                        validator: optionalDecimalValidator,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       ),
                     ),
