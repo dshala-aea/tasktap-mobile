@@ -232,4 +232,24 @@ void main() {
     expect(two.total, 2);
     expect(two.isSingular, isFalse);
   });
+
+  test('splits each queue into waiting and refused, the way the banner does', () async {
+    await _draft(db, 'd-draft', localOnly: true, submissionState: 'draft');
+    await _draft(db, 'd-ready', localOnly: true, submissionState: 'readyToSubmit');
+    // A rejected server row being re-sent is not local-only, and the banner counts it.
+    await _draft(db, 'd-failed', localOnly: false, submissionState: 'failed');
+    await _ticket(db, 't-pending', state: 'pendingSync');
+    await _ticket(db, 't-failed', state: 'failed');
+    await _attachment(db, 'a-failed', state: 'failed');
+    await _timer(db, 'tt-refused', syncError: 'Intervento non trovato.');
+
+    final b = await UnsentWorkCounter(db: db, countVoiceRecordings: () async => 0).count();
+
+    expect((b.unfinishedDrafts, b.queuedReports, b.failedReports), (1, 1, 1));
+    expect((b.pendingTickets, b.failedTickets), (2, 1));
+    expect((b.pendingAttachments, b.failedAttachments), (1, 1));
+    expect(b.refusedTicketTimers, 1);
+    expect(b.failedDdtUploads, 0);
+    expect(b.refusedCantierePunches, 0);
+  });
 }

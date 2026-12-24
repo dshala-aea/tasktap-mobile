@@ -1,6 +1,8 @@
 // dart format width=100
+import 'dart:async';
+
 import 'package:dio/dio.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide Column;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:tasktap_mobile/core/i18n/domain_lexicon.dart';
+import 'package:tasktap_mobile/core/router/app_router.dart' show AppRoutes;
 import 'package:tasktap_mobile/core/widgets/widgets.dart';
 import 'package:tasktap_mobile/data/api/dio_client.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
@@ -39,7 +42,27 @@ class _BranchScreen extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => Scaffold(body: Center(child: Text(label)));
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Column(children: [Text(label), const Expanded(child: _Counter())]),
+    ),
+  );
+}
+
+/// Holds tab state, to prove the banner appearing does not rebuild the tab from scratch.
+class _Counter extends StatefulWidget {
+  const _Counter();
+
+  @override
+  State<_Counter> createState() => _CounterState();
+}
+
+class _CounterState extends State<_Counter> {
+  int _taps = 0;
+
+  @override
+  Widget build(BuildContext context) =>
+      TextButton(onPressed: () => setState(() => _taps++), child: Text('tocchi $_taps'));
 }
 
 /// Builds a real [StatefulNavigationShell] via a 2-branch [StatefulShellRoute.indexedStack] — the
@@ -49,6 +72,7 @@ GoRouter _buildTestRouter() {
   return GoRouter(
     initialLocation: '/a',
     routes: [
+      GoRoute(path: AppRoutes.altroCodaSync, builder: (_, _) => const Text('coda')),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) => HomeShell(navigationShell: navigationShell),
         branches: [
@@ -175,6 +199,65 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(Duration.zero);
     }
+    await db.close();
+  });
+
+  testWidgets('the banner sits above the tab, keeps its state and opens the queue', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final dio = MockDio();
+    when(() => dio.get<Map<String, dynamic>>(any())).thenAnswer(
+      (_) async => Response(requestOptions: RequestOptions(path: '/api/Auth/me'), statusCode: 401),
+    );
+    final counts = StreamController<PendingSyncCount>();
+    final router = _buildTestRouter();
+    tester.view.padding = const FakeViewPadding(top: 90);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          dioProvider.overrideWithValue(dio),
+          domainLexiconAsyncProvider.overrideWith((ref) async => const <String, DomainTerm>{}),
+          connectivityProvider.overrideWith(() => _FakeConnectivity(true)),
+          pendingSyncCountProvider.overrideWith((ref) => counts.stream),
+        ],
+        child: MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('it'),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final topWithout = tester.getTopLeft(find.text('A')).dy;
+    await tester.tap(find.text('tocchi 0'));
+    await tester.pump();
+
+    counts.add((pending: 0, failed: 3));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('tocchi 1'), findsOneWidget);
+    final banner = tester.getRect(find.byKey(const Key('offlineSyncBannerContainer')));
+    final title = tester.getTopLeft(find.text('A')).dy;
+    expect(title, greaterThanOrEqualTo(banner.bottom));
+    // The status bar inset is taken once, by the banner, not again by the tab under it.
+    expect(title, banner.bottom);
+    expect(topWithout, 30);
+
+    await tester.tap(find.text('3 da riprovare'));
+    await tester.pumpAndSettle();
+    expect(find.text('coda'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(Duration.zero);
+    }
+    unawaited(counts.close());
     await db.close();
   });
 }

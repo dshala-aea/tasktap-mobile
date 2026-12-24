@@ -1,10 +1,14 @@
 // dart format width=100
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasktap_mobile/core/theme/app_theme.dart';
+import 'package:tasktap_mobile/data/auth/session_recovery_providers.dart';
+import 'package:tasktap_mobile/data/auth/unsent_work_counter.dart';
+import 'package:tasktap_mobile/data/sync/connectivity_provider.dart';
+import 'package:tasktap_mobile/data/timbratura/cantiere_timbra_sync_service.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart' show appDatabaseProvider;
 import 'package:tasktap_mobile/data/timbratura/work_session_repository.dart';
@@ -14,7 +18,16 @@ void main() {
   late AppDatabase db;
   late WorkSessionRepository repo;
 
+  late _FakeFlusher flusher;
+  late _FakeCantiereSync cantiere;
+  late bool online;
+  late Future<int> Function() voiceCount;
+
   setUp(() {
+    flusher = _FakeFlusher();
+    cantiere = _FakeCantiereSync();
+    online = true;
+    voiceCount = () async => 0;
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     db = AppDatabase(NativeDatabase.memory());
     repo = WorkSessionRepository(db);
@@ -24,7 +37,15 @@ void main() {
   Future<void> pump(WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(retry: (_, _) => null, 
-        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          unsentWorkCounterProvider.overrideWithValue(
+            UnsentWorkCounter(db: db, countVoiceRecordings: voiceCount),
+          ),
+          connectivityProvider.overrideWith(() => _FakeConnectivity(online)),
+          unsentWorkFlusherProvider.overrideWithValue(flusher),
+          cantiereTimbraSyncServiceProvider.overrideWithValue(cantiere),
+        ],
         child: MaterialApp(theme: buildAppTheme(), home: const SyncQueueScreen()),
       ),
     );
@@ -59,7 +80,7 @@ void main() {
 
   testWidgets('empty state', (tester) async {
     await pump(tester);
-    expect(find.text('Nessuna timbratura in coda'), findsOneWidget);
+    expect(find.text('Niente in attesa di invio'), findsOneWidget);
     await unmount(tester);
   });
 
@@ -111,4 +132,137 @@ void main() {
     expect((await db.select(db.workSessions).get()).map((r) => r.id), contains('in'));
     await unmount(tester);
   });
+
+  Future<void> seedQueues() async {
+    await db
+        .into(db.pendingTickets)
+        .insert(
+          PendingTicketsCompanion.insert(
+            id: 't1',
+            createdAt: t0,
+            title: 'Caldaia',
+            customerId: 'c',
+            locationId: 'l',
+            statusId: 1,
+            typeId: 1,
+            state: const Value('failed'),
+          ),
+        );
+    await db
+        .into(db.cantierePunches)
+        .insert(
+          CantierePunchesCompanion.insert(id: 'c1', eventTime: t0, eventType: 'ingresso'),
+        );
+  }
+
+  Future<void> retry(WidgetTester tester) async {
+    await tester.tap(find.text('Riprova ora'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('lists the queues beyond personal punches, with their state', (tester) async {
+    voiceCount = () async => 2;
+    await seedQueues();
+    await pump(tester);
+
+    expect(find.text('Niente in attesa di invio'), findsNothing);
+    expect(find.text('Ticket'), findsOneWidget);
+    expect(find.text('1 non inviato'), findsOneWidget);
+    expect(find.text('Timbrature cantiere'), findsOneWidget);
+    expect(find.text('1 in coda'), findsOneWidget);
+    expect(find.text('Registrazioni vocali'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('a retry that sends nothing says what is left, never success', (tester) async {
+    await seedQueues();
+    await pump(tester);
+    await retry(tester);
+
+    expect(flusher.calls, 1);
+    expect(cantiere.manualCalls, 1, reason: 'refused site punches are released only by a manual run');
+    expect(find.text('Sincronizzazione eseguita'), findsNothing);
+    expect(
+      find.text('Non tutto è partito: 1 in coda, 1 non inviato. Restano sul telefono.'),
+      findsOneWidget,
+    );
+    await unmount(tester);
+  });
+
+  testWidgets('a retry that empties the queues says so', (tester) async {
+    await seedQueues();
+    flusher.onFlush = () async {
+      await db.delete(db.pendingTickets).go();
+      await db.delete(db.cantierePunches).go();
+    };
+    await pump(tester);
+    await retry(tester);
+
+    expect(find.text('Tutto inviato.'), findsOneWidget);
+    expect(find.text('Niente in attesa di invio'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('a punch the retry gets refused is not reported as sent', (tester) async {
+    await repo.addEvent(id: 'in', eventTime: t0, eventType: 'ingresso');
+    flusher.onFlush = () => repo.markSyncFailed('in');
+    await pump(tester);
+    await retry(tester);
+
+    expect(find.text('Tutto inviato.'), findsNothing);
+    expect(
+      find.text('Non tutto è partito: 1 non inviato. Resta sul telefono.'),
+      findsOneWidget,
+    );
+    await unmount(tester);
+  });
+
+  testWidgets('offline, a retry says there is no connection and sends nothing', (tester) async {
+    online = false;
+    await seedQueues();
+    await pump(tester);
+    await retry(tester);
+
+    expect(flusher.calls, 0);
+    expect(find.text('Nessuna connessione: tutto resta sul telefono.'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('a queue that cannot be counted is not shown as empty', (tester) async {
+    voiceCount = () async => throw StateError('no documents directory');
+    await pump(tester);
+
+    expect(find.text('Niente in attesa di invio'), findsNothing);
+    expect(find.text('Impossibile controllare tutta la coda.'), findsOneWidget);
+    expect(find.text('Riprova ora'), findsOneWidget);
+    await unmount(tester);
+  });
+}
+
+class _FakeFlusher extends Fake implements UnsentWorkFlusher {
+  int calls = 0;
+  Future<void> Function()? onFlush;
+
+  @override
+  Future<void> flush() async {
+    calls++;
+    await onFlush?.call();
+  }
+}
+
+class _FakeCantiereSync extends Fake implements CantiereTimbraSyncService {
+  int manualCalls = 0;
+
+  @override
+  Future<void> syncNow({bool manual = false}) async {
+    if (manual) manualCalls++;
+  }
+}
+
+class _FakeConnectivity extends ConnectivityNotifier {
+  _FakeConnectivity(this._value);
+  final bool _value;
+
+  @override
+  Future<bool> build() async => _value;
 }

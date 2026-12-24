@@ -57,7 +57,31 @@ class UnsentWorkBreakdown {
     this.cantierePunches = 0,
     this.ticketTimers = 0,
     this.voiceRecordings = 0,
+    this.unfinishedDrafts = 0,
+    this.queuedReports = 0,
+    this.failedReports = 0,
+    this.failedTickets = 0,
+    this.failedAttachments = 0,
+    this.failedDdtUploads = 0,
+    this.refusedCantierePunches = 0,
+    this.refusedTicketTimers = 0,
   });
+
+  // ── By state, for the sync queue screen. Not extra work: none of these add to [total]. ──
+
+  /// Locally-authored rapportini the technician has not sent yet: no queue will send them.
+  final int unfinishedDrafts;
+
+  /// Rapportini queued and failed, local-only or not — the same rows the banner counts.
+  final int queuedReports;
+  final int failedReports;
+
+  /// The refused share of the matching totals below.
+  final int failedTickets;
+  final int failedAttachments;
+  final int failedDdtUploads;
+  final int refusedCantierePunches;
+  final int refusedTicketTimers;
 
   /// Locally-authored rapportini not yet submitted (`isLocalOnly` and not `submitted`).
   final int draftReports;
@@ -125,6 +149,12 @@ class UnsentWorkCounter {
   static Future<int> _countAppVoiceRecordings() async =>
       (await (await PendingRecordingStore.forApp()).list()).length;
 
+  static final _queuedReportStates = [
+    DraftSubmissionState.readyToSubmit,
+    DraftSubmissionState.uploadingMedia,
+    DraftSubmissionState.submitting,
+  ].map((s) => s.toPersistedString()).toList();
+
   Future<UnsentWorkBreakdown> count() async {
     final drafts =
         await (_db.select(_db.draftReports)..where(
@@ -174,7 +204,25 @@ class UnsentWorkCounter {
       _db.ticketTimers,
     )..where((t) => t.isPendingSync.equals(true))).get();
 
+    final sending = await (_db.select(
+      _db.draftReports,
+    )..where((r) => r.submissionState.isIn(_queuedReportStates))).get();
+    final failedReports = await (_db.select(
+      _db.draftReports,
+    )..where((r) => r.submissionState.equals(DraftSubmissionState.failed.toPersistedString()))).get();
+    final failed = PendingTicketState.failed.toPersistedString();
+
     return UnsentWorkBreakdown(
+      unfinishedDrafts: drafts
+          .where((r) => r.submissionState == DraftSubmissionState.draft.toPersistedString())
+          .length,
+      queuedReports: sending.length,
+      failedReports: failedReports.length,
+      failedTickets: tickets.where((t) => t.state == failed).length,
+      failedAttachments: attachments.where((a) => a.state == failed).length,
+      failedDdtUploads: ddtUploads.where((u) => u.state == 'failed').length,
+      refusedCantierePunches: punches.where((p) => p.syncError != null).length,
+      refusedTicketTimers: timers.where((t) => t.syncError != null).length,
       draftReports: drafts.length,
       pendingTickets: tickets.length,
       pendingAttachments: attachments.length,

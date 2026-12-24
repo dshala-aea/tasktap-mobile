@@ -6,9 +6,13 @@ import '../../core/icons/app_lucide_icons.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/widgets.dart';
+import '../../data/auth/session_recovery_providers.dart';
+import '../../data/auth/unsent_work_counter.dart';
 import '../../data/local/app_database.dart';
+import '../../data/sync/connectivity_provider.dart';
+import '../../data/sync/pending_sync_count_provider.dart';
+import '../../data/timbratura/cantiere_timbra_sync_service.dart';
 import '../../data/timbratura/sync_queue_repository.dart';
-import '../../data/timbratura/timbra_sync_service.dart';
 import '../../data/timbratura/work_session_repository.dart' show syncFailedMarker;
 import '../../data/sync/sync_service.dart' show appDatabaseProvider;
 
@@ -19,6 +23,41 @@ final syncQueueRepositoryProvider = Provider<SyncQueueRepository>(
 final syncQueueProvider = StreamProvider.autoDispose<List<WorkSession>>(
   (ref) => ref.watch(syncQueueRepositoryProvider).watchQueue(),
 );
+
+/// Every queue on this phone, recounted whenever the banner's own count moves.
+final _queueCountsProvider = FutureProvider.autoDispose<UnsentWorkBreakdown>((ref) {
+  ref.watch(pendingSyncCountProvider);
+  return ref.watch(unsentWorkCounterProvider).count();
+});
+
+typedef _Queue = ({String label, int queued, int failed});
+
+/// The queues other than personal punches, which are listed one by one.
+List<_Queue> _queuesOf(UnsentWorkBreakdown b) => [
+  (label: 'Rapporti', queued: b.queuedReports, failed: b.failedReports),
+  (label: 'Ticket', queued: b.pendingTickets - b.failedTickets, failed: b.failedTickets),
+  (
+    label: 'Allegati dei ticket',
+    queued: b.pendingAttachments - b.failedAttachments,
+    failed: b.failedAttachments,
+  ),
+  (label: 'DDT', queued: b.pendingDdtUploads - b.failedDdtUploads, failed: b.failedDdtUploads),
+  (
+    label: 'Timbrature cantiere',
+    queued: b.cantierePunches - b.refusedCantierePunches,
+    failed: b.refusedCantierePunches,
+  ),
+  (
+    label: 'Timer dei ticket',
+    queued: b.ticketTimers - b.refusedTicketTimers,
+    failed: b.refusedTicketTimers,
+  ),
+];
+
+String _stateText(int queued, int failed) => [
+  if (queued > 0) '$queued in coda',
+  if (failed > 0) failed == 1 ? '1 non inviato' : '$failed non inviati',
+].join(', ');
 
 String _kindLabel(String type) => switch (type) {
   'ingresso' => 'Inizio turno',
@@ -35,10 +74,8 @@ String _when(DateTime t) {
   return '${_two(l.day)}/${_two(l.month)} ${_two(l.hour)}:${_two(l.minute)}';
 }
 
-/// "Coda di sincronizzazione": the personal-timbra punches this phone still owes the server
-/// (in attesa) or that the server refused (non inviato — rifiutato), with delete and retry.
-///
-/// Scope: timbra only. Cantiere and ticket-timer queues are not listed here.
+/// "Coda di sincronizzazione": everything this phone still owes the server. Personal punches are
+/// listed one by one (in attesa / non inviato — rifiutato) with delete; the other queues by kind.
 ///
 /// Delete safety — see [SyncQueueRepository.canDelete]: a waiting punch can only be removed when it
 /// is the newest waiting one; a refused punch can always be removed. Anything else is refused with a
@@ -57,16 +94,49 @@ class _SyncQueueScreenState extends ConsumerState<SyncQueueScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// Sends through the same queues as logout's "Invia ora", then recounts: the queues record their
+  /// own failures and swallow the errors, so what is left is the only honest result.
   Future<void> _retry() async {
     setState(() => _retrying = true);
     try {
-      await ref.read(timbraSyncServiceProvider).syncNow(manual: true);
-      if (mounted) _say('Sincronizzazione eseguita');
+      if (!await ref.read(connectivityProvider.future)) {
+        if (mounted) _say('Nessuna connessione: tutto resta sul telefono.');
+        return;
+      }
+      // Before the shared flush, which runs the site queue without releasing refused punches.
+      try {
+        await ref.read(cantiereTimbraSyncServiceProvider).syncNow(manual: true);
+      } catch (_) {
+        // The recount below reports whatever did not leave.
+      }
+      await ref.read(unsentWorkFlusherProvider).flush();
+      final left = await ref.read(unsentWorkCounterProvider).count();
+      final punches = await ref.read(syncQueueRepositoryProvider).getQueue();
+      if (mounted) _say(_resultOf(left, punches));
     } catch (_) {
-      if (mounted) _say('Sincronizzazione non riuscita, riprova più tardi');
+      if (mounted) _say('Non è stato possibile controllare l\'esito. Riprova più tardi.');
     } finally {
-      if (mounted) setState(() => _retrying = false);
+      if (mounted) {
+        ref.invalidate(_queueCountsProvider);
+        setState(() => _retrying = false);
+      }
     }
+  }
+
+  static String _resultOf(UnsentWorkBreakdown left, List<WorkSession> punches) {
+    final refusedPunches = punches.where((p) => p.notes == syncFailedMarker).length;
+    var queued = punches.length - refusedPunches;
+    var failed = refusedPunches;
+    for (final q in _queuesOf(left)) {
+      queued += q.queued;
+      failed += q.failed;
+    }
+    if (queued + failed > 0) {
+      final stays = queued + failed == 1 ? 'Resta' : 'Restano';
+      return 'Non tutto è partito: ${_stateText(queued, failed)}. $stays sul telefono.';
+    }
+    // Drafts and recordings are not queued: nothing here sends them.
+    return left.unfinishedDrafts + left.voiceRecordings > 0 ? 'Coda inviata.' : 'Tutto inviato.';
   }
 
   Future<void> _delete(WorkSession item, List<WorkSession> queue) async {
@@ -94,7 +164,8 @@ class _SyncQueueScreenState extends ConsumerState<SyncQueueScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final queue = ref.watch(syncQueueProvider);
+    final punches = ref.watch(syncQueueProvider);
+    final counts = ref.watch(_queueCountsProvider);
     return Scaffold(
       backgroundColor: context.colors.bg2,
       body: SafeArea(
@@ -102,35 +173,85 @@ class _SyncQueueScreenState extends ConsumerState<SyncQueueScreen> {
           children: [
             const ScreenHeader(title: 'Coda di sincronizzazione', showBack: true),
             Expanded(
-              child: queue.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => const Center(child: Text('Impossibile leggere la coda')),
-                data: (items) {
-                  if (items.isEmpty) {
-                    return const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(AppSpacing.pagePadding),
-                        child: Text('Nessuna timbratura in coda', textAlign: TextAlign.center),
-                      ),
-                    );
-                  }
-                  return ListView(
-                    padding: const EdgeInsets.all(AppSpacing.pagePadding),
-                    children: [
-                      for (final item in items)
-                        _QueueTile(item: item, onDelete: () => _delete(item, items)),
-                      const SizedBox(height: AppSpacing.md),
-                      FilledButton(
-                        onPressed: _retrying ? null : _retry,
-                        child: Text(_retrying ? 'Invio in corso…' : 'Riprova ora'),
-                      ),
-                    ],
-                  );
-                },
-              ),
+              child: punches.isLoading || (counts.isLoading && !counts.hasValue)
+                  ? const Center(child: CircularProgressIndicator())
+                  : _list(punches, counts),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _list(AsyncValue<List<WorkSession>> punches, AsyncValue<UnsentWorkBreakdown> counts) {
+    final items = punches.value ?? const <WorkSession>[];
+    final breakdown = counts.hasError ? null : counts.value;
+    final queues = [
+      if (breakdown != null)
+        for (final q in _queuesOf(breakdown))
+          if (q.queued + q.failed > 0) q,
+    ];
+    final drafts = breakdown?.unfinishedDrafts ?? 0;
+    final recordings = breakdown?.voiceRecordings ?? 0;
+    final unreadable = punches.hasError || counts.hasError;
+    final sendable = unreadable || items.isNotEmpty || queues.isNotEmpty;
+
+    if (!sendable && drafts == 0 && recordings == 0) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(AppSpacing.pagePadding),
+          child: Text('Niente in attesa di invio', textAlign: TextAlign.center),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.pagePadding),
+      children: [
+        if (unreadable)
+          const Padding(
+            padding: EdgeInsets.only(bottom: AppSpacing.md),
+            child: Text('Impossibile controllare tutta la coda.'),
+          ),
+        for (final q in queues)
+          _KindTile(label: q.label, state: _stateText(q.queued, q.failed), failed: q.failed > 0),
+        for (final item in items) _QueueTile(item: item, onDelete: () => _delete(item, items)),
+        if (drafts > 0)
+          _KindTile(
+            label: 'Bozze di rapporto',
+            state: '$drafts da completare e inviare dal rapporto',
+          ),
+        if (recordings > 0)
+          _KindTile(
+            label: 'Registrazioni vocali',
+            state: '$recordings da inviare dall\'assistente AI',
+          ),
+        if (sendable) ...[
+          const SizedBox(height: AppSpacing.md),
+          FilledButton(
+            onPressed: _retrying ? null : _retry,
+            child: Text(_retrying ? 'Invio in corso…' : 'Riprova ora'),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _KindTile extends StatelessWidget {
+  const _KindTile({required this.label, required this.state, this.failed = false});
+
+  final String label;
+  final String state;
+  final bool failed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        leading: Icon(failed ? LucideIcons.alertTriangle : LucideIcons.clock),
+        title: Text(label),
+        subtitle: Text(state),
       ),
     );
   }
