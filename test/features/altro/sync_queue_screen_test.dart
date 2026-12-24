@@ -269,7 +269,7 @@ void main() {
 
     expect(find.text('Tutto inviato.'), findsNothing);
     expect(
-      find.text('Coda inviata. 1 timbratura rifiutata non viene rinviata: avvisa l\'ufficio.'),
+      find.text('Coda inviata. 1 timbratura non viene rinviata: avvisa l\'ufficio.'),
       findsOneWidget,
     );
     await unmount(tester);

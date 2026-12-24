@@ -133,7 +133,8 @@ class CantiereTimbraSyncService {
   /// Pushes every cantiere event this device still owes the server.
   ///
   /// [manual] (a user-initiated sync) clears the backoff and releases the rows held back by a
-  /// previous permanent refusal, so they are tried again, except those of [heldForOffice].
+  /// previous permanent refusal, so they are tried again, except those of [heldForOffice], which
+  /// after a backoff include every queued clock-out with no clock-in.
   ///
   /// A call arriving mid-run schedules one more pass and completes when that pass has finished, so
   /// a caller that recounts afterwards sees the result.
@@ -161,6 +162,9 @@ class CantiereTimbraSyncService {
   Future<void> _syncOnce() async {
     final manual = _manualPending;
     _manualPending = false;
+    // Read before the reset below: the last attempt got no answer and nothing has gone through
+    // since, so whatever is queued has been waiting an unknown time.
+    final backedOff = _batchFailures > 0;
     if (manual) {
       _batchFailures = 0;
       _batchRetryAt = null;
@@ -169,7 +173,10 @@ class CantiereTimbraSyncService {
       return;
     }
     try {
-      if (manual) await _clearSyncErrors();
+      if (manual) {
+        if (backedOff) await _leaveClosesToOffice();
+        await _clearSyncErrors();
+      }
       final queue = await _openUploadQueue();
       // Left out altogether, so that they do not hold back the rest of their day.
       final office = {for (final e in _officeCloses(queue)) e.id};
@@ -188,9 +195,23 @@ class CantiereTimbraSyncService {
     }
   }
 
-  /// Refused clock-outs with no clock-in in this phone's queue. The end route takes neither a
-  /// visit id nor, from here, a time: sending one again would close whatever visit is open now.
-  /// They are never released; the office has to close the visit.
+  /// A manual retry drops the backoff, but a clock-out with no clock-in that has been waiting
+  /// behind it must not go with it: a newer visit may be open by now, and `end` would close that
+  /// one. The stored error is what keeps every later run from sending it.
+  Future<void> _leaveClosesToOffice() async {
+    for (final e in _orphanCloses(await _openUploadQueue())) {
+      if (e.syncError == null) {
+        await _repo.markSyncError(
+          e.id,
+          'Uscita non inviata: chiedi in ufficio di chiudere la visita.',
+        );
+      }
+    }
+  }
+
+  /// Held clock-outs (refused, or left behind by a backoff) with no clock-in in this phone's
+  /// queue. The end route takes neither a visit id nor, from here, a time: sending one again would
+  /// close whatever visit is open now. They are never released; the office has to close the visit.
   Future<List<CantierePunche>> heldForOffice() async => _officeCloses(await _openUploadQueue());
 
   List<CantierePunche> _officeCloses(List<CantierePunche> queue) =>
