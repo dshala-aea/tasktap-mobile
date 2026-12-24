@@ -191,6 +191,7 @@ void main() {
 
     expect(flusher.calls, 1);
     expect(cantiere.manualCalls, 1, reason: 'refused site punches are released only by a manual run');
+    expect(flusher.includedSite, isFalse, reason: 'a second site run would send what was held');
     expect(find.text('Sincronizzazione eseguita'), findsNothing);
     expect(
       find.text('Non tutto è partito: 1 in coda, 1 non inviato. Restano sul telefono.'),
@@ -269,7 +270,7 @@ void main() {
 
     expect(find.text('Tutto inviato.'), findsNothing);
     expect(
-      find.text('Coda inviata. 1 timbratura non viene rinviata: avvisa l\'ufficio.'),
+      find.text('Coda inviata. 1 timbratura rifiutata non viene rinviata: avvisa l\'ufficio.'),
       findsOneWidget,
     );
     await unmount(tester);
@@ -299,10 +300,12 @@ void main() {
 
 class _FakeFlusher extends Fake implements UnsentWorkFlusher {
   int calls = 0;
+  bool? includedSite;
   Future<void> Function()? onFlush;
 
   @override
-  Future<void> flush() async {
+  Future<void> flush({bool includeSite = true}) async {
+    includedSite = includeSite;
     calls++;
     await onFlush?.call();
   }

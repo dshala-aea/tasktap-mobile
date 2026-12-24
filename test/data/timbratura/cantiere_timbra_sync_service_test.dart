@@ -242,39 +242,64 @@ void main() {
       type: DioExceptionType.connectionError,
     );
 
-    test('a clock-out backed off after a transient failure is left to the office', () async {
+    var now = DateTime.now();
+    CantiereTimbraSyncService clocked(ICantiereSessionRepository repo, _FakeApiClient api) =>
+        CantiereTimbraSyncService(repo: repo, apiClient: api, clock: () => now);
+
+    test('after a manual retry offline, the next automatic sync still sends a close', () async {
       final repo = _FakeRepo([_cp('out', 'uscita', at(0))]);
       final api = _FakeApiClient()..endErrorToThrow = noSignal();
-      final service = CantiereTimbraSyncService(repo: repo, apiClient: api);
+      final service = clocked(repo, api);
       await service.syncNow();
+
+      await service.syncNow(manual: true);
       expect(repo.events.single.syncError, isNull);
 
-      // Signal is back, and a newer visit may be open by now.
       api.endErrorToThrow = null;
-      await service.syncNow(manual: true);
+      now = now.add(const Duration(hours: 1));
       await service.syncNow();
 
-      expect(api.endedCalls, isEmpty);
-      expect(repo.events.single.syncError, isNotNull);
-      expect((await service.heldForOffice()).map((e) => e.id), ['out']);
+      expect(api.endedCalls, hasLength(1));
+      expect(repo.markedSynced, ['out']);
     });
 
-    test('one waiting behind another day\'s backoff is held too', () async {
+    test('a manual retry leaves a waiting close alone and still sends the rest', () async {
+      // Sent now it could close a newer visit; the backoff says it has been waiting.
       final repo = _FakeRepo([
         _cp('in', 'ingresso', at(-3000), cantiereId: 'c', customerId: 'u'),
         _cp('out', 'uscita', at(-2990)),
         _cp('lone', 'uscita', at(0)),
       ]);
       final api = _FakeApiClient()..errorToThrow = noSignal();
-      final service = CantiereTimbraSyncService(repo: repo, apiClient: api);
+      final service = clocked(repo, api);
       await service.syncNow();
 
       api.errorToThrow = null;
       await service.syncNow(manual: true);
 
       expect(api.endedCalls, isEmpty);
-      // The visit that has its clock-in is still released.
       expect(api.calls.single.single.clientId, 'in');
+      expect(repo.syncErrors, isEmpty);
+    });
+
+    test('failed manual retries do not push a waiting close further back', () async {
+      final repo = _FakeRepo([
+        _cp('in', 'ingresso', at(-3000), cantiereId: 'c', customerId: 'u'),
+        _cp('out', 'uscita', at(-2990)),
+        _cp('lone', 'uscita', at(0)),
+      ]);
+      final api = _FakeApiClient()..errorToThrow = noSignal();
+      final service = clocked(repo, api);
+      await service.syncNow();
+      for (var i = 0; i < 6; i++) {
+        await service.syncNow(manual: true);
+      }
+
+      api.errorToThrow = null;
+      now = now.add(const Duration(hours: 1));
+      await service.syncNow();
+
+      expect(api.endedCalls, hasLength(1));
     });
 
     test('one never held is still sent by a manual retry', () async {

@@ -32,7 +32,7 @@ final _queueCountsProvider = FutureProvider.autoDispose<_Counts>((ref) async {
   return (work: await counter.count(), office: (await siteSync.heldForOffice()).length);
 });
 
-/// [office] is the share of held site punches no retry will send.
+/// [office] is the share of refused site punches no retry will send.
 typedef _Counts = ({UnsentWorkBreakdown work, int office});
 
 typedef _Queue = ({String label, int queued, int failed});
@@ -111,13 +111,14 @@ class _SyncQueueScreenState extends ConsumerState<SyncQueueScreen> {
     final repository = ref.read(syncQueueRepositoryProvider);
     setState(() => _retrying = true);
     try {
-      // Before the shared flush, which runs the site queue without releasing refused punches.
+      // The site queue runs here, as a manual sync, and only here: a second, automatic run from
+      // the shared flush could send what this one deliberately left waiting.
       try {
         await siteSync.syncNow(manual: true);
       } catch (_) {
         // The recount below reports whatever did not leave.
       }
-      await flusher.flush();
+      await flusher.flush(includeSite: false);
       final counts = (work: await counter.count(), office: (await siteSync.heldForOffice()).length);
       final punches = await repository.getQueue();
       if (mounted) _say(_resultOf(counts, punches, online: online));
@@ -142,8 +143,8 @@ class _SyncQueueScreenState extends ConsumerState<SyncQueueScreen> {
     final office = refusedPunches + counts.office;
     final officeText = switch (office) {
       0 => '',
-      1 => ' 1 timbratura non viene rinviata: avvisa l\'ufficio.',
-      _ => ' $office timbrature non vengono rinviate: avvisa l\'ufficio.',
+      1 => ' 1 timbratura rifiutata non viene rinviata: avvisa l\'ufficio.',
+      _ => ' $office timbrature rifiutate non vengono rinviate: avvisa l\'ufficio.',
     };
     if (queued + failed > 0) {
       if (!online) return 'Nessuna connessione: tutto resta sul telefono.';
@@ -241,8 +242,8 @@ class _SyncQueueScreenState extends ConsumerState<SyncQueueScreen> {
         if (office > 0)
           _KindTile(
             label: 'Uscite cantiere senza ingresso',
-            state: '$office non ${office == 1 ? 'viene rinviata' : 'vengono rinviate'}, '
-                'avvisa l\'ufficio',
+            state: '$office ${office == 1 ? 'rifiutata' : 'rifiutate'}: non '
+                '${office == 1 ? 'viene rinviata' : 'vengono rinviate'}, avvisa l\'ufficio',
             failed: true,
           ),
         for (final item in items) _QueueTile(item: item, onDelete: () => _delete(item, items)),

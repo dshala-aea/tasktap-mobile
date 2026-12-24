@@ -133,8 +133,11 @@ class CantiereTimbraSyncService {
   /// Pushes every cantiere event this device still owes the server.
   ///
   /// [manual] (a user-initiated sync) clears the backoff and releases the rows held back by a
-  /// previous permanent refusal, so they are tried again, except those of [heldForOffice], which
-  /// after a backoff include every queued clock-out with no clock-in.
+  /// previous permanent refusal, so they are tried again, except those of [heldForOffice].
+  ///
+  /// While a clock-out with no clock-in is waiting behind a backoff, a manual sync leaves it
+  /// there: `end` takes no visit id, so it could close a newer visit. The rest is still tried, and
+  /// the backoff is left for the automatic sweep to run out as it would have.
   ///
   /// A call arriving mid-run schedules one more pass and completes when that pass has finished, so
   /// a caller that recounts afterwards sees the result.
@@ -162,25 +165,29 @@ class CantiereTimbraSyncService {
   Future<void> _syncOnce() async {
     final manual = _manualPending;
     _manualPending = false;
-    // Read before the reset below: the last attempt got no answer and nothing has gone through
-    // since, so whatever is queued has been waiting an unknown time.
-    final backedOff = _batchFailures > 0;
     if (manual) {
-      _batchFailures = 0;
-      _batchRetryAt = null;
       _updateLatch.release();
     } else if (_updateLatch.blocked) {
       return;
     }
+    _aroundBackoff = false;
     try {
-      if (manual) {
-        if (backedOff) await _leaveClosesToOffice();
-        await _clearSyncErrors();
-      }
+      if (manual) await _clearSyncErrors();
       final queue = await _openUploadQueue();
+      final waiting = <String>{};
+      if (manual) {
+        if (_batchFailures > 0) {
+          waiting.addAll(_orphanCloses(queue).where((e) => e.syncError == null).map((e) => e.id));
+        }
+        _aroundBackoff = waiting.isNotEmpty;
+        if (!_aroundBackoff) {
+          _batchFailures = 0;
+          _batchRetryAt = null;
+        }
+      }
       // Left out altogether, so that they do not hold back the rest of their day.
-      final office = {for (final e in _officeCloses(queue)) e.id};
-      final events = queue.where((e) => !office.contains(e.id)).toList();
+      final out = {...waiting, for (final e in _officeCloses(queue)) e.id};
+      final events = queue.where((e) => !out.contains(e.id)).toList();
       if (events.isEmpty) return;
 
       for (final day in _byBusinessDay(events)) {
@@ -195,23 +202,9 @@ class CantiereTimbraSyncService {
     }
   }
 
-  /// A manual retry drops the backoff, but a clock-out with no clock-in that has been waiting
-  /// behind it must not go with it: a newer visit may be open by now, and `end` would close that
-  /// one. The stored error is what keeps every later run from sending it.
-  Future<void> _leaveClosesToOffice() async {
-    for (final e in _orphanCloses(await _openUploadQueue())) {
-      if (e.syncError == null) {
-        await _repo.markSyncError(
-          e.id,
-          'Uscita non inviata: chiedi in ufficio di chiudere la visita.',
-        );
-      }
-    }
-  }
-
-  /// Held clock-outs (refused, or left behind by a backoff) with no clock-in in this phone's
-  /// queue. The end route takes neither a visit id nor, from here, a time: sending one again would
-  /// close whatever visit is open now. They are never released; the office has to close the visit.
+  /// Refused clock-outs with no clock-in in this phone's queue. The end route takes neither a
+  /// visit id nor, from here, a time: sending one again would close whatever visit is open now.
+  /// They are never released; the office has to close the visit.
   Future<List<CantierePunche>> heldForOffice() async => _officeCloses(await _openUploadQueue());
 
   List<CantierePunche> _officeCloses(List<CantierePunche> queue) =>
@@ -256,7 +249,11 @@ class CantiereTimbraSyncService {
     return days.values.toList();
   }
 
+  /// Set for a manual run that sends despite the backoff without touching it: see [syncNow].
+  bool _aroundBackoff = false;
+
   bool _batchHeld() {
+    if (_aroundBackoff) return false;
     if (_batchFailures >= _maxBatchAttempts) return true;
     final at = _batchRetryAt;
     return at != null && _clock().isBefore(at);
@@ -332,6 +329,7 @@ class CantiereTimbraSyncService {
           await _handleRefusedBatch(day.where((p) => !orphanIds.contains(p.id)).toList(), e);
           return false;
         }
+        if (_aroundBackoff) return false;
         _batchFailures++;
         final backoff = Duration(seconds: 30 * (1 << (_batchFailures - 1).clamp(0, 6)));
         _batchRetryAt = _clock().add(backoff);
