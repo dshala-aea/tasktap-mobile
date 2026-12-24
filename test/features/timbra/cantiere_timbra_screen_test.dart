@@ -2320,7 +2320,12 @@ void main() {
         ),
         alreadyOpen,
       );
-      for (final body in [null, 'Invalid model state', 'Tenant context is required']) {
+      for (final body in [
+        null,
+        'Invalid model state',
+        'Tenant context is required',
+        <String, dynamic>{'title': 'Invalid request', 'detail': 'Invalid ticket state'},
+      ]) {
         expect(cantiereNetworkErrorMessage(refusal(400, body)), isNot(alreadyOpen));
         expect(cantiereNetworkErrorMessage(refusal(400, body)), isNot(contains('Invalid')));
       }

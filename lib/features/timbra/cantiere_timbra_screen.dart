@@ -1075,8 +1075,10 @@ String cantiereNetworkErrorMessage(DioException e, {bool closing = false}) {
   }
   // The controller refuses with a bare English sentence, and uses 400 for other things too.
   final body = e.response?.data;
-  if (status == 400 && body is String && body.contains('active cantiere work log')) {
-    return 'Esiste già una sessione cantiere attiva. Chiudila prima.';
+  if (status == 400) {
+    return body is String && body.contains('active cantiere work log')
+        ? 'Esiste già una sessione cantiere attiva. Chiudila prima.'
+        : 'Il server ha rifiutato la timbratura. Riprova o chiedi in ufficio.';
   }
   if (status == 404) {
     // On a start, a 404 is one of the referenced records, not a session.
