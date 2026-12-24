@@ -102,6 +102,10 @@ class TimbraScreen extends ConsumerWidget {
     final clockDisagreement = ref.watch(timbraClockDisagreementProvider);
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
 
+    ref.listen(todaySessionsProvider, (previous, next) {
+      if (next.hasError) debugPrint('timbra: local sessions unreadable (${next.error})');
+    });
+
     ref.listen<AsyncValue<void>>(punchNotifierProvider, (previous, next) {
       if (next is AsyncError) {
         showAppToast(
@@ -163,7 +167,7 @@ class TimbraScreen extends ConsumerWidget {
       // phone's own line intact and is not an error state — see day_rail.dart). Silently showing
       // an empty rail here would look exactly like a day with no punches.
       if (localFailure != null) ...[
-        _InlineFailure(message: '$localFailure'),
+        const _InlineFailure(),
         const SizedBox(height: AppSpacing.md),
       ],
       // The opposite failure: this phone is fine, the server's day is not. The rail still shows
@@ -493,9 +497,7 @@ class _LiveClock extends ConsumerWidget {
 /// this size measures 4.30:1 on the Paper ground, and a bare sentence here was the only failure on
 /// the screen that did not look like one.
 class _InlineFailure extends StatelessWidget {
-  const _InlineFailure({required this.message});
-
-  final String message;
+  const _InlineFailure();
 
   @override
   Widget build(BuildContext context) {
@@ -515,7 +517,7 @@ class _InlineFailure extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Impossibile leggere le timbrature di questo telefono: $message',
+              'Impossibile leggere le timbrature di questo telefono. Chiudi e riapri l\'app.',
               style: TextStyle(
                 fontFamily: 'Archivo',
                 fontSize: 12,
@@ -1144,7 +1146,7 @@ class _QrOnlyDeck extends StatelessWidget {
           height: _deckKeyHeight(context),
           width: double.infinity,
           child: Material(
-            color: context.colors.ink,
+            color: context.colors.accent,
             borderRadius: AppRack.freeShape,
             child: InkWell(
               borderRadius: AppRack.freeShape,
@@ -1152,7 +1154,7 @@ class _QrOnlyDeck extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.qr_code_scanner, size: 20, color: AppColors.WHITE),
+                  Icon(Icons.qr_code_scanner, size: 20, color: context.colors.brandOn),
                   const SizedBox(width: 8),
                   Text(
                     'TIMBRA CON QR',
@@ -1161,7 +1163,7 @@ class _QrOnlyDeck extends StatelessWidget {
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.9,
-                      color: AppColors.WHITE,
+                      color: context.colors.brandOn,
                     ),
                   ),
                 ],

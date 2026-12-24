@@ -9,6 +9,7 @@
 // to avoid "A Timer is still pending" hangs from Drift's StreamQueryStore.
 
 import 'dart:async';
+import 'dart:io' show sleep;
 
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -40,6 +41,19 @@ class _FakeLocationService extends ILocationService {
   @override
   Future<GpsCoords?> getCurrentPosition() async =>
       (lat: 45.4654, lng: 9.1859, accuracy: 10.0);
+}
+
+/// GPS that takes over a second to answer, and notes when it did. `sleep` blocks the real clock,
+/// which `tester.pump` does not move.
+class _SlowLocationService extends ILocationService {
+  late DateTime answeredAt;
+
+  @override
+  Future<GpsCoords?> getCurrentPosition() async {
+    sleep(const Duration(milliseconds: 1100));
+    answeredAt = DateTime.now().toUtc();
+    return (lat: 45.4654, lng: 9.1859, accuracy: 10.0);
+  }
 }
 
 /// Fake CantiereWorklogApiClient — no network calls.
@@ -1000,15 +1014,14 @@ void main() {
           find.text('Alcuni membri non sono stati avviati'),
           findsOneWidget,
         );
-        // Neither the local mirror nor the fake seeds a colleague row for these ids, so the
-        // dialog falls back to the raw userId — same fallback contract as colleagueNameProvider
-        // everywhere else in the app.
+        // Neither the local mirror nor the fake seeds a colleague row for these ids: the dialog
+        // says so rather than showing an internal id.
         expect(
-          find.text('teammate-1: ha già una timbratura aperta'),
+          find.text('Collega non ancora scaricato: ha già una timbratura aperta'),
           findsOneWidget,
         );
         expect(
-          find.text('teammate-2: non risulta assegnato a questo cantiere'),
+          find.text('Collega non ancora scaricato: non risulta assegnato a questo cantiere'),
           findsOneWidget,
         );
         // The one person who *did* succeed must not appear in the failures dialog.
@@ -2203,5 +2216,136 @@ void main() {
         expect(session?.startTime.toUtc(), start);
       },
     );
+  });
+
+  group('B6 clock-in', () {
+    Future<void> seedCantiere() => db
+        .into(db.cantieri)
+        .insert(
+          CantieriCompanion.insert(
+            id: 'cant-1',
+            tenantId: 'tenant-1',
+            createdAt: DateTime.utc(2026, 1, 1),
+            name: 'Cantiere Via Roma',
+          ),
+        );
+
+    for (final offline in [false, true]) {
+      testWidgets('records the tap time, not the time GPS answered (offline: $offline)', (
+        tester,
+      ) async {
+        await seedCantiere();
+        final api = _FakeApiClient(startShouldThrow: offline);
+        final gps = _SlowLocationService();
+        await tester.pumpWidget(
+          _buildScreen(db: db, apiClient: api, cantiereId: 'cant-1', locationService: gps),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Inizia timbratura'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 300));
+
+        final recorded = offline
+            ? (await db.select(db.cantierePunches).get()).single.eventTime.toUtc()
+            : api.startedRequests.single.deviceUtc!;
+        expect(gps.answeredAt.difference(recorded).inMilliseconds, greaterThanOrEqualTo(1000));
+
+        await _teardown(tester);
+      });
+    }
+
+    Future<void> openVisit({String cantiereId = 'cant-1', DateTime? at}) => db
+        .into(db.cantierePunches)
+        .insert(
+          CantierePunchesCompanion.insert(
+            id: 'e1',
+            eventTime: at ?? _businessTodayAt(0),
+            eventType: 'ingresso',
+            cantiereId: Value(cantiereId),
+          ),
+        );
+
+    testWidgets('a site not yet downloaded is named as such, never by its id', (tester) async {
+      await openVisit(cantiereId: '7f3a9c2e-site-id');
+      await tester.pumpWidget(_buildScreen(db: db, apiClient: _FakeApiClient()));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('7f3a9c2e'), findsNothing);
+      expect(find.text('Cantiere non ancora scaricato'), findsOneWidget);
+      await _teardown(tester);
+    });
+
+    testWidgets('an unsent punch says so in words, also when recorded yesterday', (tester) async {
+      await openVisit(at: _businessTodayAt(0).subtract(const Duration(hours: 3)));
+      await tester.pumpWidget(_buildScreen(db: db, apiClient: _FakeApiClient()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Non sincronizzata'), findsOneWidget);
+      await _teardown(tester);
+    });
+
+    testWidgets('the running time does not schedule a frame every vsync', (tester) async {
+      await openVisit();
+      await tester.pumpWidget(_buildScreen(db: db, apiClient: _FakeApiClient()));
+      await tester.pumpAndSettle(
+        const Duration(milliseconds: 100),
+        EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 5),
+      );
+
+      expect(find.text('TIMBRATURA ATTIVA'), findsOneWidget);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      await _teardown(tester);
+    });
+  });
+
+  group('cantiereNetworkErrorMessage', () {
+    DioException refusal(int status, [Object? body]) {
+      final options = RequestOptions(path: '/api/cantiereworklog/start');
+      return DioException(
+        requestOptions: options,
+        type: DioExceptionType.badResponse,
+        response: Response<Object?>(requestOptions: options, statusCode: status, data: body),
+      );
+    }
+
+    const alreadyOpen = 'Esiste già una sessione cantiere attiva. Chiudila prima.';
+
+    test('says a visit is already open only when the server says so', () {
+      expect(
+        cantiereNetworkErrorMessage(
+          refusal(400, 'You already have an active cantiere work log entry. Please end it first.'),
+        ),
+        alreadyOpen,
+      );
+      for (final body in [null, 'Invalid model state', 'Tenant context is required']) {
+        expect(cantiereNetworkErrorMessage(refusal(400, body)), isNot(alreadyOpen));
+        expect(cantiereNetworkErrorMessage(refusal(400, body)), isNot(contains('Invalid')));
+      }
+    });
+
+    test('a locked payroll period is explained in Italian', () {
+      final message = cantiereNetworkErrorMessage(
+        refusal(409, <String, dynamic>{
+          'code': 'payroll_period_locked',
+          'detail': 'The payroll period 2026-11 is locked.',
+        }),
+      );
+      expect(message, 'Il periodo paghe è chiuso: non puoi timbrare. Chiedi in ufficio.');
+    });
+
+    test('a 404 while starting is not a missing session', () {
+      final missing = refusal(404, <String, dynamic>{'code': 'not_found'});
+      expect(
+        cantiereNetworkErrorMessage(missing),
+        'Cantiere, cliente o ticket non trovato sul server. Aggiorna i dati e riprova.',
+      );
+      expect(
+        cantiereNetworkErrorMessage(refusal(404), closing: true),
+        'Nessuna sessione cantiere attiva trovata.',
+      );
+    });
   });
 }

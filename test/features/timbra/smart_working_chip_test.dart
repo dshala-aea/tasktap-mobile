@@ -31,6 +31,9 @@ import 'package:tasktap_mobile/data/sync/sync_service.dart'
 import 'package:tasktap_mobile/data/timbratura/timbra_sync_service.dart';
 import 'package:tasktap_mobile/data/timbratura/work_session_repository.dart';
 import 'package:tasktap_mobile/data/timbratura/worklog_api_client.dart';
+import 'package:tasktap_mobile/core/theme/app_palette.dart';
+import 'package:tasktap_mobile/core/theme/app_theme.dart';
+import 'package:tasktap_mobile/features/timbra/timbra_providers.dart';
 import 'package:tasktap_mobile/features/timbra/timbra_screen.dart';
 
 // ── No-op stubs (punches never reach an API client) ──────────────────────────
@@ -117,6 +120,8 @@ Widget _buildApp(
   required String clockInMethod,
   bool? smartWorking,
   ProviderListenable<bool?>? liveFlag,
+  ThemeData? theme,
+  List<Override> overrides = const [],
 }) {
   return ProviderScope(retry: (_, _) => null, 
     overrides: [
@@ -132,8 +137,9 @@ Widget _buildApp(
         smartWorkingTodayProvider.overrideWithValue(smartWorking)
       else
         smartWorkingTodayProvider.overrideWith((ref) => ref.watch(liveFlag)),
+      ...overrides,
     ],
-    child: const MaterialApp(home: TimbraScreen()),
+    child: MaterialApp(theme: theme, home: const TimbraScreen()),
   );
 }
 
@@ -416,5 +422,43 @@ void main() {
         await _teardownTimer(tester);
       },
     );
+  });
+
+  testWidgets('the QR clock-in key stays readable in the dark theme', (tester) async {
+    await tester.pumpWidget(
+      _buildApp(db, clockInMethod: 'QrOnly', smartWorking: false, theme: buildAppTheme(brightness: Brightness.dark)),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final label = tester.widget<Text>(find.text('TIMBRA CON QR'));
+    final key = tester.widget<Material>(
+      find.ancestor(of: find.text('TIMBRA CON QR'), matching: find.byType(Material)).first,
+    );
+    final palette = tester.element(find.text('TIMBRA CON QR')).colors;
+    expect(key.color, palette.accent);
+    expect(label.style!.color, palette.brandOn);
+    await _teardownTimer(tester);
+  });
+
+  testWidgets('a local read failure does not print the exception', (tester) async {
+    await tester.pumpWidget(
+      _buildApp(
+        db,
+        clockInMethod: 'Both',
+        overrides: [
+          todaySessionsProvider.overrideWith(
+            (ref) => Stream.error(StateError('SqliteException(11): disk image is malformed')),
+          ),
+        ],
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.textContaining('SqliteException'), findsNothing);
+    expect(
+      find.text('Impossibile leggere le timbrature di questo telefono. Chiudi e riapri l\'app.'),
+      findsOneWidget,
+    );
+    await _teardownTimer(tester);
   });
 }
