@@ -35,7 +35,11 @@ class DayLayout {
 ///
 /// Collisions are judged on what is painted, floor included: a 15-minute job is drawn
 /// [kMinBlockHeight] tall and would otherwise cover the job that follows it.
-DayLayout layoutDay(List<({int start, int end})> jobs) {
+DayLayout layoutDay(List<({int start, int end})> input) {
+  // A job ending past midnight runs to the end of this day.
+  final jobs = [
+    for (final j in input) (start: j.start, end: j.end < j.start ? 24 * 60 : j.end),
+  ];
   var startHour = 7;
   var endHour = 21;
   for (final j in jobs) {

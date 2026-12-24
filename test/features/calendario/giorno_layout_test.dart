@@ -35,4 +35,9 @@ void main() {
     expect(d.endHour, 24);
     expect(d.height, greaterThanOrEqualTo(d.slots[0].top + d.slots[0].height));
   });
+
+  test('a job ending past midnight fills the rest of the day', () {
+    final d = layoutDay([(start: 1320, end: 360)]);
+    expect((d.endHour, d.slots[0].height), (24, 2 * kHourHeight));
+  });
 }
