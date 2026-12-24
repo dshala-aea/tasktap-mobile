@@ -20,6 +20,7 @@ import '../../../presentation/providers/schedule_providers.dart';
 import '../../../domain/checklist/checklist_models.dart';
 import '../../checklist/control_answer_field.dart';
 import '../report_image_picker.dart';
+import '../removed_toast.dart';
 import '../../checklist/asset_checklist_entry_card.dart';
 import '../../checklist/checklist_providers.dart';
 import '../../ticket/control_group_accordion.dart';
@@ -120,7 +121,10 @@ class StepMaterialiFold extends ConsumerWidget {
                     onQtyChanged: (qty) => notifier.updateMateriale(row.copyWith(quantity: qty)),
                     onNotesChanged: (notes) =>
                         notifier.updateMateriale(row.copyWith(notes: notes)),
-                    onRemove: () => notifier.removeMateriale(row.id),
+                    onRemove: () async {
+                      final undo = await notifier.removeMateriale(row.id);
+                      if (context.mounted) showRemovedToast(context, 'Materiale rimosso', undo);
+                    },
                   ),
                 ),
               ),
@@ -176,7 +180,10 @@ class StepMaterialiFold extends ConsumerWidget {
               itemCount: photos.length,
               itemBuilder: (ctx, i) => _PhotoThumb(
                 row: photos[i],
-                onRemove: () => notifier.removeAllegato(photos[i].id),
+                onRemove: () async {
+                  final undo = await notifier.removeAllegato(photos[i].id);
+                  if (context.mounted) showRemovedToast(context, 'Allegato rimosso', undo);
+                },
               ),
             ),
             const SizedBox(height: 12),

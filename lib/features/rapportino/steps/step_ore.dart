@@ -14,6 +14,7 @@ import '../../../core/time/business_time_providers.dart';
 import '../../../presentation/providers/report_editor_providers.dart';
 import '../../../presentation/providers/schedule_providers.dart';
 import '../../materiali/materiale_qty_field.dart';
+import '../removed_toast.dart';
 
 import 'package:tasktap_mobile/core/theme/app_palette.dart';
 import 'package:tasktap_mobile/core/theme/app_rack.dart';
@@ -76,7 +77,10 @@ class StepOre extends ConsumerWidget {
                   row: row,
                   businessTime: businessTime,
                   onUpdate: (updated) => notifier.updateStaff(updated),
-                  onRemove: () => notifier.removeStaff(row.id),
+                  onRemove: () async {
+                    final undo = await notifier.removeStaff(row.id);
+                    if (context.mounted) showRemovedToast(context, 'Tecnico rimosso', undo);
+                  },
                   onStartTimer: () => notifier.startTimer(row.id),
                   onStopTimer: () => notifier.stopTimer(row.id),
                 ),

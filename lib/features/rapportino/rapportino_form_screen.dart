@@ -159,6 +159,9 @@ class _RapportinoFormScreenState extends ConsumerState<RapportinoFormScreen> {
       if (editorState.details.trim().isEmpty) 'Descrizione mancante',
       if (!oreDone && editorState.staffRows.isNotEmpty) 'Ore a zero',
       if (!controlliDone) 'Controlli da compilare',
+      // The server refuses an expired instrument that was not confirmed.
+      if (ref.watch(strumentiSelectionProvider(reportId)).unacknowledgedExpired > 0)
+        'Strumento con taratura scaduta da confermare',
     ];
 
     // Once per screen lifetime, after the first frame (a BuildContext for showModalBottomSheet
