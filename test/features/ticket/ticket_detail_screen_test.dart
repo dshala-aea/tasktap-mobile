@@ -743,15 +743,15 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('falls back to the id when the mirror does not know them', (
+    testWidgets('says the name is not downloaded when the mirror does not know them', (
       tester,
     ) async {
-      // A colleague who left, or a sync that has not landed. An unfamiliar id is still something
-      // to read out over the phone; a blank is not.
+      // A colleague who left, or a sync that has not landed.
       await seedBase(db);
       await pump(tester);
 
-      expect(find.text('user-1'), findsOneWidget);
+      expect(find.text('user-1'), findsNothing);
+      expect(find.text('Nome non ancora scaricato'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     });
@@ -3410,5 +3410,91 @@ void main() {
         await resetAndDispose(tester);
       },
     );
+  });
+
+  group('UX audit B9', () {
+    Future<void> settle(WidgetTester tester) async {
+      await tester.pumpWidget(_buildDetail(db: db, repo: repo));
+      await tester.pump();
+      authStream.add(fakeUser);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> unmount(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
+
+    // The body is a lazy list: the map section is only built once scrolled to.
+    Future<void> toBottom(WidgetTester tester) async {
+      for (var i = 0; i < 6; i++) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
+        await tester.pumpAndSettle();
+      }
+    }
+
+    testWidgets('names what is not downloaded instead of showing internal ids', (tester) async {
+      await seedBase(db);
+      await db
+          .update(db.tickets)
+          .write(
+            const TicketsCompanion(
+              customerId: Value('ghost-customer'),
+              locationId: Value('ghost-location'),
+              assignedUserId: Value('ghost-user'),
+            ),
+          );
+      await db
+          .into(db.ticketHistory)
+          .insert(
+            TicketHistoryCompanion.insert(
+              id: 'h-assign',
+              ticketId: 'ticket-1',
+              fieldName: 'AssignedUserId',
+              oldValue: const Value(null),
+              newValue: const Value('ghost-user'),
+              changedByUserId: 'u1',
+              changedAt: DateTime.utc(2026, 7, 1, 10),
+            ),
+          );
+      await db
+          .into(db.ticketHistory)
+          .insert(
+            TicketHistoryCompanion.insert(
+              id: 'h-customer',
+              ticketId: 'ticket-1',
+              fieldName: 'CustomerId',
+              oldValue: const Value('ghost-old'),
+              newValue: const Value('ghost-customer'),
+              changedByUserId: 'u1',
+              changedAt: DateTime.utc(2026, 7, 1, 11),
+            ),
+          );
+      await settle(tester);
+
+      expect(find.textContaining('ghost'), findsNothing);
+      expect(find.textContaining('Cliente non ancora scaricato'), findsWidgets);
+      expect(find.textContaining('Sede non ancora scaricata'), findsWidgets);
+      await unmount(tester);
+    });
+
+    testWidgets('offers to call the site number', (tester) async {
+      await seedBase(db);
+      await db.update(db.locations).write(const LocationsCompanion(phone: Value('02 1234567')));
+      await settle(tester);
+
+      await toBottom(tester);
+      expect(find.text('Chiama 021234567', skipOffstage: false), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('offers no call without a number', (tester) async {
+      await seedBase(db);
+      await settle(tester);
+
+      await toBottom(tester);
+      expect(find.textContaining('Chiama', skipOffstage: false), findsNothing);
+      await unmount(tester);
+    });
   });
 }

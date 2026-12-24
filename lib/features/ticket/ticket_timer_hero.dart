@@ -119,7 +119,7 @@ DetailAction ticketTimerAction(
   final busy = ref.watch(ticketTimerBusyProvider(ticketId));
   final currentUserId = ref.watch(internalUserIdProvider).value;
 
-  final label = running == null ? 'Avvia intervento' : 'Chiudi intervento';
+  final label = running == null ? 'Avvia intervento' : 'Ferma timer';
 
   if (busy) {
     return DetailAction(label: label, enabled: false, disabledReason: 'Aggiornamento del timer…');

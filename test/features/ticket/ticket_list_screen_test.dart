@@ -503,6 +503,64 @@ void main() {
       await disposeScreen(tester);
     });
 
+    testWidgets('the Cliente facet is searched by typing, not scrolled', (tester) async {
+      for (final (id, name) in [('cust-1', 'Acme Srl'), ('cust-2', 'Bianchi Spa')]) {
+        await db
+            .into(db.customers)
+            .insert(
+              CustomersCompanion.insert(
+                id: id,
+                tenantId: 'tenant-1',
+                createdAt: DateTime.utc(2026, 6, 1),
+                companyName: name,
+              ),
+            );
+      }
+      await seedStatus(1, 'Aperto');
+      await seedTicket(id: 't1', title: 'Lavoro da Acme');
+      await seedTicket(id: 't2', title: 'Lavoro da Bianchi', customerId: 'cust-2');
+      await pump(tester);
+
+      await tester.tap(find.text('FILTRI'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(of: find.byType(AppLookupField).first, matching: find.byType(TextField)),
+        'bian',
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Bianchi Spa').last);
+      await tester.tap(find.text('Bianchi Spa').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Applica'));
+      await tester.tap(find.text('Applica'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Lavoro da Bianchi'), findsOneWidget);
+      expect(find.text('Lavoro da Acme'), findsNothing);
+      await disposeScreen(tester);
+    });
+
+    testWidgets('text that names nobody cannot be applied as if it filtered', (tester) async {
+      await seedStatus(1, 'Aperto');
+      await seedTicket(id: 't1', title: 'Un ticket');
+      await pump(tester);
+
+      await tester.tap(find.text('FILTRI'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(of: find.byType(AppLookupField).first, matching: find.byType(TextField)),
+        'bian',
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Applica'));
+      await tester.tap(find.text('Applica'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Scegli una voce dall\'elenco, oppure svuota il campo.'), findsOneWidget);
+      expect(find.text('Applica'), findsOneWidget);
+      await disposeScreen(tester);
+    });
+
     testWidgets('the sheet status chip and Applica filter the list', (tester) async {
       await seedStatus(4, 'Completato', isClosed: true);
       await seedTicket(id: 't1', title: 'Aperto ancora');
