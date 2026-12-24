@@ -1,21 +1,20 @@
 // dart format width=100
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_rack.dart';
 import '../../../core/widgets/widgets.dart';
 
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:path_provider/path_provider.dart';
-import 'package:signature/signature.dart';
 
 import '../../../core/dictation/dictate_button.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/time/business_time.dart' show BusinessTime;
 import '../../../core/time/business_time_providers.dart' show businessTimeProvider;
 import '../../../core/utils/error_message.dart';
@@ -33,6 +32,7 @@ import '../../../domain/reports/draft_validation.dart';
 import '../../../presentation/providers/report_editor_providers.dart';
 import '../absence/customer_absence.dart';
 import '../report_extension_validation.dart';
+import '../signature_pad_dialog.dart';
 import '../../../presentation/providers/schedule_providers.dart';
 import '../../../core/router/app_router.dart';
 import '../report_submission_destination.dart';
@@ -71,6 +71,10 @@ class _StepRiepilogoState extends ConsumerState<StepRiepilogo> {
   /// with the row still `readyToSubmit` did not leave the phone. Drives the calm blue "In attesa
   /// di connessione" card, never "Invio fallito".
   bool _deferredOffline = false;
+
+  /// True while the customer-copy card shows an address error. Read only while there is a
+  /// customer signature: without one the card is gone and there is nothing to correct.
+  bool _copyAddressInvalid = false;
 
   // Opened once, not re-called from build() — build() runs on every setState during submit
   // (_submitting flips twice per _onInvia), and calling repo.watchDraft(...) inline there tore
@@ -418,7 +422,7 @@ class _StepRiepilogoState extends ConsumerState<StepRiepilogo> {
                 KeyVal(
                   label: 'Ore totali',
                   value:
-                      '${state.staffRows.fold<double>(0, (s, r) => s + r.effectiveHours).toStringAsFixed(1)} h',
+                      '${NumberFormat('0.##', 'it_IT').format(state.staffRows.fold<double>(0, (s, r) => s + r.effectiveHours))} h',
                 ),
                 KeyVal(
                   label: 'Materiali',
@@ -522,7 +526,13 @@ class _StepRiepilogoState extends ConsumerState<StepRiepilogo> {
             // The copy of what they just signed, to an address the technician confirms.
             if (state.customerSignatureAllegatoId != null)
               _CustomerCopyCard(
+                key: const ValueKey('customer-copy'),
                 reportId: widget.reportId,
+                onInvalidChanged: (invalid) {
+                  if (invalid != _copyAddressInvalid) {
+                    setState(() => _copyAddressInvalid = invalid);
+                  }
+                },
                 suggestedEmail: _customerEmail(ref, state),
               ),
             // Hidden once a customer signature exists — a signed report has nothing to explain.
@@ -559,6 +569,8 @@ class _StepRiepilogoState extends ConsumerState<StepRiepilogo> {
             builder: (context, snap) {
               final draft = snap.data;
               final subState = DraftSubmissionState.fromString(draft?.submissionState ?? 'draft');
+              final copyBlocked =
+                  _copyAddressInvalid && state.customerSignatureAllegatoId != null;
 
               // A Respinto report keeps submissionState == submitted forever (nothing resets it
               // on rejection — see SyncService's own note on this) even though "inviato con
@@ -641,7 +653,7 @@ class _StepRiepilogoState extends ConsumerState<StepRiepilogo> {
                       AppButton.danger(
                         label: 'Riprova invio',
                         icon: const Icon(LucideIcons.refreshCw),
-                        onPressed: _submitting ? null : _onInvia,
+                        onPressed: _submitting || copyBlocked ? null : _onInvia,
                         isLoading: _submitting,
                       ),
                     ],
@@ -676,7 +688,7 @@ class _StepRiepilogoState extends ConsumerState<StepRiepilogo> {
                           'Il rapporto di intervento è salvato e verrà inviato appena '
                           'torni online.',
                     )
-                  else if (validation.isValid)
+                  else if (validation.isValid && !copyBlocked)
                     _StatusCard(
                       color: context.colors.green,
                       icon: LucideIcons.checkCircle2,
@@ -687,11 +699,18 @@ class _StepRiepilogoState extends ConsumerState<StepRiepilogo> {
                     const SizedBox(height: 8),
                     Text(_submitError!, style: TextStyle(color: context.colors.red, fontSize: 12)),
                   ],
+                  if (copyBlocked) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Correggi l\'email del cliente o disattiva l\'invio della copia.',
+                      style: TextStyle(color: context.colors.red, fontSize: 12),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   AppButton(
                     label: _submitting ? 'Invio in corso...' : 'Invia rapporto di intervento',
                     icon: _submitting ? null : const Icon(LucideIcons.send),
-                    onPressed: validation.isValid && !_submitting ? _onInvia : null,
+                    onPressed: validation.isValid && !_submitting && !copyBlocked ? _onInvia : null,
                     isLoading: _submitting,
                   ),
                 ],
@@ -887,7 +906,7 @@ class _SignatureBlockState extends ConsumerState<_SignatureBlock> {
                 Expanded(
                   child: Text(
                     'Firma acquisita',
-                    style: TextStyle(color: context.colors.green, fontSize: 13),
+                    style: TextStyle(color: context.colors.ink, fontSize: 13),
                   ),
                 ),
                 TextButton(
@@ -947,7 +966,9 @@ class _SignatureBlockState extends ConsumerState<_SignatureBlock> {
     final bytes = await showDialog<Uint8List?>(
       context: context,
       builder: (_) =>
-          mode == _SigMode.draw ? const _SigDialog() : _TypedSigDialog(businessTime: businessTime),
+          mode == _SigMode.draw
+          ? const SignaturePadDialog(title: 'Acquisisci firma')
+          : _TypedSigDialog(businessTime: businessTime),
     );
     if (bytes == null || bytes.isEmpty) return;
 
@@ -1058,6 +1079,14 @@ class _SignatureBlockState extends ConsumerState<_SignatureBlock> {
   Future<void> _clearSig() async {
     final notifier = ref.read(reportEditorProvider(widget.reportId).notifier);
     if (widget.isCustomer) {
+      // Asked first: a customer who has already left cannot sign again.
+      final confirmed = await confirmDeleteDialog(
+        context,
+        title: 'Eliminare la firma del cliente?',
+        message: 'Per riaverla il cliente dovrà firmare di nuovo.',
+        confirmLabel: 'Elimina firma',
+      );
+      if (!confirmed || !mounted) return;
       await notifier.clearCustomerSignature();
     } else {
       await notifier.clearTechnicianSignature();
@@ -1122,11 +1151,11 @@ class _SigModeDialog extends StatelessWidget {
 
 // ── Typed signature dialog ───────────────────────────────────────────────────
 
-/// The "Digita" alternative to `_SigDialog`'s drawing pad: a full name plus an explicit
+/// The "Digita" alternative to `SignaturePadDialog`'s drawing pad: a full name plus an explicit
 /// confirmation checkbox, rendered to a PNG that stands in for a drawn stroke.
 ///
 /// No backend concept of "typed vs drawn" exists — this renders an image client-side and hands
-/// it back through the exact same `showDialog<Uint8List?>` contract `_SigDialog` uses, so
+/// it back through the exact same `showDialog<Uint8List?>` contract `SignaturePadDialog` uses, so
 /// `_SignatureBlock._captureSig`'s file-write-and-save tail needs zero changes for this mode.
 class _TypedSigDialog extends StatefulWidget {
   const _TypedSigDialog({required this.businessTime});
@@ -1236,7 +1265,7 @@ class _TypedSigDialogState extends State<_TypedSigDialog> {
 /// Renders `name` + a checkmark + the current timestamp to an offscreen canvas and returns it as
 /// PNG bytes.
 ///
-/// 800x400 (2:1) is a deliberate pick, not a measured match: `_SigDialog`'s own PNG dimensions
+/// 800x400 (2:1) is a deliberate pick, not a measured match: `SignaturePadDialog`'s own PNG dimensions
 /// come from `SignatureController`'s export, which sizes to whatever the drawing widget's runtime
 /// layout happens to be on a full-screen landscape dialog — there's no single fixed constant to
 /// replicate. 2:1 lands in the same ballpark as that landscape aspect ratio, and 800px wide is
@@ -1279,126 +1308,6 @@ Future<Uint8List> _renderTypedSignature(String name, String timestamp) async {
   return byteData!.buffer.asUint8List();
 }
 
-// ── Signature capture dialog (identical to step_firme._SignatureCaptureDialog) ─
-
-class _SigDialog extends StatefulWidget {
-  const _SigDialog();
-
-  @override
-  State<_SigDialog> createState() => _SigDialogState();
-}
-
-class _SigDialogState extends State<_SigDialog> {
-  late final SignatureController _ctrl;
-
-  @override
-  void initState() {
-    super.initState();
-    // A signature is the one input on this whole screen where the phone's short edge is a real
-    // constraint — landscape gives noticeably more width to write in. Nothing else in the app
-    // sets a preferred orientation (grep turns up nothing), so there's no existing lock to
-    // respect here; this dialog claims landscape for itself and hands orientation back to
-    // "whatever the OS wants" — not a portrait lock — the moment it closes, in dispose below.
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.landscapeLeft,
-      DeviceOrientation.landscapeRight,
-    ]);
-    // Fixed ink, not `context.colors.ink` — that used to throw: `Theme.of(context)` (what
-    // `context.colors` resolves through) establishes an InheritedWidget dependency, and Flutter
-    // asserts against doing that before initState() completes ("dependOnInheritedWidgetOfExact
-    // Type<_InheritedTheme>() ... was called before _SigDialogState.initState() completed").
-    // Reproduced with a real drawn stroke in step_riepilogo_signature_test.dart — every capture
-    // attempt hit this before a single pixel could be signed.
-    //
-    // A fixed value is also the more consistent choice, not just the fix: this dialog's AppBar is
-    // already fixed CHARCOAL/onDark regardless of theme, for the exact same "captures a signature,
-    // must not go near-invisible if the ink also flipped" reasoning (see this class's own AppBar
-    // comment) — the pen should not have been the one themed thing on an otherwise fixed surface.
-    _ctrl = SignatureController(
-      penStrokeWidth: 3,
-      penColor: AppColors.DARK,
-      exportBackgroundColor: Colors.white,
-    );
-  }
-
-  @override
-  void dispose() {
-    // Restores the app's actual default — every orientation, sensor-driven — not portrait. An
-    // empty list is Flutter's own idiom for "no preference, allow all"; a hardcoded portraitUp
-    // here would be a second, unrelated behavior change smuggled into a signature-capture fix.
-    SystemChrome.setPreferredOrientations([]);
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog.fullscreen(
-      child: Column(
-        children: [
-          // Stays an AppBar, unlike the ten screen headers converted to ScreenHeaderBar. This is a
-          // full-screen modal dismissed with an X, not a screen navigated back from, and
-          // ScreenHeader draws a back chevron — the wrong affordance for a sheet you cancel.
-          AppBar(
-            backgroundColor: context.colors.bg1,
-            foregroundColor: context.colors.ink,
-            title: const Text('Acquisisci firma'),
-            leading: IconButton(
-              icon: const Icon(LucideIcons.x),
-              tooltip: 'Chiudi',
-              onPressed: () => Navigator.pop(context),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => _ctrl.clear(),
-                child: Text('Cancella', style: TextStyle(color: context.colors.inkMuted)),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: AppSpacing.sm),
-                child: TextButton(
-                  onPressed: () async {
-                    if (_ctrl.isEmpty) {
-                      Navigator.pop(context);
-                      return;
-                    }
-                    final bytes = await _ctrl.toPngBytes();
-                    if (context.mounted) {
-                      Navigator.pop(context, bytes);
-                    }
-                  },
-                  // Filled Y chip, not raw stamp-red text: Y as a text colour only clears 2.91:1 on
-                  // the dark theme's bg2 (see app_palette.dart:209-212's own documented residual) —
-                  // every other Y usage in the app is a filled surface with brandOn text on top
-                  // (AppButton.primary, AppFab, the active bottom-nav tab); this brings "Conferma"
-                  // in line instead of being the one raw-text exception that actually reaches a
-                  // flipping AppBar background.
-                  style: TextButton.styleFrom(
-                    backgroundColor: context.colors.accent,
-                    foregroundColor: context.colors.brandOn,
-                    shape: RoundedRectangleBorder(borderRadius: AppRack.insetShape),
-                  ),
-                  child: const Text('Conferma', style: TextStyle(fontWeight: FontWeight.bold)),
-                ),
-              ),
-            ],
-          ),
-          Padding(
-            padding: EdgeInsets.all(AppSpacing.md),
-            child: Text(
-              'Firma nell\'area sottostante',
-              style: TextStyle(color: context.colors.inkMuted),
-            ),
-          ),
-          Expanded(
-            child: Signature(controller: _ctrl, backgroundColor: context.colors.bg1),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-
 // ── Customer copy ─────────────────────────────────────────────────────────────
 
 final RegExp _kEmailShape = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
@@ -1408,10 +1317,18 @@ final RegExp _kEmailShape = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 /// signed. On by default when the customer's email is known; the address is editable. The choice is
 /// kept per draft and rides with the submit, so it works offline and goes out at the sync.
 class _CustomerCopyCard extends ConsumerStatefulWidget {
-  const _CustomerCopyCard({required this.reportId, required this.suggestedEmail});
+  const _CustomerCopyCard({
+    super.key,
+    required this.reportId,
+    required this.suggestedEmail,
+    required this.onInvalidChanged,
+  });
 
   final String reportId;
   final String? suggestedEmail;
+
+  /// Told whether an address error is on screen, so sending can wait for it.
+  final ValueChanged<bool> onInvalidChanged;
 
   @override
   ConsumerState<_CustomerCopyCard> createState() => _CustomerCopyCardState();
@@ -1442,34 +1359,31 @@ class _CustomerCopyCardState extends ConsumerState<_CustomerCopyCard> {
       if (stored == null) {
         // No decision yet: offer the customer's own address, on.
         _ctrl.text = widget.suggestedEmail ?? '';
-        _send = _ctrl.text.isNotEmpty;
+        _send = _kEmailShape.hasMatch(_ctrl.text.trim());
       } else {
         _ctrl.text = stored;
         _send = stored.isNotEmpty;
       }
       _loaded = true;
     });
+    widget.onInvalidChanged(false);
     // Persist the default so the submit carries it even if the technician never touches the card.
     if (stored == null && _send) await _persist();
   }
 
   Future<void> _persist() async {
     final store = ref.read(customerCopyRecipientStoreProvider);
-    if (!_send) {
-      await store.write(widget.reportId, '');
-      return;
-    }
+    // An empty or half-typed address is stored as "no copy": keeping the previous one would send
+    // the report to an address the technician has just removed.
     final v = _ctrl.text.trim();
-    if (_kEmailShape.hasMatch(v)) {
-      await store.write(widget.reportId, v);
-    }
+    await store.write(widget.reportId, _send && _kEmailShape.hasMatch(v) ? v : '');
   }
 
   void _onChanged() {
     final v = _ctrl.text.trim();
-    setState(() => _error = (_send && v.isNotEmpty && !_kEmailShape.hasMatch(v))
-        ? 'Inserisci un indirizzo email valido'
-        : null);
+    final invalid = _send && !_kEmailShape.hasMatch(v);
+    setState(() => _error = invalid ? 'Inserisci un indirizzo email valido' : null);
+    widget.onInvalidChanged(invalid);
     unawaited(_persist());
   }
 

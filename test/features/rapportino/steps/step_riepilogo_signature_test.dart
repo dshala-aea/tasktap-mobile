@@ -348,7 +348,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('signature dialog forces landscape open, releases it on close', (tester) async {
+  testWidgets('signature dialog forces landscape open, locks portrait again on close', (tester) async {
     container = _buildContainer(db);
     tester.view.physicalSize = const Size(400, 1800);
     tester.view.devicePixelRatio = 1.0;
@@ -381,7 +381,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Mode choice sits in front of the drawing dialog now — the orientation lock is a
-    // `_SigDialog`-specific side effect, so it only fires once "Disegna" is picked.
+    // drawing-pad side effect, so it only fires once "Disegna" is picked.
     await tester.tap(find.text('Disegna'));
     await tester.pumpAndSettle();
 
@@ -395,7 +395,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(orientationCalls, hasLength(2));
-    expect(orientationCalls.last, isEmpty, reason: 'releases the lock — every orientation again');
+    expect(orientationCalls.last, [
+      'DeviceOrientation.portraitUp',
+      'DeviceOrientation.portraitDown',
+    ], reason: 'the app is portrait only (main.dart)');
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
