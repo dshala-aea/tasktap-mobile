@@ -99,10 +99,8 @@ class _SyncQueueScreenState extends ConsumerState<SyncQueueScreen> {
   Future<void> _retry() async {
     setState(() => _retrying = true);
     try {
-      if (!await ref.read(connectivityProvider.future)) {
-        if (mounted) _say('Nessuna connessione: tutto resta sul telefono.');
-        return;
-      }
+      // Only words the answer: the send is attempted either way, since the reading can be wrong.
+      final online = await ref.read(connectivityProvider.future);
       // Before the shared flush, which runs the site queue without releasing refused punches.
       try {
         await ref.read(cantiereTimbraSyncServiceProvider).syncNow(manual: true);
@@ -112,7 +110,7 @@ class _SyncQueueScreenState extends ConsumerState<SyncQueueScreen> {
       await ref.read(unsentWorkFlusherProvider).flush();
       final left = await ref.read(unsentWorkCounterProvider).count();
       final punches = await ref.read(syncQueueRepositoryProvider).getQueue();
-      if (mounted) _say(_resultOf(left, punches));
+      if (mounted) _say(_resultOf(left, punches, online: online));
     } catch (_) {
       if (mounted) _say('Non è stato possibile controllare l\'esito. Riprova più tardi.');
     } finally {
@@ -123,13 +121,20 @@ class _SyncQueueScreenState extends ConsumerState<SyncQueueScreen> {
     }
   }
 
-  static String _resultOf(UnsentWorkBreakdown left, List<WorkSession> punches) {
+  static String _resultOf(
+    UnsentWorkBreakdown left,
+    List<WorkSession> punches, {
+    required bool online,
+  }) {
     final refusedPunches = punches.where((p) => p.notes == syncFailedMarker).length;
     var queued = punches.length - refusedPunches;
     var failed = refusedPunches;
     for (final q in _queuesOf(left)) {
       queued += q.queued;
       failed += q.failed;
+    }
+    if (queued + failed > 0 && !online) {
+      return 'Nessuna connessione: tutto resta sul telefono.';
     }
     if (queued + failed > 0) {
       final stays = queued + failed == 1 ? 'Resta' : 'Restano';

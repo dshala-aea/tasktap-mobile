@@ -37,16 +37,22 @@ class _FakeConnectivity extends ConnectivityNotifier {
 /// A minimal stand-in for a real tab screen. HomeShell's own tree (nav + Stack + banner) is what
 /// this test exercises — not real branch content, which would drag in each tab's own provider
 /// graph for no benefit here.
+MediaQueryData? handedDown;
+
 class _BranchScreen extends StatelessWidget {
   const _BranchScreen(this.label);
   final String label;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Column(children: [Text(label), const Expanded(child: _Counter())]),
-    ),
-  );
+  Widget build(BuildContext context) {
+    // Read above this tab's own Scaffold: what the shell hands down.
+    handedDown = MediaQuery.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Column(children: [Text(label), const Expanded(child: _Counter())]),
+      ),
+    );
+  }
 }
 
 /// Holds tab state, to prove the banner appearing does not rebuild the tab from scratch.
@@ -72,7 +78,6 @@ GoRouter _buildTestRouter() {
   return GoRouter(
     initialLocation: '/a',
     routes: [
-      GoRoute(path: AppRoutes.altroCodaSync, builder: (_, _) => const Text('coda')),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) => HomeShell(navigationShell: navigationShell),
         branches: [
@@ -80,7 +85,13 @@ GoRouter _buildTestRouter() {
             routes: [GoRoute(path: '/a', builder: (_, _) => const _BranchScreen('A'))],
           ),
           StatefulShellBranch(
-            routes: [GoRoute(path: '/b', builder: (_, _) => const _BranchScreen('B'))],
+            routes: [
+              GoRoute(path: '/b', builder: (_, _) => const _BranchScreen('B')),
+              GoRoute(
+                path: AppRoutes.altroCodaSync,
+                builder: (_, _) => const Scaffold(body: Text('coda')),
+              ),
+            ],
           ),
         ],
       ),
@@ -210,7 +221,11 @@ void main() {
     );
     final counts = StreamController<PendingSyncCount>();
     final router = _buildTestRouter();
+    // A phone: the default 800 wide test window gets the rail, not the bottom bar.
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
     tester.view.padding = const FakeViewPadding(top: 90);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600);
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
@@ -233,6 +248,12 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    // The shell's Scaffold has already made room for the keyboard: a tab must not do it again.
+    expect(handedDown!.viewInsets.bottom, 0);
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pump();
+    final navHeight = tester.getSize(find.byType(AppBottomNav)).height;
+    expect(handedDown!.padding.bottom, greaterThanOrEqualTo(navHeight));
     final topWithout = tester.getTopLeft(find.text('A')).dy;
     await tester.tap(find.text('tocchi 0'));
     await tester.pump();
@@ -248,10 +269,19 @@ void main() {
     // The status bar inset is taken once, by the banner, not again by the tab under it.
     expect(title, banner.bottom);
     expect(topWithout, 30);
+    expect(handedDown!.padding.bottom, greaterThanOrEqualTo(navHeight));
 
     await tester.tap(find.text('3 da riprovare'));
     await tester.pumpAndSettle();
     expect(find.text('coda'), findsOneWidget);
+
+    // Tapping it again on the queue itself must not stack a second copy.
+    await tester.tap(find.text('3 da riprovare'));
+    await tester.pumpAndSettle();
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('coda'), findsNothing);
+    expect(find.text('tocchi 1'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     for (var i = 0; i < 5; i++) {

@@ -217,13 +217,13 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('offline, a retry says there is no connection and sends nothing', (tester) async {
+  testWidgets('a retry while reported offline still tries, and says there is no connection', (tester) async {
     online = false;
     await seedQueues();
     await pump(tester);
     await retry(tester);
 
-    expect(flusher.calls, 0);
+    expect(flusher.calls, 1);
     expect(find.text('Nessuna connessione: tutto resta sul telefono.'), findsOneWidget);
     await unmount(tester);
   });

@@ -322,10 +322,14 @@ class _HomeShellState extends ConsumerState<HomeShell>
       children: [
         OfflineSyncBanner(onTap: _openSyncQueue),
         Expanded(
-          child: MediaQuery.removePadding(
-            context: context,
-            removeTop: bannerShown,
-            child: content,
+          // A context below the Scaffold: the outer one would hand the tabs back the nav bar's
+          // and keyboard's space that the Scaffold has already dealt with.
+          child: Builder(
+            builder: (context) => MediaQuery.removePadding(
+              context: context,
+              removeTop: bannerShown,
+              child: content,
+            ),
           ),
         ),
       ],
