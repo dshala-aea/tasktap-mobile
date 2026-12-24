@@ -421,10 +421,10 @@ class _DdtCaptureScreenState extends ConsumerState<DdtCaptureScreen> {
     }
   }
 
-  /// Leaving deletes the photographed pages, so it asks first. Ignored while submitting, so a
-  /// dialog can never swallow the pop that follows the upload.
+  /// Leaving deletes the photographed pages, so it asks first. Not while submitting: the queue
+  /// owns the files by then, and a slow upload must not hold the technician on the screen.
   Future<void> _onPop(bool didPop, Object? result) async {
-    if (didPop || _submitting) return;
+    if (didPop) return;
     final leave = await confirmDeleteDialog(
       context,
       title: 'Vuoi uscire senza salvare?',
@@ -467,7 +467,7 @@ class _DdtCaptureScreenState extends ConsumerState<DdtCaptureScreen> {
     ref.watch(ddtOrdiniApertiProvider);
 
     return PopScope(
-      canPop: _pages.isEmpty && !_submitting,
+      canPop: _pages.isEmpty || _submitting,
       onPopInvokedWithResult: _onPop,
       child: Scaffold(
       backgroundColor: colors.bg2,
