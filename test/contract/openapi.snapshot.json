@@ -9847,7 +9847,7 @@
         "tags": [
           "FattureEmesse"
         ],
-        "summary": "Replaces the header and the lines of a draft, if it is still at the version that was read.",
+        "summary": "Replaces the header and the lines of a draft, if it is still at the version that was read. An invoice that SDI\nrejected is corrected here too, except its date.",
         "parameters": [
           {
             "name": "id",
@@ -10151,12 +10151,12 @@
         "tags": [
           "FattureEmesse"
         ],
-        "summary": "Takes a rapportino out of a draft, with its lines, and frees it.",
+        "summary": "Takes a rapportino out of a draft, with its lines, and frees it. Out of an invoice that SDI rejected, it goes back to\nControllato.",
         "parameters": [
           {
             "name": "id",
             "in": "path",
-            "description": "Id of the draft.",
+            "description": "Id of the draft or rejected invoice.",
             "required": true,
             "schema": {
               "type": "string",
@@ -10440,6 +10440,450 @@
             "application/*\u002Bjson": {
               "schema": {
                 "$ref": "#/components/schemas/EmettiFatturaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-emesse/{id}/nota-credito": {
+      "post": {
+        "tags": [
+          "FattureEmesse"
+        ],
+        "summary": "Creates a draft credit note (TD04) for the whole of an issued invoice; its lines can then be changed. Refused with\n\u0060nota_credito_origine_non_valida\u0060 unless the invoice is issued and is not itself a credit note. Issuing it is\nrefused with \u0060nota_credito_eccede\u0060 if the notes issued would credit more than the invoice.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-emesse/{id}/inviata": {
+      "post": {
+        "tags": [
+          "FattureEmesse"
+        ],
+        "summary": "Marks an issued invoice as sent to SDI. Repeating it keeps the first time.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatoSdiFatturaRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatoSdiFatturaRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/StatoSdiFatturaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-emesse/{id}/accettata": {
+      "post": {
+        "tags": [
+          "FattureEmesse"
+        ],
+        "summary": "Marks an issued invoice as accepted. It can no longer be marked as rejected, and this cannot be undone.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatoSdiFatturaRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatoSdiFatturaRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/StatoSdiFatturaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatturaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-emesse/{id}/scartata": {
+      "post": {
+        "tags": [
+          "FattureEmesse"
+        ],
+        "summary": "Marks an issued invoice as rejected by SDI, so that it can be corrected and issued again with its number and date.\nRefused with \u0060fattura_non_scartabile\u0060 once it is accepted or has a credit note.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatoSdiFatturaRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatoSdiFatturaRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/StatoSdiFatturaRequest"
               }
             }
           },
@@ -49330,11 +49774,11 @@
           },
           "data": {
             "type": "string",
-            "description": "Invoice date.",
+            "description": "Invoice date. That of a rejected invoice cannot change.",
             "format": "date"
           },
           "regime": {
-            "description": "VAT treatment; a flat-rate supplier only has the ordinary one.",
+            "description": "VAT treatment; a flat-rate supplier only has the ordinary one. A credit note takes this, the natura and the letter of\nintent from the invoice it corrects, whatever is sent.",
             "$ref": "#/components/schemas/RegimeIvaFattura"
           },
           "naturaReverseCharge": {
@@ -49421,7 +49865,7 @@
             "description": "Every line, up to 500, in order. The stamp duty line is computed and never sent."
           }
         },
-        "description": "The whole draft: a PUT replaces the header and every line."
+        "description": "The whole draft, or rejected invoice being corrected: a PUT replaces the header and every line."
       },
       "FatturaCaricoDto": {
         "required": [
@@ -49741,6 +50185,7 @@
               "null",
               "string"
             ],
+            "description": "For a credit note, the invoice it corrects.",
             "format": "uuid"
           },
           "emessaAt": {
@@ -49755,6 +50200,7 @@
               "null",
               "string"
             ],
+            "description": "When the user marked it as sent to SDI; null again once it is rejected.",
             "format": "date-time"
           },
           "accettataAt": {
@@ -49762,6 +50208,7 @@
               "null",
               "string"
             ],
+            "description": "When the user marked it as accepted, after which it cannot be rejected.",
             "format": "date-time"
           },
           "righe": {
@@ -49797,7 +50244,7 @@
             "items": {
               "$ref": "#/components/schemas/AvvisoFatturaDto"
             },
-            "description": "What to look at, without stopping the invoice. Empty on an issued invoice, except in the answer to the issue itself."
+            "description": "What to look at, without stopping the invoice. Empty on an issued invoice, except in the answer to the issue itself. The\nanswer to the rejection of a credit note adds the rapportini that its invoice could not take back."
           },
           "blocchi": {
             "type": "array",
@@ -49807,7 +50254,7 @@
             "description": "What issuing would refuse."
           }
         },
-        "description": "An invoice. On a draft the amounts, due dates, warnings and blocks are computed on reading; on an issued invoice\neverything is as it was issued."
+        "description": "An invoice. On a draft or a rejected invoice the amounts, due dates, warnings and blocks are computed on reading; on an\nissued invoice everything is as it was issued."
       },
       "FatturaElencoDto": {
         "required": [
@@ -64051,6 +64498,19 @@
           "Scartata"
         ],
         "description": "Lifecycle of a customer invoice."
+      },
+      "StatoSdiFatturaRequest": {
+        "required": [
+          "versione"
+        ],
+        "type": "object",
+        "properties": {
+          "versione": {
+            "type": "string",
+            "description": "The version that was read. If the invoice has changed since, the request is refused with a 409."
+          }
+        },
+        "description": "What the user says happened to an issued invoice at SDI."
       },
       "StornoRequest": {
         "required": [
