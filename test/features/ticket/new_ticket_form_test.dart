@@ -319,6 +319,39 @@ void main() {
       },
     );
 
+    testWidgets('back goes one step, then asks before dropping what was entered', (tester) async {
+      await tester.pumpWidget(buildScreen());
+      await tester.pumpAndSettle();
+      Future<void> back() async {
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+
+      await tester.tap(find.byKey(const ValueKey('cliente-null')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Acme Srl').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('sede-null')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sede Milano').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Avanti'));
+      await tester.pumpAndSettle();
+
+      await back();
+      expect(find.text('Vuoi uscire senza salvare?'), findsNothing);
+      expect(find.byKey(const ValueKey('cliente-cust-1')), findsOneWidget);
+
+      await back();
+      expect(find.text('Vuoi uscire senza salvare?'), findsOneWidget);
+      await tester.tap(find.text('Annulla'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NewTicketFormScreen), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
     // Item 11 of the admin-form audit: onFreeText on the Sede field used to only clear the field
     // on empty text and otherwise do nothing — typing a genuinely new address silently went
     // nowhere, permanently blocking the wizard (locationId is a plain FK with no free-text
@@ -366,9 +399,13 @@ void main() {
           ),
           'Via Nuova 5',
         );
-        // Debounced 900ms (step_cliente_sede.dart) so a create isn't fired per keystroke — advance
-        // the fake clock past it, then let the create + best-effort sync chain settle.
-        await tester.pump(const Duration(milliseconds: 950));
+        // Pausing is not asking: nothing is written until the create row is tapped.
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+        verifyNever(
+          () => mockDio.post<Map<String, dynamic>>(any(), data: any(named: 'data')),
+        );
+        await tester.tap(find.byKey(const ValueKey('crea-sede')));
         await tester.pumpAndSettle();
 
         final captured =

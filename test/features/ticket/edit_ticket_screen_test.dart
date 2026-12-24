@@ -694,7 +694,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('a 409 conflict names the conflict and reseeds from a resync, not a stale retry', (
+    testWidgets('a 409 conflict keeps what was typed and takes the colleague\'s other changes', (
       tester,
     ) async {
       when(() => mockDio.put<dynamic>('/api/tickets/ticket-1', data: any(named: 'data'))).thenThrow(
@@ -735,7 +735,7 @@ void main() {
                 'createdAt': '2026-06-01T09:00:00Z',
                 'updatedAt': '2026-06-21T12:00:00Z',
                 'title': 'Titolo aggiornato da un collega',
-                'description': 'Acqua che perde dal tubo.',
+                'description': 'Descrizione del collega',
                 'customerId': 'cust-1',
                 'locationId': 'loc-1',
                 'assignedUserId': null,
@@ -778,22 +778,74 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      // Names the conflict, not a generic "check your data" line — checked before the toast's
-      // own 3.5s auto-dismiss.
-      expect(find.textContaining('modificato questo elemento'), findsOneWidget);
-
-      // Reseeded from the resync instead of leaving the stale local edit in place — retrying
-      // "Salva" with the old form data would just 409 again forever otherwise. Bounded pumps
-      // rather than pumpAndSettle: a regression here would strand the screen on an
-      // indeterminate CircularProgressIndicator, which never stops scheduling frames on its own
-      // and would otherwise just time pumpAndSettle out instead of failing on the real assertion.
       for (var i = 0; i < 50; i++) {
-        if (find.text('Titolo aggiornato da un collega').evaluate().isNotEmpty) break;
+        if (find.textContaining('ancora qui').evaluate().isNotEmpty) break;
         await tester.pump(const Duration(milliseconds: 100));
       }
-      expect(find.text('Titolo aggiornato da un collega'), findsOneWidget);
-      expect(find.text('La mia modifica'), findsNothing);
+      // Typed value kept, the field nobody here touched taken from the server, and the field both
+      // changed named.
+      expect(find.text('La mia modifica'), findsOneWidget);
+      expect(find.text('Descrizione del collega'), findsOneWidget);
+      expect(find.textContaining('Cambiati anche da altri: Titolo.'), findsOneWidget);
 
+      salvaOrAvantiButton(tester, 'Salva').onPressed!();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final sent =
+          verify(
+                () => mockDio.put<dynamic>(
+                  '/api/tickets/ticket-1',
+                  data: captureAny(named: 'data'),
+                ),
+              ).captured.last
+              as Map;
+      expect(sent['title'], 'La mia modifica');
+      expect(sent['description'], 'Descrizione del collega');
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+  });
+
+  group('EditTicketScreen — leaving', () {
+    Future<void> back(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('back on an untouched form leaves at once', (tester) async {
+      await openEditor(tester);
+      await back(tester);
+
+      expect(find.byType(EditTicketScreen), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('back goes one step, then asks before dropping the changes', (tester) async {
+      await openEditor(tester);
+      await tester.tap(find.text('Avanti'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Perdita idrica bagno'),
+        'La mia modifica',
+      );
+      await tester.pump();
+
+      await back(tester);
+      expect(find.text('Avanti'), findsOneWidget);
+      expect(find.text('Vuoi uscire senza salvare?'), findsNothing);
+
+      await back(tester);
+      expect(find.text('Vuoi uscire senza salvare?'), findsOneWidget);
+      await tester.tap(find.text('Annulla'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EditTicketScreen), findsOneWidget);
+
+      await back(tester);
+      await tester.tap(find.text('Esci'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EditTicketScreen), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     });

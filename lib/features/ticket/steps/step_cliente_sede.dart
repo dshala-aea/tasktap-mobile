@@ -1,6 +1,4 @@
 // dart format width=100
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
@@ -8,6 +6,7 @@ import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/offline_guard.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_tappable.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/lookup_field.dart';
@@ -74,18 +73,33 @@ class StepClienteSede extends ConsumerStatefulWidget {
 }
 
 class _StepClienteSedeState extends ConsumerState<StepClienteSede> {
-  // Debounces the "create a new sede" call (item 11 of the admin-form audit) so a genuinely new
-  // address is only persisted once the technician pauses typing, not on every keystroke —
-  // onFreeText fires per character, and calling POST /api/locations that often would spam the
-  // backend with an id-per-keystroke and (with a slow connection) resolve them out of order.
-  Timer? _createLocationDebounce;
   bool _creatingLocation = false;
-  // The name the just-created sede was saved under (same string typed into the field — see
-  // _createNewLocation). Passed as the Sede field's initialText: the rekey below (locationId
-  // changes from null to the new id) forces a fresh AppLookupField instance whose _initialLabel()
-  // otherwise finds nothing — allLocationsProvider's local Drift mirror doesn't have the new row
-  // until the sync above actually lands — and would show blank text despite a real selection.
+
+  /// What the Sede box holds while it names no record — the name the "Crea nuova sede" row offers.
+  String _typedSede = '';
+
+  // The name the just-created sede was saved under. Passed as the Sede field's initialText: the rekey
+  // (locationId changes from null to the new id) forces a fresh AppLookupField instance, and the
+  // local mirror may not hold the new row yet.
   String? _pendingSedeName;
+
+  /// The id the Sede field is keyed by. It follows `state.locationId` on every change except one: a
+  /// pick released by editing the text, where rebuilding the field would wipe what is being typed.
+  late String? _sedeKeyId = widget.state.locationId;
+  bool _releasedByTyping = false;
+
+  @override
+  void didUpdateWidget(StepClienteSede old) {
+    super.didUpdateWidget(old);
+    if (old.state.customerId != widget.state.customerId) {
+      _typedSede = '';
+      _pendingSedeName = null;
+      _sedeKeyId = widget.state.locationId;
+    } else if (old.state.locationId != widget.state.locationId && !_releasedByTyping) {
+      _sedeKeyId = widget.state.locationId;
+    }
+    _releasedByTyping = false;
+  }
 
   /// Bumped when something *other than the field's own edit gesture* changes the state behind the
   /// Contratto field, so the field is rebuilt from it: a pick here, or one of the two branches below
@@ -110,17 +124,10 @@ class _StepClienteSedeState extends ConsumerState<StepClienteSede> {
   /// left that can put the stored commessa back (see `onCleared` in [_buildReferences]).
   int _commessaPickerEpoch = 0;
 
-  @override
-  void dispose() {
-    _createLocationDebounce?.cancel();
-    super.dispose();
-  }
-
-  /// Creates a real Location for the given client from typed free text and selects it —
-  /// previously onFreeText only cleared the field on empty text and silently did nothing for a
-  /// genuinely new address, leaving the step permanently unable to validate (NewTicketFormState.
-  /// isValid requires a resolved locationId, there is no free-text fallback for Sede).
+  /// Creates a real Location for the given client and selects it. Only ever reached by tapping the
+  /// "Crea nuova sede" row: typing in the Sede box is a search, and must never write to the server.
   Future<void> _createNewLocation(String customerId, String name) async {
+    if (_creatingLocation) return;
     if (!mounted) return;
     if (!ensureOnlineOrWarn(context, ref)) return;
 
@@ -155,11 +162,27 @@ class _StepClienteSedeState extends ConsumerState<StepClienteSede> {
     } catch (_) {}
 
     if (!mounted) return;
+    setState(() => _creatingLocation = false);
+    // The technician may have moved on while the request was out.
+    if (widget.state.customerId != customerId || widget.state.locationId != null) return;
     setState(() {
       _pendingSedeName = name;
-      _creatingLocation = false;
+      _typedSede = '';
     });
     widget.onChanged(widget.state.copyWith(locationId: id));
+  }
+
+  void _onSedeText(String text) {
+    setState(() {
+      _typedSede = text.trim();
+      _pendingSedeName = null;
+    });
+    // Text in the box is no longer the picked sede: keeping the old id behind it would save a site
+    // the screen is not showing.
+    if (widget.state.locationId != null) {
+      _releasedByTyping = text.isNotEmpty;
+      widget.onChanged(widget.state.copyWith(clearLocationId: true));
+    }
   }
 
   /// Contratto and Commessa, both scoped to the selected customer — the same scope the mirror and
@@ -202,7 +225,7 @@ class _StepClienteSedeState extends ConsumerState<StepClienteSede> {
           search: (q) => search.searchContracts(customerId: customerId, query: q),
           selectedId: widget.state.contractId,
           hint: 'Cerca contratto…',
-          emptyCacheHint: 'Nessun contratto in cache. Cerca per nome.',
+          emptyCacheHint: 'Nessun contratto salvato sul telefono. Cerca per nome.',
           // Drawn but not offered when the caller cannot persist a change — see
           // [StepClienteSede.contractEditable]. `enabled: false` is what the widget already does
           // with a read-only field (an AbsorbPointer, so it cannot be typed into either), and the
@@ -244,7 +267,7 @@ class _StepClienteSedeState extends ConsumerState<StepClienteSede> {
           search: (q) => search.searchCommesse(customerId: customerId, query: q),
           selectedId: widget.state.commessaId,
           hint: 'Cerca commessa…',
-          emptyCacheHint: 'Nessuna commessa in cache. Cerca per codice.',
+          emptyCacheHint: 'Nessuna commessa salvata sul telefono. Cerca per codice.',
           onSelected: (option) {
             if (option == null) {
               // A release by editing the text is the technician searching for the next commessa, and
@@ -352,6 +375,13 @@ class _StepClienteSedeState extends ConsumerState<StepClienteSede> {
 
     final selectedLocation = locations.where((l) => l.id == widget.state.locationId).firstOrNull;
 
+    // A new sede is offered only for text that names none of this customer's.
+    final offerCreate =
+        widget.state.customerId != null &&
+        widget.state.locationId == null &&
+        _typedSede.isNotEmpty &&
+        !locations.any((l) => l.name.toLowerCase() == _typedSede.toLowerCase());
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.pagePadding,
@@ -424,45 +454,36 @@ class _StepClienteSedeState extends ConsumerState<StepClienteSede> {
         _SectionLabel(text: 'Sede *'),
         const SizedBox(height: 8),
         BlamedFieldNotice(field: 'locationId', blamedField: widget.blamedField),
-        AppLookupField(
-          // Same reasoning as the customer field above — the customer field's onSelected/
-          // onFreeText reset locationId externally, so this must be rekeyed to pick up the reset.
-          key: ValueKey('sede-${widget.state.locationId}'),
-          label: 'Sede *',
-          hint: widget.state.customerId != null
-              ? 'Cerca sede o scrivi un nuovo indirizzo…'
-              : 'Prima seleziona un cliente',
-          items: [for (final l in locations) LookupItem(id: l.id, name: l.name)],
-          selectedId: widget.state.locationId,
-          initialText: _pendingSedeName,
-          emptyCacheHint: widget.state.customerId == null
-              ? 'Seleziona prima un cliente.'
-              : 'Nessuna sede a catalogo: scrivi un indirizzo per crearne una nuova.',
-          onSelected: (id) {
-            _createLocationDebounce?.cancel();
-            widget.onChanged(widget.state.copyWith(locationId: id));
-          },
-          // locationId is a plain FK (no free-text fallback field on NewTicketFormState), but
-          // unlike Cliente above there is somewhere for genuinely new text to go: a real sede,
-          // created for the selected client and then selected here — see _createNewLocation.
-          onFreeText: (text) {
-            _createLocationDebounce?.cancel();
-            final trimmed = text.trim();
-            if (trimmed.isEmpty) {
-              widget.onChanged(widget.state.copyWith(clearLocationId: true));
-              return;
-            }
-            final customerId = widget.state.customerId;
-            // No client chosen yet — nothing to attach the new sede to. The hint above already
-            // tells the technician to pick a client first; typing here just stands as plain text
-            // until they do (same "not switched, nothing lost" behavior as everywhere else).
-            if (customerId == null) return;
-            _createLocationDebounce = Timer(
-              const Duration(milliseconds: 900),
-              () => _createNewLocation(customerId, trimmed),
-            );
-          },
+        // Keyed by the customer too, so another customer's half-typed sede never carries over.
+        KeyedSubtree(
+          key: ValueKey('sede-of-${widget.state.customerId}'),
+          child: AppLookupField(
+            key: ValueKey('sede-$_sedeKeyId'),
+            label: 'Sede *',
+            hint: widget.state.customerId != null
+                ? 'Cerca sede o scrivi un nuovo indirizzo…'
+                : 'Prima seleziona un cliente',
+            items: [for (final l in locations) LookupItem(id: l.id, name: l.name)],
+            selectedId: widget.state.locationId,
+            initialText: _pendingSedeName,
+            emptyCacheHint: widget.state.customerId == null
+                ? 'Seleziona prima un cliente.'
+                : 'Nessuna sede salvata sul telefono: scrivi l\'indirizzo per crearne una.',
+            onSelected: (id) {
+              setState(() {
+                _typedSede = '';
+                _pendingSedeName = null;
+              });
+              widget.onChanged(widget.state.copyWith(locationId: id));
+            },
+            onFreeText: _onSedeText,
+          ),
         ),
+        if (offerCreate && !_creatingLocation)
+          _CreateSedeRow(
+            name: _typedSede,
+            onTap: () => _createNewLocation(widget.state.customerId!, _typedSede),
+          ),
         if (_creatingLocation)
           Padding(
             padding: const EdgeInsets.only(top: 6),
@@ -496,6 +517,43 @@ class _StepClienteSedeState extends ConsumerState<StepClienteSede> {
         // Below the sede: these hang off the customer, and the customer is above.
         _buildReferences(),
       ],
+    );
+  }
+}
+
+/// The explicit "create this sede" action under the Sede field.
+class _CreateSedeRow extends StatelessWidget {
+  const _CreateSedeRow({required this.name, required this.onTap});
+  final String name;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: AppTappable(
+        key: const ValueKey('crea-sede'),
+        onTap: onTap,
+        color: context.colors.surface,
+        border: Border.all(color: context.colors.borderLight),
+        borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            children: [
+              Icon(LucideIcons.plus, size: 18, color: context.colors.ink),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Crea nuova sede «$name»',
+                  style: AppTextStyles.bodyMedium.copyWith(color: context.colors.ink),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
