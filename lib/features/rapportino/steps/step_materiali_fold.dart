@@ -113,6 +113,7 @@ class StepMaterialiFold extends ConsumerWidget {
             else
               ...state.materialeRows.map(
                 (row) => Padding(
+                  key: ValueKey(row.id),
                   padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                   child: _MaterialeQtyStepper(
                     row: row,
