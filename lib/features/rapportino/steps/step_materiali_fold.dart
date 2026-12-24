@@ -11,14 +11,14 @@ import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/files/capture_store.dart';
-import '../../admin/admin_widgets.dart';
 // Uses StepLabel — the padding-free sibling of SectionTitle, for headings inside a padded card.
 import '../../../data/reports/ticket_controls_cache_repository.dart';
 import '../../../presentation/providers/report_editor_providers.dart';
 import '../../../presentation/providers/schedule_providers.dart';
+import '../../../domain/checklist/checklist_models.dart';
+import '../../checklist/control_answer_field.dart';
 import '../report_image_picker.dart';
 import '../../checklist/asset_checklist_entry_card.dart';
 import '../../checklist/checklist_providers.dart';
@@ -690,7 +690,15 @@ bool controlliCompletionFor({
   required List<ControlloRow> recordedRows,
 }) {
   if (requiredControlIds.isEmpty) return true;
-  final answered = recordedRows.map((r) => r.controlId).toSet();
+  // A row is not an answer by itself: it may carry only a note.
+  final answered = {
+    for (final r in recordedRows)
+      if ((r.stringValue ?? '').trim().isNotEmpty ||
+          r.boolValue != null ||
+          r.numberValue != null ||
+          r.dateValue != null)
+        r.controlId,
+  };
   return requiredControlIds.every(answered.contains);
 }
 
@@ -752,92 +760,44 @@ class _ControlliChecklist extends ConsumerWidget {
           groups: groups,
           collapseAbove: null,
           controlBuilder: (f) =>
-              _ControlloInputCard(key: ValueKey(f.control.id), reportId: reportId, flat: f),
+              _ControlloInputCard(
+                key: ValueKey(f.control.id),
+                reportId: reportId,
+                ticketId: ticket,
+                flat: f,
+              ),
         );
       },
     );
   }
 }
 
-/// One checklist item's input, driven by [TicketControlDto.type]. Pre-filled
-/// from whatever this session has already recorded for it, falling back to
-/// the ticket's last known answer (from a previous visit) as a starting
-/// point — never auto-submitted until the technician actually interacts.
-class _ControlloInputCard extends ConsumerStatefulWidget {
-  const _ControlloInputCard({super.key, required this.reportId, required this.flat});
+/// One checklist item: its caption around [ControlAnswerField], the same input the asset checklist
+/// uses (explicit Sì/No, decimals with a comma, a blank answer removes the row). The ticket's last
+/// known answer is shown as a starting point and writes nothing until the technician touches it.
+class _ControlloInputCard extends StatelessWidget {
+  const _ControlloInputCard({
+    super.key,
+    required this.reportId,
+    required this.ticketId,
+    required this.flat,
+  });
 
   final String reportId;
+  final String ticketId;
   final FlatTicketControl flat;
 
   @override
-  ConsumerState<_ControlloInputCard> createState() => _ControlloInputCardState();
-}
-
-class _ControlloInputCardState extends ConsumerState<_ControlloInputCard> {
-  late final TextEditingController _textCtrl;
-  late final TextEditingController _numberCtrl;
-
-  String get _rowId => 'ctrl-${widget.reportId}-${widget.flat.control.id}';
-
-  ControlloRow? _findExisting(List<ControlloRow> rows) {
-    for (final row in rows) {
-      if (row.controlId == widget.flat.control.id) return row;
-    }
-    return null;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    final state = ref.read(reportEditorProvider(widget.reportId));
-    final existing = _findExisting(state.controlloRows);
-    _textCtrl = TextEditingController(
-      text: existing?.stringValue ?? widget.flat.control.stringValue ?? '',
-    );
-    final numberValue = existing?.numberValue ?? widget.flat.control.numberValue;
-    _numberCtrl = TextEditingController(text: numberValue != null ? '$numberValue' : '');
-  }
-
-  @override
-  void dispose() {
-    _textCtrl.dispose();
-    _numberCtrl.dispose();
-    super.dispose();
-  }
-
-  void _save({String? stringValue, bool? boolValue, DateTime? dateValue, double? numberValue}) {
-    final notifier = ref.read(reportEditorProvider(widget.reportId).notifier);
-    notifier.upsertControllo(
-      ControlloRow(
-        id: _rowId,
-        reportId: widget.reportId,
-        controlId: widget.flat.control.id,
-        stringValue: stringValue,
-        boolValue: boolValue,
-        dateValue: dateValue,
-        numberValue: numberValue,
-        // Same as the asset-checklist path: the answer keeps its own name and asset so the sent
-        // report renders without the ticket checklist.
-        controlLabel: widget.flat.control.label,
-        assetId: widget.flat.control.prodottoAssistenzaId,
-      ),
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final c = widget.flat.control;
-    final rows = ref.watch(reportEditorProvider(widget.reportId).select((s) => s.controlloRows));
-    final existing = _findExisting(rows);
-
+    final c = flat.control;
     return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base, vertical: AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (widget.flat.groupPath.isNotEmpty)
+          if (flat.groupPath.isNotEmpty)
             Text(
-              widget.flat.groupPath,
+              flat.groupPath,
               style: TextStyle(color: context.colors.inkMuted, fontSize: 11),
             ),
           const SizedBox(height: 2),
@@ -879,93 +839,33 @@ class _ControlloInputCardState extends ConsumerState<_ControlloInputCard> {
               ),
             ),
           if (c.type != ControlType.checkbox) const SizedBox(height: 8),
-          _buildInput(c, existing),
+          ControlAnswerField(
+            reportId: reportId,
+            control: ChecklistControl(
+              id: c.id,
+              ticketId: ticketId,
+              assetId: c.prodottoAssistenzaId,
+              templateControlId: c.templateControlId,
+              lineageId: c.controlLineageId,
+              groupId: '',
+              label: c.label,
+              description: c.description,
+              type: c.type,
+              isRequired: c.isRequired,
+              options: c.options,
+              sortOrder: c.sortOrder,
+              status: c.status,
+              stored: ChecklistAnswer(
+                stringValue: c.stringValue,
+                boolValue: c.boolValue,
+                dateValue: c.dateValue,
+                numberValue: c.numberValue,
+                note: c.note,
+              ),
+            ),
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _buildInput(TicketControlDto c, ControlloRow? existing) {
-    switch (c.type) {
-      // Ticked, not "Sì". These two control types were collapsed here the same way they were in
-      // the per-asset checklist: a checkbox is an assertion, a true/false is a choice. The web
-      // editor splits them too.
-      case ControlType.checkbox:
-        return Align(
-          alignment: Alignment.centerLeft,
-          child: AppCheckbox(
-            value: existing?.boolValue ?? c.boolValue ?? false,
-            label: c.label,
-            isRequired: c.isRequired,
-            onChanged: (v) => _save(boolValue: v),
-          ),
-        );
-      case ControlType.trueFalse:
-        final value = existing?.boolValue ?? c.boolValue ?? false;
-        return Row(
-          children: [
-            Text('No', style: TextStyle(color: context.colors.inkMuted, fontSize: 12)),
-            const SizedBox(width: 8),
-            AppToggle(
-              value: value,
-              onChanged: (v) => _save(boolValue: v),
-            ),
-            const SizedBox(width: 8),
-            Text('Sì', style: TextStyle(color: context.colors.inkMuted, fontSize: 12)),
-          ],
-        );
-      case ControlType.number:
-        return AppTextField(
-          label: 'Valore',
-          controller: _numberCtrl,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (v) => _save(numberValue: v.trim().isEmpty ? null : double.tryParse(v.trim())),
-        );
-      case ControlType.dateTime:
-        final value = existing?.dateValue ?? c.dateValue;
-        return AdminDateField(
-          label: 'Valore',
-          value: value != null ? DateFormat('dd/MM/yyyy', 'it').format(value) : 'Seleziona data',
-          onTap: () async {
-            final picked = await showDatePicker(
-              context: context,
-              initialDate: value ?? DateTime.now(),
-              firstDate: DateTime.now().subtract(const Duration(days: 365 * 3)),
-              lastDate: DateTime.now().add(const Duration(days: 365 * 3)),
-            );
-            if (picked != null) _save(dateValue: picked);
-          },
-        );
-      case ControlType.options:
-        final options = c.choiceOptions;
-        if (options.isEmpty) {
-          // No choice list published for this item — degrade to free text
-          // rather than a dropdown with nothing to pick.
-          return _freeTextField();
-        }
-        final currentValue = existing?.stringValue ?? c.stringValue;
-        return AppFieldShell(
-          label: 'Valore',
-          child: DropdownButtonFormField<String>(
-            initialValue: options.contains(currentValue) ? currentValue : null,
-            isExpanded: true,
-            items: options.map((o) => DropdownMenuItem(value: o, child: Text(o))).toList(),
-            onChanged: (v) {
-              if (v != null) _save(stringValue: v);
-            },
-          ),
-        );
-      case ControlType.text:
-      case ControlType.unknown:
-        return _freeTextField();
-    }
-  }
-
-  Widget _freeTextField() {
-    return AppTextField(
-      label: 'Valore',
-      controller: _textCtrl,
-      onChanged: (v) => _save(stringValue: v.trim().isEmpty ? null : v.trim()),
     );
   }
 }

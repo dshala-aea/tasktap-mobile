@@ -60,7 +60,8 @@ class _ControlAnswerFieldState extends ConsumerState<ControlAnswerField> {
     super.dispose();
   }
 
-  static String _numText(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : '$v';
+  static String _numText(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : '$v'.replaceAll('.', ',');
 
   static bool _usesString(ControlType t) =>
       t == ControlType.text || t == ControlType.options || t == ControlType.unknown;
