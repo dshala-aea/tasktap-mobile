@@ -246,6 +246,7 @@ class StartCantiereRequest {
 /// Mirrors EndCantiereWorkLogRequest (backend — all fields optional).
 class EndCantiereRequest {
   const EndCantiereRequest({
+    this.clientId,
     this.workLogId,
     this.description,
     this.departureLatitude,
@@ -254,9 +255,11 @@ class EndCantiereRequest {
     this.deviceUtc,
   });
 
-  /// The visit to end ([CantiereWorkLogDto.id]). The server then ends that one and no other: 200
-  /// also when it was already closed, 404 when there is no such visit, and nothing is closed.
-  /// Without it the server ends whatever is open.
+  /// The visit to end, by its key ([CantiereWorkLogDto.clientId]) or its id
+  /// ([CantiereWorkLogDto.id]). The server then ends that one and no other: 200 also when it was
+  /// already closed, 404 when this user has no such visit, and nothing is closed or created.
+  /// With neither, the server ends whatever is open.
+  final String? clientId;
   final String? workLogId;
   final String? description;
   final double? departureLatitude;
@@ -270,6 +273,7 @@ class EndCantiereRequest {
   final DateTime? deviceUtc;
 
   Map<String, dynamic> toJson() => {
+    'clientId': ?clientId,
     'workLogId': ?workLogId,
     'description': ?CantiereTextMax.clip(description, CantiereTextMax.description),
     if (departureLatitude != null) 'departureLatitude': departureLatitude,
@@ -290,11 +294,8 @@ class CantiereWorkLogDto {
     required this.startTime,
     this.endTime,
     this.description,
-    // Defaulted, not required: existing call sites (getActive()'s current-user-only flow, and
-    // two tests that construct this directly) never needed a userId — getActive() never filters
-    // by it, and this DTO never carried one. Adding it as `required` would break both without
-    // giving them anything they use. `fetchForCantiere` (the one caller that DOES need it, for
-    // matching a suggestion to a specific StepOre staff row) always parses it from the response.
+    // Defaulted, not required: tests construct this without one. An empty id is nobody's, so such
+    // a log is never taken for the signed-in user's (see [CantiereWorklogApiClient.isOwn]).
     this.userId = '',
     this.clientId,
     Duration? duration,
@@ -503,7 +504,7 @@ class CantiereWorklogApiClient {
 
   final Dio _dio;
 
-  /// The signed-in user's internal id, for [getActive]. Null when not known.
+  /// The signed-in user's internal id, for [getActive] and [isOwn]. Null when not known.
   final Future<String?> Function()? _currentUserId;
 
   /// POST /api/cantiereworklog/start
@@ -517,7 +518,7 @@ class CantiereWorklogApiClient {
 
   /// POST /api/cantiereworklog/end
   ///
-  /// Closes the visit [EndCantiereRequest.workLogId] names. Throws [DioException] on error, a 404
+  /// Closes the visit the request names. Throws [DioException] on error, a 404
   /// included: nothing was closed.
   Future<int?> endCantiere([EndCantiereRequest? request]) async {
     final response = await _dio.post<dynamic>(
@@ -563,24 +564,19 @@ class CantiereWorklogApiClient {
   /// The backend does not expose a dedicated /active endpoint, so we fetch
   /// a small page and filter client-side on [CantiereWorkLogDto.isActive].
   ///
-  /// The user id is sent because someone who can approve hours is otherwise answered with
-  /// everybody's logs: a colleague's visit would pass for their own, and their own would drop off
-  /// the page. Should the id not be known yet and the answer hold more than one person's logs, this
-  /// throws: callers decide what to close from it, and no answer is safer than a colleague's.
+  /// Someone who can approve hours is answered with everybody's logs unless a user id is sent, and
+  /// what this returns gets closed. So it returns only logs that are certainly the signed-in
+  /// user's, and throws when it cannot tell: an empty list would mean their visit is over.
   Future<List<CantiereWorkLogDto>> getActive() async {
-    final userId = await _currentUserId?.call();
+    final userId = await _knownUserId();
+    if (userId == null) throw StateError('utente non ancora noto');
     final response = await _dio.get<Map<String, dynamic>>(
       '/api/cantiereworklog',
       // `-createdAt`, not `createdAt desc`. The backend's sort grammar is a leading minus for
       // descending (WorkLogService.ResolveSort), and anything else is read as the whole column
       // name, misses the allowlist and 400s — which is exactly what this call did on every
       // dashboard load, so the cantiere clock never appeared.
-      queryParameters: {
-        'pageSize': 20,
-        'page': 1,
-        'sort': '-createdAt',
-        'userId': ?userId,
-      },
+      queryParameters: {'pageSize': 20, 'page': 1, 'sort': '-createdAt', 'userId': userId},
     );
 
     final data = response.data;
@@ -589,11 +585,25 @@ class CantiereWorklogApiClient {
     // Backend returns a paginated envelope { items: [...], total: n }.
     final raw = data['items'] as List<dynamic>? ?? [];
     final logs = raw.cast<Map<String, dynamic>>().map(CantiereWorkLogDto.fromJson).toList();
-    if (userId == null && logs.map((log) => log.userId).toSet().length > 1) {
-      throw StateError('visite di più persone, utente non ancora noto');
-    }
-    return logs.where((log) => log.isActive).toList();
+    final own = logs.where((log) => _sameUser(log.userId, userId)).toList();
+    final open = own.where((log) => log.isActive).toList();
+    // Other people's logs were not asked for, and may have pushed this user's off the page.
+    if (open.isEmpty && own.length < logs.length) throw StateError('visite di altre persone');
+    return open;
   }
+
+  /// Whether [log] is the signed-in user's. False when that is not known.
+  Future<bool> isOwn(CantiereWorkLogDto log) async {
+    final userId = await _knownUserId();
+    return userId != null && _sameUser(log.userId, userId);
+  }
+
+  Future<String?> _knownUserId() async {
+    final id = await _currentUserId?.call();
+    return id == null || id.isEmpty ? null : id;
+  }
+
+  static bool _sameUser(String a, String b) => a.toLowerCase() == b.toLowerCase();
 
   /// GET /api/cantiereworklog?userId=&cantiereId=
   ///

@@ -27,7 +27,7 @@ void main() {
 
   setUp(() {
     mockDio = MockDio();
-    client = CantiereWorklogApiClient(mockDio);
+    client = CantiereWorklogApiClient(mockDio, currentUserId: () async => 'me');
   });
 
   group('startCantiere', () {
@@ -299,11 +299,53 @@ void main() {
   });
 
   group('getActive', () {
+    Map<String, dynamic> log(String user, {String? endTime}) => {
+      'id': 'log-$user',
+      'userId': user,
+      'cantiereId': 'cant-1',
+      'customerId': 'cust-1',
+      'workDate': '2026-06-23T00:00:00Z',
+      'startTime': '08:00:00',
+      'endTime': endTime,
+    };
+
+    void answer(List<Map<String, dynamic>> items) => when(
+      () => mockDio.get<Map<String, dynamic>>(
+        '/api/cantiereworklog',
+        queryParameters: any(named: 'queryParameters'),
+      ),
+    ).thenAnswer((_) async => _okResponse({'items': items}, '/api/cantiereworklog'));
+
+    test('asks nothing and throws while the user is not known', () async {
+      answer([log('me')]);
+      for (final id in [null, '']) {
+        final unknown = CantiereWorklogApiClient(mockDio, currentUserId: () async => id);
+        await expectLater(unknown.getActive(), throwsStateError);
+      }
+      verifyNever(
+        () => mockDio.get<Map<String, dynamic>>(
+          any(),
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      );
+    });
+
+    test('leaves out the logs of other people', () async {
+      answer([log('colleague'), log('ME')]);
+      expect((await client.getActive()).single.id, 'log-ME');
+    });
+
+    test('does not say "none open" when it was answered with other people', () async {
+      answer([log('colleague'), log('me', endTime: '17:00:00')]);
+      await expectLater(client.getActive(), throwsStateError);
+    });
+
     test('returns only logs with null endTime', () async {
       final paginatedResponse = {
         'items': [
           {
             'id': 'log-1',
+            'userId': 'me',
             'cantiereId': 'cant-1',
             'customerId': 'cust-1',
             'workDate': '2026-06-23T00:00:00Z',
@@ -312,6 +354,7 @@ void main() {
           },
           {
             'id': 'log-2',
+            'userId': 'me',
             'cantiereId': 'cant-2',
             'customerId': 'cust-2',
             'workDate': '2026-06-22T00:00:00Z',

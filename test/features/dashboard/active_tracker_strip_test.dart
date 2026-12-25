@@ -24,6 +24,8 @@ import 'package:tasktap_mobile/core/time/work_time.dart' show formatTimeSpan;
 import 'package:tasktap_mobile/core/time/business_time.dart';
 import 'package:tasktap_mobile/core/location/location_service.dart';
 import 'package:tasktap_mobile/core/router/app_router.dart';
+import 'package:tasktap_mobile/data/entitlements/entitlement_service.dart'
+    show internalUserIdPrefsKey;
 import 'package:tasktap_mobile/data/api/dio_client.dart';
 import 'package:tasktap_mobile/data/entitlements/entitlement_providers.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
@@ -112,7 +114,7 @@ void main() {
   late AppDatabase db;
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({internalUserIdPrefsKey: 'user-1'});
     db = AppDatabase(NativeDatabase.memory());
   });
 
@@ -370,6 +372,7 @@ void main() {
             'items': [
               {
                 'id': 'server-1',
+                'userId': 'user-1',
                 'cantiereId': 'c1',
                 'customerId': 'u1',
                 'workDate': day.toIso8601String(),

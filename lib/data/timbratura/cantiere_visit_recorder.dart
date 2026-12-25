@@ -338,7 +338,7 @@ class CantiereVisitRecorder {
       switch (open) {
         case SiteOpenVisit.theOne:
           asked = true;
-          final reply = await _sync.endVisit(
+          final clockDisagreement = await _sync.endVisit(
             visit!,
             EndCantiereRequest(
               description: request.description,
@@ -349,12 +349,9 @@ class CantiereVisitRecorder {
             ),
           );
           await _repo.markSynced([id]);
-          if (reply.closedAt case final closedAt?) {
-            return SiteVisitOutcome(SiteVisitDelivery.closedElsewhere, closedAt: closedAt);
-          }
           // Not for an earlier tap: the gap is then how long ago that was.
-          if (reply.clockDisagreement case final seconds? when recorded == null) {
-            _onClockDisagreement?.call(seconds);
+          if (clockDisagreement != null && recorded == null) {
+            _onClockDisagreement?.call(clockDisagreement);
           }
           return const SiteVisitOutcome(SiteVisitDelivery.sent);
         case SiteOpenVisit.none:

@@ -156,7 +156,7 @@ class _Draining extends _FakeRepo {
 // ── Fake API client ───────────────────────────────────────────────────────────
 
 class _FakeApiClient extends CantiereWorklogApiClient {
-  _FakeApiClient() : super(Dio());
+  _FakeApiClient() : super(Dio(), currentUserId: () async => 'me');
 
   final List<List<CantiereMobileSessionDto>> calls = [];
   bool shouldThrow = false;
@@ -171,6 +171,7 @@ class _FakeApiClient extends CantiereWorklogApiClient {
   List<CantiereWorkLogDto> active = [
     CantiereWorkLogDto(
       id: 'open',
+      userId: 'me',
       cantiereId: 'cant-1',
       customerId: 'u',
       workDate: DateTime.utc(2020),
@@ -702,6 +703,53 @@ void main() {
         expect(repo.markedSynced, isEmpty);
         expect(repo.syncErrors['id-close'], siteVisitUnknownMessage);
       });
+
+      /// Someone who can approve hours can be answered with everybody's visits. Closing one of a
+      /// colleague's under this user's name could create a paid visit nobody made.
+      for (final (who, user, asks) in [
+        ('a colleague, for an approver', 'me', 1),
+        ('anybody, with the user unknown', null, 0),
+      ]) {
+        test('an open visit of $who is never closed; the stop waits', () async {
+          final requests = <RequestOptions>[];
+          final dio = Dio()
+            ..interceptors.add(
+              InterceptorsWrapper(
+                onRequest: (options, handler) {
+                  requests.add(options);
+                  handler.resolve(
+                    Response<Map<String, dynamic>>(
+                      requestOptions: options,
+                      statusCode: 200,
+                      data: {
+                        'items': [
+                          {
+                            'id': 'theirs',
+                            'userId': 'colleague',
+                            'clientId': 'their-key',
+                            'cantiereId': 'cant-1',
+                            'customerId': 'cust-1',
+                            'workDate': '2026-06-23T00:00:00Z',
+                            'startTime': '08:00:00',
+                          },
+                        ],
+                      },
+                    ),
+                  );
+                },
+              ),
+            );
+          final repo = _FakeRepo([_cp('id-close', 'uscita', t2, cantiereId: 'cant-1')]);
+          await CantiereTimbraSyncService(
+            repo: repo,
+            apiClient: CantiereWorklogApiClient(dio, currentUserId: () async => user),
+          ).syncNow();
+
+          expect(requests.map((r) => r.method), List.filled(asks, 'GET'));
+          expect(repo.markedSynced, isEmpty);
+          expect(repo.syncErrors, isEmpty);
+        });
+      }
 
       test('nothing open on the server any more counts as delivered', () async {
         final api = _FakeApiClient()..active = [];

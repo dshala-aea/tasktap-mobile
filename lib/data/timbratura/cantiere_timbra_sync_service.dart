@@ -215,50 +215,27 @@ class CantiereTimbraSyncService {
   /// Ends [visit] (from [openVisitAt]) at [EndCantiereRequest.deviceUtc], by name: another visit
   /// opened or closed since the question was asked is not touched.
   ///
-  /// A visit with a key goes through the batch, as this phone's own do: it takes the time of the
-  /// tap apart from the time of sending, and answers with the end the visit has. Only one without
-  /// (a badge scan) needs `end`.
+  /// Always through `end`, never the batch: this phone did not open the visit, and the batch would
+  /// create a paid one for a key it does not find under this user. `end` creates nothing.
   ///
-  /// `closedAt` is the time ("HH:mm") the visit had already been closed at, if somebody was faster.
-  /// Throws [SiteVisitNotEnded] when the server does not have the visit.
-  Future<({int? clockDisagreement, String? closedAt})> endVisit(
-    CantiereWorkLogDto visit,
-    EndCantiereRequest request,
-  ) async {
+  /// Returns the clock disagreement the server reports, if any. Throws [SiteVisitNotEnded] when the
+  /// server does not have the visit.
+  Future<int?> endVisit(CantiereWorkLogDto visit, EndCantiereRequest request) async {
+    // Asked again: the account can change between the question and this.
+    if (!await _apiClient.isOwn(visit)) throw StateError('visita di un\'altra persona');
     final key = visit.clientId;
+    final hasKey = key != null && key.isNotEmpty;
     try {
-      if (key == null || key.isEmpty) {
-        final seconds = await _apiClient.endCantiere(
-          EndCantiereRequest(
-            workLogId: visit.id,
-            description: request.description,
-            departureLatitude: request.departureLatitude,
-            departureLongitude: request.departureLongitude,
-            safetyNotes: request.safetyNotes,
-            deviceUtc: request.deviceUtc,
-          ),
-        );
-        return (clockDisagreement: seconds, closedAt: null);
-      }
-      final end = request.deviceUtc!;
-      final results = await _apiClient.upsertSessions([
-        CantiereMobileSessionDto(
-          clientId: key,
-          cantiereId: visit.cantiereId,
-          customerId: visit.customerId,
-          startTime: visit.startedAt(_businessTime)!,
-          endTime: end,
+      return await _apiClient.endCantiere(
+        EndCantiereRequest(
+          clientId: hasKey ? key : null,
+          workLogId: hasKey ? null : visit.id,
           description: request.description,
           departureLatitude: request.departureLatitude,
           departureLongitude: request.departureLongitude,
           safetyNotes: request.safetyNotes,
-          deviceUtc: _clock().toUtc(),
+          deviceUtc: request.deviceUtc,
         ),
-      ]);
-      final result = results.where((r) => r.clientId == key).firstOrNull;
-      return (
-        clockDisagreement: result?.clockDisagreementSeconds,
-        closedAt: _otherEnd(end, result?.endTime),
       );
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) throw const SiteVisitNotEnded(siteVisitUnknownMessage);
@@ -500,8 +477,9 @@ class CantiereTimbraSyncService {
       Duration(seconds: 30 * (1 << (failures - 1).clamp(0, 6)));
 
   void _backOff(Object error, String what) {
-    // No signal says nothing about the server, and must not make the return of signal wait.
-    final offline = error is DioException && error.response == null;
+    // No signal, or the user's id not known yet, says nothing about the server, and must not make
+    // the return of either wait.
+    final offline = error is! DioException || error.response == null;
     _batchFailures = offline ? 1 : _batchFailures + 1;
     _batchRetryAt = _clock().add(_backoffAfter(_batchFailures));
     debugPrint(
@@ -666,10 +644,11 @@ class CantiereTimbraSyncService {
     try {
       final (open, visit) = await openVisitAt(close.eventTime);
       if (open == SiteOpenVisit.unclear) throw const SiteVisitNotEnded(siteStopForOfficeMessage);
-      final closedAt = open == SiteOpenVisit.theOne
-          ? (await endVisit(visit!, _endRequestFor(close))).closedAt
-          : serverEnd;
-      if (closedAt != null) _closedElsewhere[close.id] = closedAt;
+      if (open == SiteOpenVisit.theOne) {
+        await endVisit(visit!, _endRequestFor(close));
+      } else {
+        _closedElsewhere[close.id] = serverEnd;
+      }
     } on SiteVisitNotEnded catch (e) {
       await _repo.markSyncError(close.id, e.message);
       return _Push.ok;
@@ -758,12 +737,9 @@ class CantiereTimbraSyncService {
         throw const SiteVisitNotEnded(siteStopForOfficeMessage);
       }
       asked = true;
-      // The clock disagreement in the reply is not passed on: from `end`, for a queued close, it is
-      // how long the close waited, not how wrong the phone's clock is.
-      if (open == SiteOpenVisit.theOne) {
-        final closedAt = (await endVisit(visit!, _endRequestFor(close))).closedAt;
-        if (closedAt != null) _closedElsewhere[close.id] = closedAt;
-      }
+      // The clock disagreement in the reply is not passed on: for a queued close it is how long the
+      // close waited, not how wrong the phone's clock is.
+      if (open == SiteOpenVisit.theOne) await endVisit(visit!, _endRequestFor(close));
     } on SiteVisitNotEnded catch (e) {
       await _repo.markSyncError(close.id, e.message);
       return _Push.ok;

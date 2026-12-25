@@ -17,7 +17,7 @@ import 'package:tasktap_mobile/features/cantiere/cantiere_close_sheet.dart';
 // ── Fakes ─────────────────────────────────────────────────────────────────────
 
 class _FakeApiClient extends CantiereWorklogApiClient {
-  _FakeApiClient({this.endShouldThrow = false}) : super(Dio());
+  _FakeApiClient({this.endShouldThrow = false}) : super(Dio(), currentUserId: () async => 'me');
 
   final bool endShouldThrow;
 
@@ -41,6 +41,7 @@ class _FakeApiClient extends CantiereWorklogApiClient {
     return [
       CantiereWorkLogDto(
         id: 'open',
+        userId: 'me',
         cantiereId: 'cant-1',
         customerId: 'cust-1',
         workDate: DateTime.utc(2020),
