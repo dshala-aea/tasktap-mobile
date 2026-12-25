@@ -72,13 +72,14 @@ class UnsentWorkFlusher {
   /// with nothing the technician can do about it.
   final TicketTimerSyncService ticketTimerSync;
 
-  Future<void> flush() async {
+  /// [includeSite] false is for a caller that has just run the site queue itself.
+  Future<void> flush({bool includeSite = true}) async {
     await Future.wait([
       _swallow(submissionQueue.processAll(force: true)),
       _swallow(ticketCreationQueue.processAll()),
       _swallow(ticketAttachmentQueue.processAll()),
       _swallow(timbraSync.syncNow(manual: true)),
-      _swallow(cantiereSync.syncNow()),
+      if (includeSite) _swallow(cantiereSync.syncNow()),
       // `manual` for the same reason timbra takes it: this is a user-initiated attempt, so it
       // clears the in-memory backoff and releases rows a permanent refusal was holding back.
       _swallow(ticketTimerSync.syncNow(manual: true)),

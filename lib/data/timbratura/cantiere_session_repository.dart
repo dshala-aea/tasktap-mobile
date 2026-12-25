@@ -295,9 +295,10 @@ class CantiereSessionRepository implements ICantiereSessionRepository {
 
   @override
   Future<void> markSyncError(String id, String? message) async {
-    await (_db.update(
-      _db.cantierePunches,
-    )..where((t) => t.id.equals(id))).write(CantierePunchesCompanion(syncError: Value(message)));
+    // Never onto a row the server already has: it would show as refused and never be cleared.
+    await (_db.update(_db.cantierePunches)
+          ..where((t) => t.id.equals(id) & t.isPendingSync.equals(true)))
+        .write(CantierePunchesCompanion(syncError: Value(message)));
   }
 
   @override

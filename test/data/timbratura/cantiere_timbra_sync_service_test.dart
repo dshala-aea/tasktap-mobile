@@ -2,7 +2,11 @@
 //
 // Uses fakes for ICantiereSessionRepository and CantiereWorklogApiClient. No network calls.
 
+import 'dart:async';
+
 import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_session_assembler.dart';
@@ -113,6 +117,17 @@ class _FakeRepo implements ICantiereSessionRepository {
   Future<void> clearToday() async {}
 }
 
+/// [_FakeRepo] with synced rows leaving the queue, as they do in the real repository.
+class _Draining extends _FakeRepo {
+  _Draining(_FakeRepo source) : super(source.events);
+
+  @override
+  Future<void> markSynced(List<String> ids) async {
+    await super.markSynced(ids);
+    events.removeWhere((e) => ids.contains(e.id));
+  }
+}
+
 // ── Fake API client ───────────────────────────────────────────────────────────
 
 class _FakeApiClient extends CantiereWorklogApiClient {
@@ -125,6 +140,13 @@ class _FakeApiClient extends CantiereWorklogApiClient {
   /// never appear here: those belong to the batch.
   final List<EndCantiereRequest> endedCalls = [];
   Object? endErrorToThrow;
+  Completer<void>? endGate;
+
+  /// What reached the server, in order.
+  final List<String> ops = [];
+
+  /// A customer whose sessions the server refuses.
+  String? refuseCustomer;
 
   /// When set, [upsertSessions] throws exactly this instead of [shouldThrow]'s generic exception —
   /// for the classification tests, which need a real server answer.
@@ -136,6 +158,8 @@ class _FakeApiClient extends CantiereWorklogApiClient {
   @override
   Future<int?> endCantiere([EndCantiereRequest? request]) async {
     if (endErrorToThrow != null) throw endErrorToThrow!;
+    await endGate?.future;
+    ops.add('end');
     endedCalls.add(request ?? const EndCantiereRequest());
     return null;
   }
@@ -146,7 +170,9 @@ class _FakeApiClient extends CantiereWorklogApiClient {
   ) async {
     if (errorToThrow != null) throw errorToThrow!;
     if (shouldThrow) throw Exception('Network error');
+    if (sessions.any((s) => s.customerId == refuseCustomer)) throw _serverRefusal(409);
     calls.add(List.of(sessions));
+    ops.add('upsert ${sessions.map((s) => s.clientId).join(',')}');
     return sessions
         .map(
           (s) => CantiereMobileSessionResult(
@@ -200,6 +226,221 @@ CantierePunche _cp(
 );
 
 void main() {
+  group('manual retry and overlapping runs', () {
+    final t = DateTime.now().toUtc().subtract(const Duration(minutes: 30));
+    DateTime at(int minutes) => t.add(Duration(minutes: minutes));
+
+    CantierePunche held(CantierePunche e) => e.copyWith(syncError: const Value('rifiutata'));
+
+    test('a refused clock-out with no clock-in is never released or sent', () async {
+      // Sent without a time or an id, it would close whatever visit is open now.
+      final repo = _FakeRepo([held(_cp('out', 'uscita', at(0)))]);
+      final api = _FakeApiClient();
+      final service = CantiereTimbraSyncService(repo: repo, apiClient: api);
+
+      await service.syncNow(manual: true);
+      await service.syncNow();
+
+      expect(api.endedCalls, isEmpty);
+      expect(repo.events.single.syncError, 'rifiutata');
+      expect((await service.heldForOffice()).map((e) => e.id), ['out']);
+    });
+
+    DioException noSignal() => DioException(
+      requestOptions: RequestOptions(path: '/api/cantiereworklog/end'),
+      type: DioExceptionType.connectionError,
+    );
+
+    var now = DateTime.now();
+    CantiereTimbraSyncService clocked(ICantiereSessionRepository repo, _FakeApiClient api) =>
+        CantiereTimbraSyncService(repo: repo, apiClient: api, clock: () => now);
+
+    test('after a manual retry offline, the next automatic sync still sends a close', () async {
+      final repo = _FakeRepo([_cp('out', 'uscita', at(0))]);
+      final api = _FakeApiClient()..endErrorToThrow = noSignal();
+      final service = clocked(repo, api);
+      await service.syncNow();
+
+      await service.syncNow(manual: true);
+      expect(repo.events.single.syncError, isNull);
+
+      api.endErrorToThrow = null;
+      now = now.add(const Duration(hours: 1));
+      await service.syncNow();
+
+      expect(api.endedCalls, hasLength(1));
+      expect(repo.markedSynced, ['out']);
+    });
+
+    test('while a close waits, a manual retry leaves the whole site queue alone', () async {
+      // Anything sent now could open a visit that the old close would then end.
+      final repo = _FakeRepo([_cp('lone', 'uscita', at(0))]);
+      final api = _FakeApiClient()..endErrorToThrow = noSignal();
+      final service = clocked(_Draining(repo), api);
+      await service.syncNow();
+      repo.events.add(_cp('in', 'ingresso', at(5), cantiereId: 'c', customerId: 'u'));
+
+      api.endErrorToThrow = null;
+      await service.syncNow(manual: true);
+      await service.syncNow(manual: true);
+      expect(api.ops, isEmpty);
+      expect(repo.syncErrors, isEmpty);
+
+      now = now.add(const Duration(hours: 1));
+      await service.syncNow();
+
+      expect(api.ops, ['end', 'upsert in']);
+    });
+
+    // Two business days; the server refuses the older one.
+    List<CantierePunche> twoDays() => [
+      _cp('in1', 'ingresso', at(-3000), cantiereId: 'c', customerId: 'bad'),
+      _cp('out1', 'uscita', at(-2990)),
+      _cp('in2', 'ingresso', at(0), cantiereId: 'c', customerId: 'u'),
+    ];
+
+    test('in a manual retry a refused day does not stop the later ones', () async {
+      final repo = _FakeRepo(twoDays());
+      final api = _FakeApiClient()..refuseCustomer = 'bad';
+
+      await clocked(repo, api).syncNow(manual: true);
+
+      expect(api.ops, ['upsert in2']);
+      expect(repo.syncErrors.keys, ['in1', 'out1']);
+    });
+
+    test('an automatic run still stops at a refused day', () async {
+      final api = _FakeApiClient()..refuseCustomer = 'bad';
+
+      await clocked(_FakeRepo(twoDays()), api).syncNow();
+
+      expect(api.ops, isEmpty);
+    });
+
+    test('a later day waits if the refused one still has a close to send', () async {
+      // The first close is refused; the second would go later and end the newer visit.
+      final repo = _FakeRepo([
+        _cp('a', 'uscita', at(-3000)),
+        _cp('b', 'uscita', at(-2990)),
+        _cp('in2', 'ingresso', at(0), cantiereId: 'c', customerId: 'u'),
+      ]);
+      final api = _FakeApiClient()..endErrorToThrow = _serverRefusal(409);
+
+      await clocked(repo, api).syncNow(manual: true);
+
+      expect(api.ops, isEmpty);
+    });
+
+    test('a refused lone close does not stop the later days of a manual retry', () async {
+      final repo = _FakeRepo([
+        _cp('a', 'uscita', at(-3000)),
+        _cp('in2', 'ingresso', at(0), cantiereId: 'c', customerId: 'u'),
+      ]);
+      final api = _FakeApiClient()..endErrorToThrow = _serverRefusal(409);
+
+      await clocked(repo, api).syncNow(manual: true);
+
+      expect(api.ops, ['upsert in2']);
+    });
+
+    test('one never held is still sent by a manual retry', () async {
+      final repo = _FakeRepo([_cp('out', 'uscita', at(0))]);
+      final api = _FakeApiClient();
+
+      await CantiereTimbraSyncService(repo: repo, apiClient: api).syncNow(manual: true);
+
+      expect(api.endedCalls, hasLength(1));
+    });
+
+    test('it does not hold back a later visit of the same day', () async {
+      final repo = _FakeRepo([
+        held(_cp('out', 'uscita', at(0))),
+        _cp('in2', 'ingresso', at(5), cantiereId: 'c', customerId: 'u'),
+        _cp('out2', 'uscita', at(10)),
+      ]);
+      final api = _FakeApiClient();
+
+      await CantiereTimbraSyncService(repo: repo, apiClient: api).syncNow(manual: true);
+
+      expect(api.endedCalls, isEmpty);
+      expect(api.calls.single.single.clientId, 'in2');
+      expect(repo.markedSynced, ['in2', 'out2']);
+    });
+
+    test('a refused visit that has its clock-in is still released', () async {
+      final repo = _FakeRepo([
+        held(_cp('in', 'ingresso', at(0), cantiereId: 'c', customerId: 'u')),
+        held(_cp('out', 'uscita', at(5))),
+      ]);
+      final api = _FakeApiClient();
+
+      await CantiereTimbraSyncService(repo: repo, apiClient: api).syncNow(manual: true);
+
+      expect(repo.markedSynced, ['in', 'out']);
+    });
+
+    test('a second call while sending waits for the run, and closes only once', () async {
+      final repo = _FakeRepo([_cp('out', 'uscita', at(0))]);
+      final api = _FakeApiClient()..endGate = Completer<void>();
+      final service = CantiereTimbraSyncService(repo: _Draining(repo), apiClient: api);
+
+      final first = service.syncNow();
+      await pumpEventQueue();
+      var secondDone = false;
+      final second = service.syncNow(manual: true).then((_) => secondDone = true);
+      await pumpEventQueue();
+      expect(secondDone, isFalse);
+
+      api.endGate!.complete();
+      await Future.wait([first, second]);
+      expect(api.endedCalls, hasLength(1));
+    });
+
+    test('a manual request made during an automatic run is not lost', () async {
+      final repo = _FakeRepo([
+        _cp('out', 'uscita', at(0)),
+        held(_cp('in', 'ingresso', at(5), cantiereId: 'c', customerId: 'u')),
+        held(_cp('out2', 'uscita', at(10))),
+      ]);
+      final api = _FakeApiClient()..endGate = Completer<void>();
+      final service = CantiereTimbraSyncService(repo: _Draining(repo), apiClient: api);
+
+      final automatic = service.syncNow();
+      await pumpEventQueue();
+      final manual = service.syncNow(manual: true);
+      api.endGate!.complete();
+      await Future.wait([automatic, manual]);
+
+      expect(api.calls.single.single.clientId, 'in');
+    });
+
+    test('a refused batch does not mark the clock-out already delivered before it', () async {
+      final repo = _FakeRepo([
+        _cp('out', 'uscita', at(0)),
+        _cp('in', 'ingresso', at(5), cantiereId: 'c', customerId: 'u'),
+      ]);
+      final api = _FakeApiClient()..errorToThrow = _serverRefusal(409);
+
+      await CantiereTimbraSyncService(repo: repo, apiClient: api).syncNow();
+
+      expect(repo.markedSynced, ['out']);
+      expect(repo.syncErrors.keys, ['in']);
+    });
+
+    test('the real repository keeps a sync error off a row the server already has', () async {
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repo = CantiereSessionRepository(db);
+      await repo.addEvent(id: 'out', eventTime: at(0), eventType: 'uscita');
+      await repo.markSynced(['out']);
+
+      await repo.markSyncError('out', 'rifiutata');
+
+      expect((await db.select(db.cantierePunches).get()).single.syncError, isNull);
+    });
+  });
+
   group('CantiereTimbraSyncService.syncNow', () {
     test('no events → no API call', () async {
       final repo = _FakeRepo([]);

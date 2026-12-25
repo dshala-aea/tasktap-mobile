@@ -12,6 +12,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../data/auth/auth_reconnect_watcher.dart';
 import '../../../core/navigation/module_tabs.dart';
+import '../../../core/router/app_router.dart' show AppRoutes;
 import '../../../data/entitlements/entitlement_providers.dart';
 import '../../../data/entitlements/entitlement_repository.dart';
 import '../../../data/realtime/realtime_connection.dart';
@@ -230,6 +231,12 @@ class _HomeShellState extends ConsumerState<HomeShell>
     }
   }
 
+  void _openSyncQueue() {
+    final router = GoRouter.of(context);
+    if (router.state.uri.path == AppRoutes.altroCodaSync) return;
+    router.push(AppRoutes.altroCodaSync);
+  }
+
   void _onDestinationSelected(int index) {
     widget.navigationShell.goBranch(
       index,
@@ -308,37 +315,39 @@ class _HomeShellState extends ConsumerState<HomeShell>
     // the screen regardless — that slot only ever puts a widget along the bottom edge. Laying it
     // out beside the content in a `Row` instead is the minimal restructuring that actually lets it
     // sit at the side.
+    // In the layout, not over it: the banner is tappable and must not cover a header. The tree
+    // keeps the same shape whether or not it shows, so the tabs keep their state.
+    final bannerShown = offlineSyncBannerState(ref) != null;
+    final body = Column(
+      children: [
+        OfflineSyncBanner(onTap: _openSyncQueue),
+        Expanded(
+          // A context below the Scaffold: the outer one would hand the tabs back the nav bar's
+          // and keyboard's space that the Scaffold has already dealt with.
+          child: Builder(
+            builder: (context) => MediaQuery.removePadding(
+              context: context,
+              removeTop: bannerShown,
+              child: content,
+            ),
+          ),
+        ),
+      ],
+    );
+
     if (MediaQuery.sizeOf(context).width >= AppBottomNav.wideBreakpoint) {
       return Scaffold(
         body: Row(
           children: [
             nav,
-            Expanded(
-              child: Stack(
-                children: [
-                  content,
-                  const Align(
-                    alignment: Alignment.topCenter,
-                    child: OfflineSyncBanner(),
-                  ),
-                ],
-              ),
-            ),
+            Expanded(child: body),
           ],
         ),
       );
     }
 
     return Scaffold(
-      body: Stack(
-        children: [
-          content,
-          const Align(
-            alignment: Alignment.topCenter,
-            child: OfflineSyncBanner(),
-          ),
-        ],
-      ),
+      body: body,
       // Extend body behind the floating pill so the hero/content scrolls under it.
       extendBody: true,
       bottomNavigationBar: nav,

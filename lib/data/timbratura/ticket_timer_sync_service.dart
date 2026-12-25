@@ -100,24 +100,33 @@ class TicketTimerSyncService {
 
   /// Pushes every session this device still owes the server.
   ///
-  /// [manual] (a user-initiated sync) clears the backoff and releases rows held by a permanent
-  /// refusal, so they are tried again.
+  /// [manual] (a user-initiated sync) clears the backoff and tries the rows held by a permanent
+  /// refusal again, each on its own: a batch is refused whole, so one of them sent with healthy
+  /// sessions would get those refused too. A row keeps its error until the server takes it.
   Future<void> syncNow({bool manual = false}) async {
     if (manual) {
       _batchFailures = 0;
       _batchRetryAt = null;
       _updateLatch.release();
-      await _clearSyncErrors();
     } else if (_updateLatch.blocked) {
       return;
     }
     if (_batchHeld()) return;
 
-    final rows = (await _repo.pending())
-        .where((r) => r.syncError == null)
-        .toList();
-    if (rows.isEmpty) return;
+    final pending = await _repo.pending();
+    final healthy = pending.where((r) => r.syncError == null).toList();
+    if (healthy.isNotEmpty && !await _send(healthy)) return;
+    if (!manual) return;
+    for (final held in pending.where((r) => r.syncError != null)) {
+      // Read again: the earlier requests take time, and this timer may have been stopped or sent.
+      final row = (await _repo.pending()).where((r) => r.id == held.id).toList();
+      if (row.isNotEmpty && !await _send(row)) return;
+    }
+  }
 
+  /// Sends [rows] in one request. False when the run must stop: the server gave no answer about
+  /// them, so it would give none about the rest either.
+  Future<bool> _send(List<TicketTimer> rows) async {
     // One reading for the whole batch: this is the moment the request leaves the phone, which is
     // the only thing the server can honestly compare with its own receipt. Stamping each row with
     // its tap time would measure how long the queue sat, not how far the clock was off (O-10 §2).
@@ -135,12 +144,13 @@ class TicketTimerSyncService {
         if (seconds != null)
           _onClockDisagreement?.call(result.ticketId, seconds);
       }
+      return true;
     } catch (e) {
       // Before the permanent branch, and without touching the backoff counters.
-      if (_updateLatch.trip(e)) return;
+      if (_updateLatch.trip(e)) return false;
       if (_isPermanent(e)) {
         await _handleRefusedBatch(rows, e);
-        return;
+        return true;
       }
       _batchFailures++;
       final backoff = Duration(
@@ -151,6 +161,7 @@ class TicketTimerSyncService {
         'TicketTimerSyncService: transient failure (${_describe(e)}); '
         '${rows.length} pending session(s) held, attempt $_batchFailures/$_maxBatchAttempts',
       );
+      return false;
     }
   }
 
@@ -211,12 +222,6 @@ class TicketTimerSyncService {
       'TicketTimerSyncService: batch refused (${_describe(error)}); marked '
       '${rows.length} session(s) with a sync error',
     );
-  }
-
-  Future<void> _clearSyncErrors() async {
-    for (final row in await _repo.pending()) {
-      if (row.syncError != null) await _repo.markSyncError(row.id, null);
-    }
   }
 
   static String _describe(Object e) => e is DioException
