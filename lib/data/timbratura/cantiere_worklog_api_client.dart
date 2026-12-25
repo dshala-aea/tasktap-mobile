@@ -533,7 +533,7 @@ class CantiereWorklogApiClient {
         'pageSize': 20,
         'page': 1,
         'sort': '-createdAt',
-        if (userId != null) 'userId': userId,
+        'userId': ?userId,
       },
     );
 
