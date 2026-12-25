@@ -46,6 +46,15 @@ class _FakeRepo implements ICantiereSessionRepository {
     String? equipmentUsed,
     int? teamSize,
     String? weatherConditions,
+    String? workLogId,
+  }) async {}
+
+  @override
+  Future<void> amendStop(
+    String id, {
+    String? workLogId,
+    String? description,
+    String? safetyNotes,
   }) async {}
 
   @override

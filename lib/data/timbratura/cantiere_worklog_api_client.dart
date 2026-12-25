@@ -152,7 +152,8 @@ class CantiereMobileSessionResult {
   final String clientId;
   final String cantiereWorkLogId;
 
-  /// The visit's start day plus a Rome wall-clock time, with no zone: not instants. [endTime]
+  /// The visit's start day plus a Rome wall-clock time: not instants, although the server writes
+  /// some with a "Z" (it does so for every date it reads back from its database). [endTime]
   /// keeps the START day even when the visit ended after midnight, so only its time of day means
   /// anything.
   final DateTime startTime;
@@ -246,7 +247,6 @@ class StartCantiereRequest {
 /// Mirrors EndCantiereWorkLogRequest (backend — all fields optional).
 class EndCantiereRequest {
   const EndCantiereRequest({
-    this.clientId,
     this.workLogId,
     this.description,
     this.departureLatitude,
@@ -255,11 +255,9 @@ class EndCantiereRequest {
     this.deviceUtc,
   });
 
-  /// The visit to end, by its key ([CantiereWorkLogDto.clientId]) or its id
-  /// ([CantiereWorkLogDto.id]). The server then ends that one and no other: 200 also when it was
-  /// already closed, 404 when this user has no such visit, and nothing is closed or created.
-  /// With neither, the server ends whatever is open.
-  final String? clientId;
+  /// The visit to end ([CantiereWorkLogDto.id]). The server then ends that one and no other: 200
+  /// also when it was already closed, 404 when this user has no such visit, and nothing is closed
+  /// or created. Without it, the server ends whatever is open.
   final String? workLogId;
   final String? description;
   final double? departureLatitude;
@@ -273,7 +271,6 @@ class EndCantiereRequest {
   final DateTime? deviceUtc;
 
   Map<String, dynamic> toJson() => {
-    'clientId': ?clientId,
     'workLogId': ?workLogId,
     'description': ?CantiereTextMax.clip(description, CantiereTextMax.description),
     if (departureLatitude != null) 'departureLatitude': departureLatitude,

@@ -1181,12 +1181,18 @@ class WorkSessions extends Table {
 /// event_type values:
 ///   'ingresso' — arrive at site (opens an interval)
 ///   'uscita'   — leave site (closes the open interval)
+///   'uscita_visita' — end a visit this device did not open, by [workLogId]. Pairs with nothing:
+///                it leaves alone any interval this device has open.
 class CantierePunches extends Table {
   TextColumn get id => text()();
   DateTimeColumn get eventTime => dateTime()();
 
-  /// One of: ingresso | uscita
+  /// One of: ingresso | uscita | uscita_visita
   TextColumn get eventType => text()();
+
+  /// The server's id of the visit a clock-out ends, when that is not this device's own open
+  /// interval. Sent as the name of the visit, so the close can be repeated and never hits another.
+  TextColumn get workLogId => text().nullable()();
 
   /// Site context — set on 'ingresso', null on 'uscita' (inherited from the
   /// paired opener by the assembler).
@@ -1902,7 +1908,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 67;
+  int get schemaVersion => 68;
 
   @override
   MigrationStrategy get migration {
@@ -2782,6 +2788,16 @@ class AppDatabase extends _$AppDatabase {
           // Additive tables only; `IF NOT EXISTS` keeps rewind fixtures safe.
           await m.createTable(pendingDdtUploads);
           await m.createTable(pendingDdtFiles);
+        }
+        if (from < 68) {
+          // The visit a site clock-out ends, by the server's id. Rows queued before this have none
+          // and are matched to the open visit by site and time.
+          //
+          // Guarded like 59-65: the older-schema fixtures rewind `user_version` on the CURRENT
+          // schema, which already declares the column.
+          if (!await _columnExists(m.database, 'cantiere_punches', 'work_log_id')) {
+            await m.addColumn(cantierePunches, cantierePunches.workLogId);
+          }
         }
       },
     );

@@ -56,6 +56,12 @@ class _SlowLocationService extends ILocationService {
   }
 }
 
+/// The permission dialog is left unanswered.
+class _SilentLocationService extends ILocationService {
+  @override
+  Future<GpsCoords?> getCurrentPosition() => Completer<GpsCoords?>().future;
+}
+
 /// Fake CantiereWorklogApiClient — no network calls.
 class _FakeApiClient extends CantiereWorklogApiClient {
   _FakeApiClient({
@@ -2217,6 +2223,34 @@ void main() {
       expect(container.read(cantiereActiveSessionProvider)?.cantiereId, 'cant-1');
     });
 
+    test('a visit opened elsewhere carries its server id, and a waiting stop hides it', () async {
+      final container = ProviderContainer(
+        retry: (_, _) => null,
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          activeCantiereLogProvider.overrideWith(() => _FakeActiveNotifier(_activeLog())),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(cantiereActiveSessionProvider, (_, _) {});
+      await container.read(activeCantiereLogProvider.future);
+      await container.read(cantiereLatestPunchProvider.future);
+      expect(container.read(cantiereActiveSessionProvider)?.workLogId, 'log-1');
+
+      await db
+          .into(db.cantierePunches)
+          .insert(
+            CantierePunchesCompanion.insert(
+              id: 'out',
+              eventTime: DateTime.utc(2026, 6, 23, 15),
+              eventType: siteStopEvent,
+              workLogId: const drift.Value('log-1'),
+            ),
+          );
+      await pumpEventQueue();
+      expect(container.read(cantiereActiveSessionProvider), isNull);
+    });
+
     test(
       'a check-in left open overnight is still the active session',
       () async {
@@ -2302,6 +2336,30 @@ void main() {
         await _teardown(tester);
       });
     }
+
+    testWidgets('a position that never comes does not leave the screen waiting', (tester) async {
+      await seedCantiere();
+      await tester.pumpWidget(
+        _buildScreen(
+          db: db,
+          apiClient: _FakeApiClient(),
+          cantiereId: 'cant-1',
+          locationService: _SilentLocationService(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(find.text('Inizia timbratura'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('Ingresso cantiere registrato senza posizione GPS.'), findsOneWidget);
+      expect(find.text('TIMBRATURA ATTIVA'), findsOneWidget);
+      await _teardown(tester);
+    });
 
     testWidgets('an online clock-in is kept on the phone under the id the server was given', (
       tester,

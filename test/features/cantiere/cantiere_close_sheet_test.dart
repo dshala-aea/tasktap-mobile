@@ -127,6 +127,7 @@ void main() {
                     cantiereId: 'cant-1',
                     cantiereName: 'Cantiere Via Roma',
                     startTime: DateTime.now().toUtc().subtract(const Duration(hours: 1)),
+                    workLogId: 'theirs',
                   ),
                   child: const Text('apri'),
                 ),
@@ -144,8 +145,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
       }
 
+      final row = (await db.select(db.cantierePunches).get()).single;
+      expect(row.workLogId, 'theirs');
       final recorded = offline
-          ? (await db.select(db.cantierePunches).get()).single.eventTime.toUtc()
+          ? row.eventTime.toUtc()
           : api.endRequests.single!.deviceUtc!;
       expect(gps.answeredAt.difference(recorded).inMilliseconds, greaterThanOrEqualTo(1000));
 

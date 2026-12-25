@@ -38,12 +38,21 @@ class _FakeRepo implements ICantiereSessionRepository {
     String? equipmentUsed,
     int? teamSize,
     String? weatherConditions,
+    String? workLogId,
   }) async {
     addedEventTypes.add(eventType);
     events.add(
       CantierePunche(id: id, eventTime: eventTime, eventType: eventType, isPendingSync: true),
     );
   }
+
+  @override
+  Future<void> amendStop(
+    String id, {
+    String? workLogId,
+    String? description,
+    String? safetyNotes,
+  }) async {}
 
   @override
   Stream<List<CantierePunche>> watchTodayEvents() => Stream.value(events);
@@ -379,6 +388,28 @@ void main() {
       final repo = _FakeRepo([_cp('open-1', 'ingresso', t1, cantiereId: 'cant-1')]);
       final api = _FakeApiClient()..activeToReturn = [_activeLog(clientId: 'other')];
       await CantiereWorkLogReconciler(repo: repo, apiClient: api).reconcile();
+
+      expect(repo.orphanedIds, contains('open-1'));
+    });
+
+    test('a waiting stop of a visit opened elsewhere does not hold the correction back', () async {
+      final repo = _FakeRepo([
+        CantierePunche(
+          id: 'open-1',
+          eventTime: DateTime.utc(2026, 8, 24, 8),
+          eventType: 'ingresso',
+          cantiereId: 'cant-1',
+          isPendingSync: false,
+        ),
+        CantierePunche(
+          id: 'stop',
+          eventTime: DateTime.utc(2026, 8, 24, 9),
+          eventType: siteStopEvent,
+          workLogId: 'theirs',
+          isPendingSync: true,
+        ),
+      ]);
+      await CantiereWorkLogReconciler(repo: repo, apiClient: _FakeApiClient()).reconcile();
 
       expect(repo.orphanedIds, contains('open-1'));
     });

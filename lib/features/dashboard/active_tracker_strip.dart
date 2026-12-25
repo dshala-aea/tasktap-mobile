@@ -112,7 +112,6 @@ class _TrackerRowState extends ConsumerState<_TrackerRow> {
         message: switch (e) {
           TicketWorkflowFailure() => e.message,
           OfflineRemoteShiftException() => e.message,
-          SiteVisitNotEnded() => e.message,
           _ => 'Operazione non riuscita.',
         },
         tone: ToastTone.error,
@@ -144,7 +143,12 @@ class _TrackerRowState extends ConsumerState<_TrackerRow> {
           // of the tap, before anything is sent.
           final outcome = await ref
               .read(cantiereVisitRecorderProvider)
-              .stop(tappedAt: tappedAt, visitStart: t.startedAtUtc, cantiereId: t.entityId);
+              .stop(
+                tappedAt: tappedAt,
+                visitStart: t.startedAtUtc,
+                cantiereId: t.entityId,
+                workLogId: t.onThisPhone ? null : t.id,
+              );
           if (outcome.delivery != SiteVisitDelivery.sent && mounted) {
             showAppToast(
               context,

@@ -45,10 +45,14 @@ class ChiudiTurnoScreen extends ConsumerStatefulWidget {
     required this.cantiereId,
     this.ticketId,
     required this.startTime,
+    this.workLogId,
   });
 
   final String cantiereId;
   final String? ticketId;
+
+  /// The server's id of the visit; null for one this phone opened.
+  final String? workLogId;
 
   /// When the active session started — for the elapsed-time summary. Handed down by the caller
   /// (the active session it already knows about) rather than re-derived here.
@@ -112,6 +116,7 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
         tappedAt: tappedAt,
         visitStart: widget.startTime,
         cantiereId: widget.cantiereId,
+        workLogId: widget.workLogId,
         description: description,
         safetyNotes: safetyNotes,
         position: located.position,
@@ -120,8 +125,6 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
       return;
     } on DioException catch (e) {
       error = cantiereNetworkErrorMessage(e, closing: true);
-    } on SiteVisitNotEnded catch (e) {
-      error = e.message;
     } catch (_) {
       error = 'Errore imprevisto. Riprova.';
     }

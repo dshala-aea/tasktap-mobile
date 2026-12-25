@@ -30,6 +30,7 @@ Future<void> showCantiereCloseSheet(
   required String cantiereId,
   required String cantiereName,
   required DateTime startTime,
+  String? workLogId,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -40,6 +41,7 @@ Future<void> showCantiereCloseSheet(
       cantiereId: cantiereId,
       cantiereName: cantiereName,
       startTime: startTime,
+      workLogId: workLogId,
     ),
   );
 }
@@ -50,11 +52,15 @@ class CantiereCloseSheet extends ConsumerStatefulWidget {
     required this.cantiereId,
     required this.cantiereName,
     required this.startTime,
+    this.workLogId,
   });
 
   final String cantiereId;
   final String cantiereName;
   final DateTime startTime;
+
+  /// The server's id of the visit; null for one this phone opened.
+  final String? workLogId;
 
   @override
   ConsumerState<CantiereCloseSheet> createState() => _CantiereCloseSheetState();
@@ -106,6 +112,7 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
         tappedAt: tappedAt,
         visitStart: widget.startTime,
         cantiereId: widget.cantiereId,
+        workLogId: widget.workLogId,
         description: description,
         safetyNotes: safetyNotes,
         position: located.position,
@@ -114,8 +121,6 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
       return;
     } on DioException catch (e) {
       error = cantiereNetworkErrorMessage(e, closing: true);
-    } on SiteVisitNotEnded catch (e) {
-      error = e.message;
     } catch (_) {
       error = 'Errore imprevisto. Riprova.';
     }

@@ -51,7 +51,7 @@ import '../../data/local/app_database.dart';
 import '../../data/sync/connectivity_provider.dart';
 import '../../data/sync/sync_service.dart';
 import '../../data/timbratura/cantiere_session_repository.dart'
-    show cantiereReconciledOrphanMarker;
+    show siteStopCovers, cantiereReconciledOrphanMarker;
 import '../../data/timbratura/cantiere_timbra_sync_service.dart';
 import '../../data/timbratura/cantiere_visit_recorder.dart';
 import '../../data/timbratura/cantiere_worklog_api_client.dart';
@@ -356,10 +356,14 @@ class CantiereActiveSession {
     required this.startTime,
     this.pendingSync = false,
     this.visitId,
+    this.workLogId,
   });
 
   /// The local opener's id; null for a visit only the server knows about.
   final String? visitId;
+
+  /// The server's id of such a visit; null for one this phone opened.
+  final String? workLogId;
 
   final String cantiereId;
   final String? customerId;
@@ -428,11 +432,23 @@ final cantiereActiveSessionProvider = Provider.autoDispose<CantiereActiveSession
       !start.isAfter(latest.eventTime)) {
     return null;
   }
+  final stops = ref.watch(unsentSiteStopsProvider).value ?? const <CantierePunche>[];
+  if (stops.any(
+    (stop) => siteStopCovers(
+      stop,
+      workLogId: serverLog.id,
+      cantiereId: serverLog.cantiereId,
+      start: start,
+    ),
+  )) {
+    return null;
+  }
   return CantiereActiveSession(
     cantiereId: serverLog.cantiereId,
     customerId: serverLog.customerId,
     ticketId: serverLog.ticketId,
     startTime: start,
+    workLogId: serverLog.id,
   );
 });
 
@@ -1007,6 +1023,7 @@ class _CantiereTimbraScreenState extends ConsumerState<CantiereTimbraScreen> {
           cantiereId: active.cantiereId,
           ticketId: ticketId,
           startTime: active.startTime,
+          workLogId: active.workLogId,
         ),
       ),
     );
@@ -1036,6 +1053,7 @@ Future<void> requestGpsPermission(WidgetRef ref) async {
 /// [ref] at once, so it goes on if the screen is left.
 ///
 /// `fix` is what the phone found; `position` is that, or null when the tenant has GPS turned off.
+/// Both are null after 30 seconds: the fix has a limit of its own, the permission dialog has none.
 ({Future<GpsCoords?> fix, Future<SitePosition?> position}) locateSiteVisit(WidgetRef ref) {
   final service = ref.read(locationServiceProvider);
   final readGpsEnabled = ref.read(gpsEnabledReaderProvider);
@@ -1049,7 +1067,7 @@ Future<void> requestGpsPermission(WidgetRef ref) async {
     }
   }
 
-  final fix = find();
+  final fix = find().timeout(const Duration(seconds: 30), onTimeout: () => null);
   Future<SitePosition?> position() async {
     final found = await fix;
     return found != null && await readGpsEnabled() ? (lat: found.lat, lng: found.lng) : null;

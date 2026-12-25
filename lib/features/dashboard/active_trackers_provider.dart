@@ -8,7 +8,8 @@ import '../../data/api/dio_client.dart';
 import '../../data/local/app_database.dart' show CantierePunche, WorkSession;
 import '../../data/sync/sync_service.dart' show appDatabaseProvider;
 import '../../data/timbratura/cantiere_session_repository.dart'
-    show cantiereReconciledOrphanMarker;
+    show cantiereReconciledOrphanMarker, siteStopCovers, siteStopEvent;
+import '../../data/timbratura/cantiere_visit_recorder.dart' show unsentSiteStopsProvider;
 import '../../data/timbratura/work_session_repository.dart' show reconciledOrphanMarker;
 import '../../data/worklogs/active_tracker_api_client.dart';
 import '../timbra/timbra_providers.dart';
@@ -195,6 +196,7 @@ final localCantiereTimersProvider = StreamProvider.autoDispose<List<ActiveTracke
       ActiveTracker(
         kind: ActiveTrackerKind.cantiere,
         id: opener.id,
+        onThisPhone: true,
         // Re-stamped to UTC, as for the ticket mirror: Drift hands a `DateTimeColumn` back as a
         // LOCAL-kind `DateTime` for the same moment.
         startedAtUtc: opener.eventTime.toUtc(),
@@ -205,14 +207,18 @@ final localCantiereTimersProvider = StreamProvider.autoDispose<List<ActiveTracke
   });
 });
 
-/// When this device last stopped a site visit the server has not been told about yet, or null.
+/// When this device last stopped its own site visit and the server has not been told yet, or null.
 ///
 /// Until that stop arrives the server goes on listing the visit as running. A stop the server
 /// refused does not count: the visit really is still open there.
 final unsentCantiereStopProvider = StreamProvider.autoDispose<DateTime?>((ref) {
   final db = ref.watch(appDatabaseProvider);
   final query = db.select(db.cantierePunches)
-    ..where((p) => p.notes.isNull() | p.notes.equals(cantiereReconciledOrphanMarker).not())
+    ..where(
+      (p) =>
+          p.eventType.equals(siteStopEvent).not() &
+          (p.notes.isNull() | p.notes.equals(cantiereReconciledOrphanMarker).not()),
+    )
     ..orderBy([(p) => OrderingTerm.desc(p.eventTime), (p) => OrderingTerm.desc(p.id)])
     ..limit(1);
   return query.watchSingleOrNull().map(
@@ -240,13 +246,22 @@ final visibleTrackersProvider = Provider.autoDispose<List<ActiveTracker>>((ref) 
   // close — so it wins over the server's row for the same cantiere rather than hiding behind it.
   final localCantiereIds = {for (final t in localCantiereTimers) ?t.entityId};
   final unsentStop = ref.watch(unsentCantiereStopProvider).value;
+  final siteStops = ref.watch(unsentSiteStopsProvider).value ?? const <CantierePunche>[];
   final others = [
     ...remote.where(
       (t) =>
           t.kind != ActiveTrackerKind.attendance &&
           !(t.kind == ActiveTrackerKind.cantiere &&
               (localCantiereIds.contains(t.entityId) ||
-                  (unsentStop != null && !t.startedAtUtc.isAfter(unsentStop)))),
+                  (unsentStop != null && !t.startedAtUtc.isAfter(unsentStop)) ||
+                  siteStops.any(
+                    (stop) => siteStopCovers(
+                      stop,
+                      workLogId: t.id,
+                      cantiereId: t.entityId,
+                      start: t.startedAtUtc,
+                    ),
+                  ))),
     ),
     ...localTicketTimers.where((t) => !remoteIds.contains(t.id)),
     ...localCantiereTimers,

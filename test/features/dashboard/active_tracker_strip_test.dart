@@ -416,7 +416,7 @@ void main() {
     }
 
     Future<List<CantierePunche>> uscite() async => (await db.select(db.cantierePunches).get())
-        .where((r) => r.eventType == 'uscita')
+        .where((r) => r.eventType != 'ingresso')
         .toList();
 
     void expectJustNow(DateTime t) =>
@@ -428,6 +428,7 @@ void main() {
       expect(find.textContaining('Uscita registrata offline'), findsOneWidget);
       final stop = (await uscite()).single;
       expect(stop.isPendingSync, isTrue);
+      expect(stop.workLogId, 'server-1', reason: 'the visit on the row that was tapped');
       expectJustNow(stop.eventTime);
       await teardown(tester);
     });
@@ -479,6 +480,7 @@ void main() {
               ).captured.single
               as Map<String, dynamic>;
       expectJustNow(DateTime.parse(body['deviceUtc'] as String));
+      expect(body['workLogId'], 'server-1');
       expect((await uscite()).single.isPendingSync, isFalse);
       await teardown(tester);
     });

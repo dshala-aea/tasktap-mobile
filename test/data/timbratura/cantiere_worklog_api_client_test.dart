@@ -139,7 +139,6 @@ void main() {
 
       await client.endCantiere(
         const EndCantiereRequest(
-          clientId: 'v-1',
           workLogId: 'wl-1',
           departureLatitude: 45.47,
           departureLongitude: 9.19,
@@ -151,8 +150,7 @@ void main() {
       ).captured;
 
       final body = captured.first as Map<String, dynamic>;
-      // Without these names the server would close whatever is open.
-      expect(body['clientId'], 'v-1');
+      // Without the name the server would close whatever is open.
       expect(body['workLogId'], 'wl-1');
       expect(body['departureLatitude'], 45.47);
       expect(body['departureLongitude'], 9.19);
@@ -429,6 +427,21 @@ void main() {
       final result = await client.getActive();
       expect(result, isEmpty);
     });
+  });
+
+  /// The server adds a Rome time of day to the visit's date. That date has a "Z" when it was read
+  /// from the database and nothing when the row is new; never an offset.
+  test('the end in a batch answer keeps its time of day, with or without a Z', () {
+    for (final end in ['2026-11-10T16:30:00Z', '2026-11-10T16:30:00']) {
+      final result = CantiereMobileSessionResult.fromJson({
+        'clientId': 'v',
+        'cantiereWorkLogId': 'w',
+        'startTime': '2026-11-10T08:00:00Z',
+        'endTime': end,
+        'isActive': false,
+      });
+      expect((result.endTime!.hour, result.endTime!.minute), (16, 30));
+    }
   });
 
   test('texts are cut to what the server can store, in every request', () {

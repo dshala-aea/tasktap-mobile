@@ -21,8 +21,6 @@ import 'package:tasktap_mobile/data/sync/sync_service.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_timbra_sync_service.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_worklog_api_client.dart';
 import 'package:tasktap_mobile/data/timbratura/gps_enabled_flag.dart';
-import 'package:tasktap_mobile/features/timbra/cantiere_timbra_screen.dart'
-    show cantiereNetworkErrorMessage;
 import 'package:tasktap_mobile/features/timbra/chiudi_turno_screen.dart';
 
 // ── Fakes ─────────────────────────────────────────────────────────────────────
@@ -157,6 +155,7 @@ Widget _buildHarness({
   ILocationService? locationService,
   String cantiereId = 'cant-1',
   String? ticketId,
+  String? workLogId,
   DateTime? startTime,
   bool gpsEnabled = true,
 }) {
@@ -177,6 +176,7 @@ Widget _buildHarness({
                   builder: (_) => ChiudiTurnoScreen(
                     cantiereId: cantiereId,
                     ticketId: ticketId,
+                    workLogId: workLogId,
                     startTime: startTime ?? DateTime.now().toUtc().subtract(const Duration(hours: 1)),
                   ),
                 ),
@@ -362,39 +362,24 @@ void main() {
     },
   );
 
-  testWidgets(
-    'a server-answered error (not a reachability failure) surfaces inline instead of queueing',
-    (tester) async {
-      await seedCantiere(db);
-      final api = _FakeApiClient(endShouldThrow: true, endErrorStatusCode: 403);
-      await tester.pumpWidget(_buildHarness(db: db, apiClient: api));
-      await _openChiudiTurno(tester);
+  testWidgets('a refusal is shown, and the stop is kept to be tried again', (tester) async {
+    await seedCantiere(db);
+    final api = _FakeApiClient(endShouldThrow: true, endErrorStatusCode: 403);
+    await tester.pumpWidget(_buildHarness(db: db, apiClient: api, workLogId: 'theirs'));
+    await _openChiudiTurno(tester);
 
-      await tester.tap(find.text('Conferma uscita'));
-      await tester.pumpAndSettle();
+    await tester.tap(find.text('Conferma uscita'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
 
-      expect(
-        find.text(
-          cantiereNetworkErrorMessage(
-            DioException(
-              requestOptions: RequestOptions(),
-              response: Response(requestOptions: RequestOptions(), statusCode: 403),
-            ),
-            closing: true,
-          ),
-        ),
-        findsOneWidget,
-      );
-      // Stayed on screen — a 403 is a real answer, not a reachability failure to queue past.
-      expect(find.text('apri'), findsNothing);
-      expect(find.text('Conferma uscita'), findsOneWidget);
+    expect(find.textContaining('il server non l\'ha accettata'), findsOneWidget);
+    final stop = (await db.select(db.cantierePunches).get()).single;
+    expect(stop.isPendingSync, isTrue);
+    expect(stop.syncError, isNotNull);
+    expect(stop.workLogId, 'theirs');
 
-      final events = await (db.select(db.cantierePunches)).get();
-      expect(events, isEmpty);
-
-      await _teardown(tester);
-    },
-  );
+    await _teardown(tester);
+  });
 
   testWidgets('a visit the server does not have: the stop is kept, and the screen says so', (
     tester,

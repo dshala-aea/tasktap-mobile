@@ -446,6 +446,7 @@ class _SiteStateCard extends ConsumerWidget {
                 cantiereId: cantiere.id,
                 cantiereName: cantiere.name,
                 startTime: active!.startTime,
+                workLogId: active.workLogId,
               ),
             )
           else

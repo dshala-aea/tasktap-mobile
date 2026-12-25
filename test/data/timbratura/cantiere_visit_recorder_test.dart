@@ -147,10 +147,8 @@ class _Server extends CantiereWorklogApiClient {
     if (endAnswer case (final status, final body)) {
       throw _fail(DioExceptionType.badResponse, status, body);
     }
-    final (key, id) = (request?.clientId, request?.workLogId);
-    final row = key == null && id == null
-        ? open
-        : rows.where((r) => key == null ? r.id == id : r.clientId == key).firstOrNull;
+    final id = request?.workLogId;
+    final row = id == null ? open : rows.where((r) => r.id == id).firstOrNull;
     if (row == null) throw _fail(DioExceptionType.badResponse, 404);
     if (row.end != null) return null;
     row.end = (request?.deviceUtc ?? clock()).toUtc();
@@ -265,12 +263,14 @@ void main() {
   Future<SiteVisitOutcome> stop({
     DateTime? visitStart,
     String site = 'site-a',
+    _Row? visit,
     String? description,
     Future<SitePosition?>? position,
   }) => recorder.stop(
     tappedAt: now,
-    visitStart: visitStart ?? now.subtract(const Duration(hours: 1)),
-    cantiereId: site,
+    visitStart: visitStart ?? visit?.start ?? now.subtract(const Duration(hours: 1)),
+    cantiereId: visit?.cantiereId ?? site,
+    workLogId: visit?.id,
     description: description,
     position: position,
   );
@@ -631,25 +631,184 @@ void main() {
         ..endAnswer = (404, null);
       await sync.syncNow();
       expect((await pending()).single.syncError, siteVisitUnknownMessage);
-      expect(await sync.heldForOffice(), hasLength(1));
     });
   });
 
-  test('stopping another site online, with both open, says so and closes neither', () async {
-    await start('v1');
-    server.rows.add(_Row(null, 'site-b', now));
-    now = now.add(const Duration(hours: 1));
-    await expectLater(stop(site: 'site-b'), throwsA(isA<SiteVisitNotEnded>()));
-    expect(server.rows.where((r) => r.end == null), hasLength(2));
-    expect((await repo.getLatestPunch())?.id, 'v1');
+  group('a stop that names its visit', () {
+    late _Row theirs;
+    setUp(() {
+      theirs = _Row(null, 'site-b', DateTime.utc(2026, 11, 10, 6));
+      server.rows.add(theirs);
+    });
+
+    /// A visit of this phone's own, begun before the server had the other one.
+    Future<_Row> startMine() async {
+      server.rows.clear();
+      await start('v1');
+      server.rows.add(theirs);
+      return server.rows.first;
+    }
+
+    test('ends that one and leaves the visit open on this phone running', () async {
+      final mine = await startMine();
+      now = now.add(const Duration(hours: 1));
+      expect((await stop(visit: theirs)).delivery, SiteVisitDelivery.sent);
+      expect(theirs.end, now);
+      expect(server.open?.clientId, 'v1');
+      expect((await repo.getLatestPunch())?.id, 'v1');
+
+      now = now.add(const Duration(hours: 1));
+      expect((await stop()).delivery, SiteVisitDelivery.sent);
+      expect(mine.end, now);
+    });
+
+    test('the same without signal: kept, and both end at their own time', () async {
+      final mine = await startMine();
+      server.offline = true;
+      final first = now = now.add(const Duration(hours: 1));
+      expect((await stop(visit: theirs)).delivery, SiteVisitDelivery.queued);
+      expect((await repo.getLatestPunch())?.id, 'v1');
+      final second = now = now.add(const Duration(hours: 1));
+      expect((await stop()).delivery, SiteVisitDelivery.queued);
+      await pumpEventQueue();
+
+      server.offline = false;
+      now = now.add(const Duration(hours: 3));
+      await sync.syncNow();
+      expect(theirs.end, first);
+      expect(mine.end, second);
+      expect(server.rows, hasLength(2));
+      expect(await pending(), isEmpty);
+      expect(clockWarnings, isEmpty);
+    });
+
+    test('several others open: only the one named ends', () async {
+      final other = _Row('k', 'site-b', DateTime.utc(2026, 11, 10, 6, 30));
+      server.rows.add(other);
+      expect((await stop(visit: theirs)).delivery, SiteVisitDelivery.sent);
+      expect(theirs.end, now);
+      expect(other.end, isNull);
+    });
+
+    test('closed meanwhile and only a newer one open: delivered, not stuck', () async {
+      server.offline = true;
+      await stop(visit: theirs);
+      await pumpEventQueue();
+      final closed = theirs.end = now.add(const Duration(minutes: 5));
+      server
+        ..offline = false
+        ..rows.add(_Row(null, 'site-b', now.add(const Duration(minutes: 10))));
+      now = now.add(const Duration(hours: 1));
+      await sync.syncNow();
+      expect(await pending(), isEmpty);
+      expect(theirs.end, closed);
+      expect(server.open, isNotNull);
+    });
+
+    test('a lost reply is repeated by the same name', () async {
+      server.loseNextReply = true;
+      final tapped = now;
+      expect((await stop(visit: theirs)).delivery, SiteVisitDelivery.queued);
+      server.rows.add(_Row(null, 'site-b', now.add(const Duration(minutes: 1))));
+      now = now.add(const Duration(hours: 1));
+      await sync.syncNow();
+      expect(theirs.end, tapped);
+      expect(server.open, isNotNull);
+      expect(await pending(), isEmpty);
+    });
+
+    test('a waiting stop of another visit on the same site keeps its own name', () async {
+      final other = _Row('k', 'site-b', DateTime.utc(2026, 11, 10, 6, 30));
+      server.rows.add(other);
+      final first = now;
+      await repo.addEvent(
+        id: 'out',
+        eventTime: now,
+        eventType: 'uscita',
+        cantiereId: 'site-b',
+        workLogId: other.id,
+      );
+      now = now.add(const Duration(minutes: 5));
+      expect((await stop(visit: theirs)).delivery, SiteVisitDelivery.sent);
+      expect(other.end, first);
+      expect(theirs.end, now);
+    });
+
+    test('already closed when tapped: said, not reported as recorded', () async {
+      theirs.end = now;
+      expect((await stop(visit: theirs)).delivery, SiteVisitDelivery.closedElsewhere);
+      expect(await pending(), isEmpty);
+    });
+
+    test('needs neither the list of open visits nor to know the user', () async {
+      _signedIn = null;
+      expect((await stop(visit: theirs)).delivery, SiteVisitDelivery.sent);
+      expect(theirs.end, now);
+    });
+
+    test('tapped again after a refusal: sent with the first time and the last note', () async {
+      server.endAnswer = (400, null);
+      final tapped = now;
+      expect((await stop(visit: theirs)).delivery, SiteVisitDelivery.refused);
+      expect(theirs.end, isNull);
+
+      server.endAnswer = null;
+      now = now.add(const Duration(hours: 1));
+      expect((await stop(visit: theirs, description: 'fine')).delivery, SiteVisitDelivery.sent);
+      expect(theirs.end, tapped);
+      expect(theirs.description, 'fine');
+      expect(await pending(), isEmpty);
+    });
+
+    test('a refused one goes out with a manual sync', () async {
+      server.endAnswer = (400, null);
+      final tapped = now;
+      await stop(visit: theirs);
+      server.endAnswer = null;
+      now = now.add(const Duration(hours: 1));
+      await sync.syncNow();
+      expect(theirs.end, isNull);
+      await sync.syncNow(manual: true);
+      expect(theirs.end, tapped);
+    });
+
+    test('on a phone running behind the server, never ends before the start', () async {
+      theirs = _Row(null, 'site-b', now.add(const Duration(minutes: 3)));
+      server.rows
+        ..clear()
+        ..add(theirs);
+      await stop(visit: theirs);
+      expect(theirs.end, theirs.start.add(const Duration(seconds: 1)));
+    });
+
+    test('a clock-in made while it waits goes after it', () async {
+      server.offline = true;
+      await stop(visit: theirs);
+      await pumpEventQueue();
+      server.offline = false;
+      now = now.add(const Duration(hours: 1));
+      expect((await start('v1')).delivery, SiteVisitDelivery.sent);
+      expect(theirs.end, isNotNull);
+      expect(server.open?.clientId, 'v1');
+      expect(server.ops, ['end', 'start']);
+    });
   });
 
-  test('stopping another site does not close the visit open on this phone', () async {
+  test('without the name, another site is still found with both open, and kept offline', () async {
     await start('v1');
+    final theirs = _Row(null, 'site-b', now);
+    server.rows.add(theirs);
     now = now.add(const Duration(hours: 1));
     server.offline = true;
-    await expectLater(stop(site: 'site-b'), throwsA(isA<DioException>()));
+    expect((await stop(site: 'site-b')).delivery, SiteVisitDelivery.queued);
     expect((await repo.getLatestPunch())?.id, 'v1');
+    await pumpEventQueue();
+    server.offline = false;
+    final tapped = now;
+    now = now.add(const Duration(hours: 1));
+    await sync.syncNow();
+    expect(theirs.end, tapped);
+    expect(server.open?.clientId, 'v1');
   });
 
   test('hours without signal do not use up the automatic retries', () async {
@@ -866,7 +1025,9 @@ void main() {
       await sync.syncNow();
       expect(server.ops, isNot(contains('end')));
       expect(server.open, isNotNull);
-      expect((await sync.heldForOffice()).single.eventTime.toUtc(), DateTime.utc(2026, 11, 10, 10));
+      final kept = (await pending()).single;
+      expect(kept.eventTime.toUtc(), DateTime.utc(2026, 11, 10, 10));
+      expect(kept.syncError, siteStopForOfficeMessage);
     });
 
     test('is held when the visit open is on another site', () async {
@@ -875,19 +1036,19 @@ void main() {
       server.rows.add(_Row(null, 'site-b', DateTime.utc(2026, 11, 10, 9)));
       await sync.syncNow();
       expect(server.open?.cantiereId, 'site-b');
-      expect(await sync.heldForOffice(), hasLength(1));
+      expect((await pending()).single.syncError, siteStopForOfficeMessage);
     });
 
-    test('online: nothing is closed when two visits are open, and the time is kept', () async {
+    test('two on the same site: nothing is guessed at, and the time is kept', () async {
       server.rows
         ..add(_Row(null, 'site-a', DateTime.utc(2026, 11, 10, 6)))
-        ..add(_Row(null, 'site-b', DateTime.utc(2026, 11, 10, 6)));
+        ..add(_Row(null, 'site-a', DateTime.utc(2026, 11, 10, 7)));
       now = DateTime.utc(2026, 11, 10, 10);
       expect((await stop()).delivery, SiteVisitDelivery.refused);
       expect(server.ops, isEmpty);
       expect((await pending()).single.eventTime.toUtc(), now);
 
-      // The office closes the other one: the next tap still ends the visit at the first time.
+      // One is closed: the next tap still ends the other at the first time.
       server.rows.last.end = now;
       now = DateTime.utc(2026, 11, 10, 11);
       expect((await stop()).delivery, SiteVisitDelivery.sent);
@@ -907,16 +1068,42 @@ void main() {
       expect((await stop()).delivery, isNot(SiteVisitDelivery.sent));
       await pumpEventQueue();
       expect((await pending()).single.eventTime.toUtc(), now);
+      expect((await pending()).single.syncError, isNull);
       expect(server.open, isNotNull);
     });
 
-    test('online: a refusal leaves nothing behind', () async {
+    test('online: a refusal is said, and the time is kept', () async {
       server
         ..rows.add(_Row(null, 'site-a', DateTime.utc(2026, 11, 10, 6)))
         ..endAnswer = (409, <String, dynamic>{'code': 'payroll_period_locked'});
-      await expectLater(stop(), throwsA(isA<DioException>()));
-      expect(await repo.getLatestPunch(), isNull);
+      expect((await stop()).delivery, SiteVisitDelivery.refused);
+      expect((await pending()).single.eventTime.toUtc(), now);
+      expect((await pending()).single.syncError, isNotNull);
     });
+
+    for (final legacy in [false, true]) {
+      test('a question the server refuses marks nothing (legacy row: $legacy)', () async {
+        server
+          ..rows.add(_Row(null, 'site-a', DateTime.utc(2026, 11, 10, 6)))
+          ..refuseQuestions = true;
+        await repo.addEvent(
+          id: 'out',
+          eventTime: now,
+          eventType: legacy ? 'uscita' : siteStopEvent,
+          cantiereId: 'site-a',
+        );
+        final tapped = now;
+        await sync.syncNow();
+        await sync.syncNow();
+        expect((await pending()).single.syncError, isNull);
+
+        server.refuseQuestions = false;
+        now = now.add(const Duration(minutes: 1));
+        await sync.syncNow();
+        expect(server.rows.single.end, tapped);
+        expect(await pending(), isEmpty);
+      });
+    }
 
     test('online: the row is there before the server is asked', () async {
       server.rows.add(_Row(null, 'site-a', DateTime.utc(2026, 11, 10, 6)));

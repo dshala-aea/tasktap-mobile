@@ -97,8 +97,12 @@ class CantiereWorkLogReconciler {
     //
     // Our own corrections are excluded: they are pending by construction (markReconciledOrphan
     // leaves isPendingSync true) but are never pushed, and must not freeze reconciliation forever.
+    // So are stops of visits this phone did not open: they say nothing about its own.
     final hasUnsynced = events.any(
-      (e) => e.isPendingSync && e.notes != cantiereReconciledOrphanMarker,
+      (e) =>
+          e.isPendingSync &&
+          e.notes != cantiereReconciledOrphanMarker &&
+          e.eventType != siteStopEvent,
     );
     if (hasUnsynced) return null;
 

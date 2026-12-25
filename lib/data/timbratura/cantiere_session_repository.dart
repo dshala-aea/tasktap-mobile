@@ -26,6 +26,23 @@ import 'cantiere_session_assembler.dart';
 /// excludes marked openers from what it resends.
 const String cantiereReconciledOrphanMarker = 'reconciled_orphan';
 
+/// The event type of a clock-out for a visit this device did not open (a lead's, a badge scan, the
+/// office's). Not an 'uscita', which closes this device's own open interval: such a stop can be
+/// made, and has to be kept, while one is open.
+const String siteStopEvent = 'uscita_visita';
+
+/// Whether [stop] (a [siteStopEvent]) is for the visit [workLogId] on [cantiereId] begun at
+/// [start]. By name when both have one, otherwise by site and time.
+bool siteStopCovers(
+  CantierePunche stop, {
+  required String? workLogId,
+  required String? cantiereId,
+  required DateTime start,
+}) =>
+    stop.workLogId != null && workLogId != null
+        ? stop.workLogId == workLogId
+        : stop.cantiereId == cantiereId && !start.isAfter(stop.eventTime);
+
 // ══════════════════════════════════════════════════════════════════════════════
 // ICantiereSessionRepository
 // ══════════════════════════════════════════════════════════════════════════════
@@ -36,8 +53,7 @@ abstract interface class ICantiereSessionRepository {
   /// [cantiereId]/[customerId]/[ticketId]/[description]/[latitude]/[longitude] are the site
   /// context — meaningful only on 'ingresso' (interval-opening); left null on 'uscita', which
   /// inherits the opener's context for the whole interval (see cantiere_session_assembler.dart).
-  /// Except [cantiereId] on an 'uscita' that ends a visit this device has no 'ingresso' for: it is
-  /// then the only record of which visit was meant.
+  /// Except on a [siteStopEvent], where [cantiereId] and [workLogId] say which visit is meant.
   ///
   /// [safetyNotes]/[departureLatitude]/[departureLongitude] are the reverse: clock-out screen
   /// fields, meaningful only on 'uscita'. [description] carries the clock-out screen's own note
@@ -64,6 +80,17 @@ abstract interface class ICantiereSessionRepository {
     String? equipmentUsed,
     int? teamSize,
     String? weatherConditions,
+    String? workLogId,
+  });
+
+  /// Completes a clock-out not sent yet: the visit it ends, now that it is known, and what was
+  /// typed when it was tapped again. Null leaves what is there; the time never changes. Lifts the
+  /// hold of an earlier refusal.
+  Future<void> amendStop(
+    String id, {
+    String? workLogId,
+    String? description,
+    String? safetyNotes,
   });
 
   /// Adds the position to an event already recorded: arrival on an 'ingresso', departure on an
@@ -76,7 +103,8 @@ abstract interface class ICantiereSessionRepository {
   /// Snapshot of today's events in chronological order (one-shot).
   Future<List<CantierePunche>> getTodayEvents();
 
-  /// The most recent event of the whole log, on ANY business day, or null when it is empty.
+  /// The most recent event of the whole log, on ANY business day, or null when it is empty. Not a
+  /// [siteStopEvent], which says nothing about this device's own visits.
   ///
   /// This is what "am I currently on site" needs: pairing is sequential, so a local session is
   /// open exactly when the last row is an 'ingresso'. Scoping that question to today drops a
@@ -175,6 +203,7 @@ class CantiereSessionRepository implements ICantiereSessionRepository {
     String? equipmentUsed,
     int? teamSize,
     String? weatherConditions,
+    String? workLogId,
   }) async {
     await _db
         .into(_db.cantierePunches)
@@ -196,8 +225,28 @@ class CantiereSessionRepository implements ICantiereSessionRepository {
             equipmentUsed: Value(equipmentUsed),
             teamSize: Value(teamSize),
             weatherConditions: Value(weatherConditions),
+            workLogId: Value(workLogId),
           ),
         );
+  }
+
+  @override
+  Future<void> amendStop(
+    String id, {
+    String? workLogId,
+    String? description,
+    String? safetyNotes,
+  }) async {
+    await (_db.update(
+      _db.cantierePunches,
+    )..where((t) => t.id.equals(id) & t.isPendingSync.equals(true))).write(
+      CantierePunchesCompanion(
+        workLogId: Value.absentIfNull(workLogId),
+        description: Value.absentIfNull(description),
+        safetyNotes: Value.absentIfNull(safetyNotes),
+        syncError: const Value(null),
+      ),
+    );
   }
 
   @override
@@ -208,7 +257,7 @@ class CantiereSessionRepository implements ICantiereSessionRepository {
   }) async {
     await (_db.update(
       _db.cantierePunches,
-    )..where((t) => t.id.equals(id) & t.eventType.equals('uscita'))).write(
+    )..where((t) => t.id.equals(id) & t.eventType.equals('ingresso').not())).write(
       CantierePunchesCompanion(
         departureLatitude: Value(latitude),
         departureLongitude: Value(longitude),
@@ -249,7 +298,11 @@ class CantiereSessionRepository implements ICantiereSessionRepository {
 
   SimpleSelectStatement<$CantierePunchesTable, CantierePunche> _latestPunchQuery() =>
       _db.select(_db.cantierePunches)
-        ..where((t) => t.notes.isNull() | t.notes.equals(cantiereReconciledOrphanMarker).not())
+        ..where(
+          (t) =>
+              t.eventType.equals(siteStopEvent).not() &
+              (t.notes.isNull() | t.notes.equals(cantiereReconciledOrphanMarker).not()),
+        )
         ..orderBy([
           (t) => OrderingTerm.desc(t.eventTime),
           // Two punches can share an instant (a rapid ingresso→uscita correction recorded in
@@ -267,10 +320,12 @@ class CantiereSessionRepository implements ICantiereSessionRepository {
 
   @override
   Future<CantierePunche?> getOpenerOf(CantierePunche close) async {
+    if (close.eventType == siteStopEvent) return null;
     final before =
         await (_db.select(_db.cantierePunches)
               ..where(
                 (t) =>
+                    t.eventType.equals(siteStopEvent).not() &
                     t.eventTime.isSmallerOrEqualValue(close.eventTime) &
                     t.id.equals(close.id).not(),
               )

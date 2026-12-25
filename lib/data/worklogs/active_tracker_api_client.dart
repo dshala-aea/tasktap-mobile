@@ -30,10 +30,16 @@ class ActiveTracker {
     this.entityId,
     this.state,
     this.shiftStartedAtUtc,
+    this.onThisPhone = false,
   });
 
   final ActiveTrackerKind kind;
+
+  /// The server's id of the worklog, unless [onThisPhone].
   final String id;
+
+  /// Read from this phone's own log, so that [id] means nothing to the server.
+  final bool onThisPhone;
 
   /// The instant it started, assembled server-side and already UTC.
   ///
