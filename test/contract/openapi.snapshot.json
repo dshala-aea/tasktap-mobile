@@ -3402,7 +3402,7 @@
           "CantiereWorkLog"
         ],
         "summary": "Idempotent batch upsert of cantiere punches captured on a device.",
-        "description": "The offline counterpart to Task\u0026lt;IActionResult\u0026gt; CantiereWorkLogController.StartWork(StartCantiereWorkLogRequest request, CancellationToken ct)/Task\u0026lt;IActionResult\u0026gt; CantiereWorkLogController.EndWork(EndCantiereWorkLogRequest? request = null), mirroring\n\u0060POST /api/WorkLog/mobile/sessions\u0060. A phone records a punch locally, queues it, and\nsends the same payload \u2014 including a client-generated \u0060clientId\u0060 \u2014 on every attempt\nuntil one succeeds. The upsert keys on (tenant, user, clientId), so a retry after a timeout\nupdates the row it already created rather than opening a second shift on the site.\n\nWithout this the client had no safe retry: the only signal available was the status code,\nso a repeated clock-in had to be inferred from a 400 \u2014 which also swallows 400s raised for\nunrelated reasons and marks a genuinely lost punch as delivered. A site technician\u0027s hours\nare the basis of what the customer is billed, so guessing is not an option.\n\nAll-or-nothing: one transaction for the whole batch, so a rejection on item N does not\nleave items 1..N-1 committed with the client still believing the batch failed.\n\nDeliberately does NOT enforce the CantiereCrewAssignment gate that\nTask\u0026lt;IActionResult\u0026gt; CantiereWorkLogController.StartWork(StartCantiereWorkLogRequest request, CancellationToken ct) enforces. A hard per-session \u0022NotAssigned\u0022 throw here would abort\nthis entire all-or-nothing transaction \u2014 the whole offline-sync batch, not just the one\nunassigned session \u2014 the moment any queued punch belongs to a cantiere this branch\u0027s own\nmigration created the (still-empty, no-backfill) CantiereCrewAssignment table for, which\nis strictly worse than the current gap. Ruling recorded in\n.superpowers/sdd/2026-09-05-cantiere-assignment-batch-timbra/progress.md; revisit once the\ncrew-assignment backfill lands.",
+        "description": "The offline counterpart to Task\u0026lt;IActionResult\u0026gt; CantiereWorkLogController.StartWork(StartCantiereWorkLogRequest request, CancellationToken ct)/Task\u0026lt;IActionResult\u0026gt; CantiereWorkLogController.EndWork(EndCantiereWorkLogRequest? request = null), mirroring\n\u0060POST /api/WorkLog/mobile/sessions\u0060. A phone records a punch locally, queues it, and\nsends the same payload \u2014 including a client-generated \u0060clientId\u0060 \u2014 on every attempt\nuntil one succeeds. The upsert keys on (tenant, user, clientId), so a retry after a timeout\nupdates the row it already created rather than opening a second shift on the site.\n\nWithout this the client had no safe retry: the only signal available was the status code,\nso a repeated clock-in had to be inferred from a 400 \u2014 which also swallows 400s raised for\nunrelated reasons and marks a genuinely lost punch as delivered. A site technician\u0027s hours\nare the basis of what the customer is billed, so guessing is not an option.\n\nAll-or-nothing: one transaction for the whole batch, so a rejection on item N does not\nleave items 1..N-1 committed with the client still believing the batch failed.\n\nDeliberately does NOT enforce the CantiereCrewAssignment gate that\nTask\u0026lt;IActionResult\u0026gt; CantiereWorkLogController.StartWork(StartCantiereWorkLogRequest request, CancellationToken ct) enforces. A hard per-session \u0022NotAssigned\u0022 throw here would abort\nthis entire all-or-nothing transaction \u2014 the whole offline-sync batch, not just the one\nunassigned session \u2014 the moment any queued punch belongs to a cantiere this branch\u0027s own\nmigration created the (still-empty, no-backfill) CantiereCrewAssignment table for, which\nis strictly worse than the current gap. Ruling recorded in\n.superpowers/sdd/2026-09-05-cantiere-assignment-batch-timbra/progress.md; revisit once the\ncrew-assignment backfill lands.\n\nA visit whose payroll month is already locked is accepted and flagged\n(bool CantiereWorkLog.RecordedInLockedMonth), not refused: see\nTask CantiereWorkLogController.FlagIfMonthLockedAsync(CantiereWorkLog workLog, CancellationToken ct = default(CancellationToken)).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3453,6 +3453,7 @@
           "CantiereWorkLog"
         ],
         "summary": "End cantiere work (leave site).",
+        "description": "With \u0060clientId\u0060 and/or \u0060workLogId\u0060, ends the visit they name and no other: 200 when it\nis ended now or was already, 404 when the caller has no such visit. With neither, ends the\ncaller\u0027s open visit.\n\nWhen the visit\u0027s payroll month is already locked, a request with \u0060deviceUtc\u0060 ends it all the\nsame and flags it for the office. One without is refused (\u0060payroll_period_locked\u0060).",
         "requestBody": {
           "description": "End cantiere work request.",
           "content": {
@@ -3523,7 +3524,7 @@
         "tags": [
           "CantiereWorkLog"
         ],
-        "summary": "Submits a cantiere work log entry for approval (Draft \u2192 Submitted). Any\nauthenticated user with write access can submit their own entry; approve/reject\nare the gated, elevated-privilege actions below.",
+        "summary": "Submits a cantiere work log entry for approval (Draft \u2192 Submitted), once it has ended. Any\nauthenticated user with write access can submit their own entry; approve/reject\nare the gated, elevated-privilege actions below.",
         "parameters": [
           {
             "name": "id",
@@ -3547,7 +3548,7 @@
         "tags": [
           "CantiereWorkLog"
         ],
-        "summary": "Approves a submitted cantiere work log entry (Submitted \u2192 Approved). Restricted\nto \u0060manage_settings\u0060, matching \u0060WorkLogController.Approve\u0060.",
+        "summary": "Approves a submitted cantiere work log entry that has ended (Submitted \u2192 Approved). Restricted\nto \u0060manage_settings\u0060, matching \u0060WorkLogController.Approve\u0060.",
         "parameters": [
           {
             "name": "id",
@@ -41801,6 +41802,16 @@
             ],
             "description": "Optional batch key. When supplied it is used verbatim as\nGuid? CantiereWorkLog.BatchId on every row this call creates, and a replay carrying\nthe same key reports the same per-person success (and row id) instead of \u0060\u0022AlreadyOpen\u0022\u0060\nfor everyone the first attempt already punched in. When absent, a fresh id is generated per\ncall exactly as before.",
             "format": "uuid"
+          },
+          "visitClientIds": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Optional visit keys, one per person: user id to the string? CantiereWorkLog.ClientId\nthat person\u0027s visit gets. Not the same thing as Guid? BatchStartCantiereWorkLogRequest.ClientId, which names the whole\nbatch. At most 100 characters each. Anyone in List\u0026lt;Guid\u0026gt; BatchStartCantiereWorkLogRequest.UserIds with no key here gets one\ngenerated from the batch and the person; either way the key comes back in \u0060results[].clientId\u0060, and it is what\n\u0060end\u0060 and \u0060mobile/sessions\u0060 take to close that visit and no other."
           }
         },
         "description": "Request model for Task\u0026lt;IActionResult\u0026gt; CantiereWorkLogController.BatchStart(BatchStartCantiereWorkLogRequest request, CancellationToken ct): the fields\nStartCantiereWorkLogRequest already has, minus the per-person ones (no\n\u0060TicketId\u0060 \u2014 a batch punch has no per-person ticket context), shared across the whole\nbatch, plus the list of user ids to start a punch for."
@@ -41851,7 +41862,14 @@
               "null",
               "string"
             ],
-            "description": "Machine-readable failure code when Success is false: \u0060\u0022NotAssigned\u0022\u0060\n(no CantiereCrewAssignment row for this user on this cantiere) or\n\u0060\u0022AlreadyOpen\u0022\u0060 (this user already has an active cantiere work log entry elsewhere)."
+            "description": "Machine-readable failure code when Success is false: \u0060\u0022NotAssigned\u0022\u0060\n(no CantiereCrewAssignment row for this user on this cantiere) or\n\u0060\u0022AlreadyOpen\u0022\u0060 (this user already has an active cantiere work log entry elsewhere).\n\u0060\u0022ClientIdInUse\u0022\u0060 (this user\u0027s visit key already names their visit to another cantiere)."
+          },
+          "clientId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The visit\u0027s key, when Success is true: the one supplied in\n\u0060visitClientIds\u0060, or the one generated. Null only on a replay of a row created before\nbatch-started visits had keys; WorkLogId still names that one."
           }
         },
         "description": "One person\u0027s outcome from a Task\u0026lt;IActionResult\u0026gt; CantiereWorkLogController.BatchStart(BatchStartCantiereWorkLogRequest request, CancellationToken ct) call."
@@ -48574,14 +48592,22 @@
               "null",
               "string"
             ],
-            "description": "Optional session key \u2014 the SAME value the device sent as \u0060clientId\u0060 on the start that\nopened this session. This reuses string? CantiereWorkLog.ClientId as the session key,\nso no new column is needed: when there is no active row but this key already closed one,\nthe close is a replay of a stop whose response was lost and answers success instead of 404.\nA stop of a session that was started under a \u003Cem\u003Edifferent\u003C/em\u003E key cannot be replayed \u2014\nno row carries that key, so it still answers 404."
+            "description": "Optional: the key of the visit to close, i.e. the \u0060clientId\u0060 it was started with (or the\none \u0060batch-start\u0060 returned). When given, that visit is closed and no other. If it is\nalready closed the answer is the same success and nothing is rewritten, so a stop whose\nresponse was lost can be sent again. If the caller has no visit with this key the answer is\n404 and nothing is closed, even when another visit is open.\nAbsent (with Guid? EndCantiereWorkLogRequest.WorkLogId absent too), the caller\u0027s open visit is closed."
+          },
+          "workLogId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional: the id of the visit to close, for a visit with no key the device knows (opened by\na badge scan, or by a lead). Same rules as string? EndCantiereWorkLogRequest.ClientId. When both are given they\nmust name the same visit.",
+            "format": "uuid"
           },
           "deviceUtc": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The device\u0027s own clock reading at the moment it sent this request \u2014 the same field\nStartCantiereWorkLogRequest carries. On a close it becomes the entry\u0027s end instant and the\ngap from the server\u0027s receipt time is what gets recorded.",
+            "description": "The device\u0027s own clock reading at the moment it sent this request \u2014 the same field\nStartCantiereWorkLogRequest carries. On a close it becomes the entry\u0027s end instant and the\ngap from the server\u0027s receipt time is what gets recorded. It is also what lets a visit be\nclosed after its payroll month was locked; without it that close is refused.",
             "format": "date-time"
           }
         },
@@ -66110,7 +66136,7 @@
               "null",
               "string"
             ],
-            "description": "The device\u0027s own key for the punch it queued; null for a row written online or in the office.\nLets the phone recognise the server\u0027s row of a punch it is still holding in its outbox."
+            "description": "The visit\u0027s key: the device\u0027s own for a punch it recorded, or the one \u0060batch-start\u0060 gave a\nvisit a lead opened; null for a row that has none (badge scan, office).\nLets the phone recognise the server\u0027s row of a punch it is still holding in its outbox."
           },
           "createdAt": {
             "type": "string",
@@ -74887,6 +74913,11 @@
               "null",
               "string"
             ]
+          },
+          "recordedInLockedMonth": {
+            "type": "boolean",
+            "description": "True when a technician\u0027s hours reached this row after its payroll month had been locked. Only\ncantiere rows can carry it; the other kinds refuse such a write and are always false.",
+            "default": false
           }
         },
         "description": "One worklog row of any kind, as the office correction screens see it. \u0060StartLocal/EndLocal\u0060 are\nISO local date-times without offset in \u0060TimeZoneId\u0060; the instants are null only for legacy rows\nwhose local time cannot be placed on the timeline (DST gap)."
