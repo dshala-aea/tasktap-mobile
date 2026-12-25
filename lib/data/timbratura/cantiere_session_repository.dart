@@ -156,6 +156,10 @@ abstract interface class ICantiereSessionRepository {
   /// Mark the given event ids as synced (isPendingSync = false).
   Future<void> markSynced(List<String> ids);
 
+  /// Marks clock-out [id] synced, and keeps [serverEnd] ("HH:mm"), the end the server has instead
+  /// of its time, for the notice to the technician.
+  Future<void> markOverruled(String id, String serverEnd);
+
   /// Records a permanent sync failure against the given event id: the message is shown to the
   /// technician and the row is held out of the automatic retry sweep (it stays `isPendingSync`,
   /// so it still counts as unsent and the reconciler still leaves the phone's own view in charge).
@@ -410,6 +414,17 @@ class CantiereSessionRepository implements ICantiereSessionRepository {
     if (ids.isEmpty) return;
     await (_db.update(_db.cantierePunches)..where((t) => t.id.isIn(ids))).write(
       const CantierePunchesCompanion(isPendingSync: Value(false), syncError: Value(null)),
+    );
+  }
+
+  @override
+  Future<void> markOverruled(String id, String serverEnd) async {
+    await (_db.update(_db.cantierePunches)..where((t) => t.id.equals(id))).write(
+      CantierePunchesCompanion(
+        isPendingSync: const Value(false),
+        syncError: const Value(null),
+        overruledEnd: Value(serverEnd),
+      ),
     );
   }
 

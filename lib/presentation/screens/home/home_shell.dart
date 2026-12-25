@@ -34,6 +34,7 @@ import '../../../data/timbratura/timbra_sync_watcher.dart';
 import '../../../data/timbratura/work_log_reconcile_watcher.dart';
 import '../../../data/timbratura/work_log_refresh_coordinator.dart';
 import '../../../features/altro/notifiche_provider.dart';
+import '../../../features/timbra/site_stop_notice_banner.dart';
 
 /// The main app shell with the 5-tab floating-pill bottom navigation.
 ///
@@ -321,12 +322,14 @@ class _HomeShellState extends ConsumerState<HomeShell>
     // the screen regardless — that slot only ever puts a widget along the bottom edge. Laying it
     // out beside the content in a `Row` instead is the minimal restructuring that actually lets it
     // sit at the side.
-    // In the layout, not over it: the banner is tappable and must not cover a header. The tree
+    // In the layout, not over it: a banner is tappable and must not cover a header. The tree
     // keeps the same shape whether or not it shows, so the tabs keep their state.
-    final bannerShown = offlineSyncBannerState(ref) != null;
+    final offlineShown = offlineSyncBannerState(ref) != null;
+    final bannerShown = siteStopNoticeShown(ref) || offlineShown;
     final body = Column(
       children: [
         OfflineSyncBanner(onTap: _openSyncQueue),
+        SiteStopNoticeBanner(atTop: !offlineShown),
         Expanded(
           // A context below the Scaffold: the outer one would hand the tabs back the nav bar's
           // and keyboard's space that the Scaffold has already dealt with.

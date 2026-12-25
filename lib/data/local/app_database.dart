@@ -1233,6 +1233,11 @@ class CantierePunches extends Table {
   /// Human-readable error message from the last failed sync attempt (null when ok).
   TextColumn get syncError => text().nullable()();
 
+  /// On a clock-out whose time was not used, because the visit had already been closed: the end the
+  /// server has instead ("HH:mm", Rome). The row is synced; this only keeps the notice to the
+  /// technician until they dismiss it, which clears it.
+  TextColumn get overruledEnd => text().nullable()();
+
   /// Reconciliation marker — mirrors `WorkSessions.notes` (`reconciledOrphanMarker`). Set by
   /// `CantiereWorkLogReconciler` on an 'ingresso' the server has already closed elsewhere, so
   /// `CantiereTimbraSyncService` never resends it. See cantiere_work_log_reconciler.dart.
@@ -1908,7 +1913,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 68;
+  int get schemaVersion => 69;
 
   @override
   MigrationStrategy get migration {
@@ -2797,6 +2802,13 @@ class AppDatabase extends _$AppDatabase {
           // schema, which already declares the column.
           if (!await _columnExists(m.database, 'cantiere_punches', 'work_log_id')) {
             await m.addColumn(cantierePunches, cantierePunches.workLogId);
+          }
+        }
+        if (from < 69) {
+          // The end the server kept instead of a clock-out's own, until the technician has read it.
+          // Guarded like 68.
+          if (!await _columnExists(m.database, 'cantiere_punches', 'overruled_end')) {
+            await m.addColumn(cantierePunches, cantierePunches.overruledEnd);
           }
         }
       },
