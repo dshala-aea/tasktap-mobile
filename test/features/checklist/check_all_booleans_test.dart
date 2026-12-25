@@ -150,5 +150,42 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     });
+
+    testWidgets('"Annulla" puts the answers back, unanswered ones included', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(400, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await seedBigTicket(db, assets: 1);
+      await tester.pumpWidget(host());
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AssetChecklistScreen)),
+      );
+      final notifier = container.read(reportEditorProvider('r1').notifier);
+      await notifier.applyControlloRows([
+        ControlloRow(
+          id: controlRowId('r1', 'c-0-0'),
+          reportId: 'r1',
+          controlId: 'c-0-0',
+          boolValue: false,
+          note: 'da rivedere',
+        ),
+      ]);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Spunta tutti'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Annulla'));
+      await tester.pumpAndSettle();
+
+      final rows = container.read(reportEditorProvider('r1')).controlloRows;
+      expect(rows.single.controlId, 'c-0-0');
+      expect(rows.single.boolValue, isFalse);
+      expect(rows.single.note, 'da rivedere');
+      final stored = await DraftReportRepository(db).getControlli('r1');
+      expect(stored.single.boolValue, isFalse);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
   });
 }

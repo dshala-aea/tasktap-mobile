@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 
 import '../../core/router/app_router.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/branding/tenant_branding.dart';
 import '../../data/entitlements/entitlement_providers.dart';
@@ -263,33 +262,33 @@ class _ClockInPrompt extends ConsumerWidget {
     if (withheld) {
       return AppCard(
         padding: EdgeInsets.zero,
-        backgroundColor: context.colors.accent,
+        backgroundColor: context.colors.brandOn,
         onTap: () => context.push(AppRoutes.timbraQr),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.base),
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 LucideIcons.scanLine,
                 size: 18,
-                color: AppColors.WHITE,
+                color: context.colors.accent,
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Timbra con QR',
                   style: TextStyle(
                     fontFamily: 'Archivo',
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.WHITE,
+                    color: context.colors.accent,
                   ),
                 ),
               ),
               Icon(
                 LucideIcons.chevronRight,
                 size: 16,
-                color: AppColors.WHITE.withAlpha(179),
+                color: context.colors.accent,
               ),
             ],
           ),
@@ -297,45 +296,42 @@ class _ClockInPrompt extends ConsumerWidget {
       );
     }
 
-    // A CTA, not a passive readout — flat accent fill + white ink, same primary-action
-    // language AppButton's own primary variant already uses (this replaces the old VetroGlass
-    // panel, which only read as an action via its own onTap; AppCard's onTap does that job here
-    // instead of a hand-rolled Material/InkWell). The accent comes from the tenant palette via
-    // context.colors.accent; the ground is fixed, so accent rather than accentInk.
+    // A CTA, not a passive readout. It sits on the hero's accent band, so it is inverted: paper
+    // ground with accent ink, the same colour pair as a primary button the other way round.
     return AppCard(
       padding: EdgeInsets.zero,
-      backgroundColor: context.colors.accent,
+      backgroundColor: context.colors.brandOn,
       onTap: busy ? null : () => _punchIn(context, ref),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.base),
         child: Row(
           children: [
             if (busy)
-              const SizedBox(
+              SizedBox(
                 width: 18,
                 height: 18,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: AppColors.WHITE,
+                  color: context.colors.accent,
                 ),
               )
             else
-              const Icon(LucideIcons.clock, size: 18, color: AppColors.WHITE),
+              Icon(LucideIcons.clock, size: 18, color: context.colors.accent),
             const SizedBox(width: 10),
-            const Text(
+            Text(
               'Timbra ingresso',
               style: TextStyle(
                 fontFamily: 'Archivo',
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: AppColors.WHITE,
+                color: context.colors.accent,
               ),
             ),
             const Spacer(),
             Icon(
               LucideIcons.chevronRight,
               size: 16,
-              color: AppColors.WHITE.withAlpha(179),
+              color: context.colors.accent,
             ),
           ],
         ),

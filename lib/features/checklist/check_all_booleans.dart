@@ -59,3 +59,17 @@ Future<int> checkAllBooleans(WidgetRef ref, String reportId, AssetChecklist asse
   await ref.read(reportEditorProvider(reportId).notifier).applyControlloRows(rows);
   return rows.length;
 }
+
+/// Takes a "Spunta tutti" back: the rows it [written] return to what [before] held, and the ones
+/// that did not exist then are removed, so an unanswered control is unanswered again.
+Future<void> undoCheckAll(
+  ReportEditorNotifier notifier,
+  List<ControlloRow> before,
+  Set<String> written,
+) async {
+  if (!notifier.mounted) return;
+  final previous = before.where((r) => written.contains(r.id)).toList();
+  final created = written.difference({for (final r in previous) r.id});
+  await notifier.removeControlloRows(created.toList());
+  await notifier.applyControlloRows(previous);
+}

@@ -235,7 +235,7 @@ class _FeriePermessiListScreenState extends ConsumerState<FeriePermessiListScree
 
     return ListShell(
       title: 'Ferie e permessi',
-      subtitle: 'Le richieste del team e il loro stato.',
+      subtitle: 'Le tue richieste e il loro stato.',
       showBack: true,
       action: ListHeaderAction(label: 'Nuovo', onPressed: () => context.push('/altro/ferie/nuovo')),
       searchController: _searchCtrl,
