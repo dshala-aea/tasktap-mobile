@@ -89,6 +89,8 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
   String? _blankToNull(String v) => v.trim().isEmpty ? null : v.trim();
 
   Future<void> _confirm({bool skipNotes = false}) async {
+    // The tap is the event: read before the permission dialog, the GPS fix and the network.
+    final tappedAt = DateTime.now().toUtc();
     await requestGpsPermission(ref);
     if (!mounted) return;
 
@@ -114,7 +116,7 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
           departureLatitude: gpsAllowedNow(ref) ? location?.lat : null,
           departureLongitude: gpsAllowedNow(ref) ? location?.lng : null,
           safetyNotes: safetyNotes,
-          deviceUtc: DateTime.now().toUtc(),
+          deviceUtc: tappedAt,
         ),
       );
       if (clockDisagreement != null) {
@@ -127,7 +129,7 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
             .read(cantiereSessionRepositoryProvider)
             .addEvent(
               id: _uuid.v4(),
-              eventTime: DateTime.now().toUtc(),
+              eventTime: tappedAt,
               eventType: 'uscita',
               description: description,
               safetyNotes: safetyNotes,
@@ -140,7 +142,7 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
         setState(() {
           _isConfirmLoading = false;
           _isSkipLoading = false;
-          _errorMessage = cantiereNetworkErrorMessage(e);
+          _errorMessage = cantiereNetworkErrorMessage(e, closing: true);
         });
       }
     } catch (_) {

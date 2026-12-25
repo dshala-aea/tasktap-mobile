@@ -10,21 +10,26 @@
 // for the read-only Controllo tab — data / empty / offline — plus that the
 // rendered inputs actually write back to the editor state.
 
+import 'dart:async';
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
+import 'package:tasktap_mobile/core/files/capture_store.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
-import 'package:tasktap_mobile/core/widgets/app_checkbox.dart';
 import 'package:tasktap_mobile/data/api/dio_client.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/reports/draft_report_repository.dart';
 import 'package:tasktap_mobile/data/reports/ticket_controls_cache_repository.dart';
 import 'package:tasktap_mobile/data/sync/connectivity_provider.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart';
+import 'package:tasktap_mobile/core/widgets/widgets.dart';
 import 'package:tasktap_mobile/features/rapportino/steps/step_materiali_fold.dart';
 import 'package:tasktap_mobile/features/ticket/ticket_detail_api_client.dart';
 import 'package:tasktap_mobile/presentation/providers/report_editor_providers.dart';
@@ -102,6 +107,35 @@ Widget _buildControlliStep(ProviderContainer container, {String? ticketId = _tic
   );
 }
 
+class _GalleryPicker extends ImagePickerPlatform {
+  @override
+  Future<List<XFile>> getMultiImageWithOptions({
+    MultiImagePickerOptions options = const MultiImagePickerOptions(),
+  }) async => [XFile('/tmp/a.jpg'), XFile('/tmp/b.jpg')];
+}
+
+/// A copy that lasts until [gate] completes, without touching the disk.
+class _SlowStore extends CaptureStore {
+  _SlowStore() : super(Directory.systemTemp);
+
+  final gate = Completer<void>();
+
+  @override
+  Future<CapturedFile> save(
+    String sourcePath, {
+    required String fileName,
+    String? contentType,
+  }) async {
+    await gate.future;
+    return CapturedFile(
+      path: sourcePath,
+      fileName: fileName,
+      contentType: contentType!,
+      sizeBytes: 1,
+    );
+  }
+}
+
 void main() {
   setUpAll(() {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -112,6 +146,188 @@ void main() {
 
   setUp(() => db = AppDatabase(NativeDatabase.memory()));
   tearDown(() async => db.close());
+
+  testWidgets('closing the sheet or the editor during a multi-photo copy loses no photo', (
+    tester,
+  ) async {
+    final original = ImagePickerPlatform.instance;
+    ImagePickerPlatform.instance = _GalleryPicker();
+    addTearDown(() => ImagePickerPlatform.instance = original);
+    final store = _SlowStore();
+    final repo = DraftReportRepository(db);
+    final container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        dioProvider.overrideWithValue(MockDio()),
+        isOnlineProvider.overrideWithValue(false),
+        captureStoreProvider.overrideWith((ref) async => store),
+        reportEditorProvider(_reportId).overrideWith(
+          (ref) => ReportEditorNotifier(
+            initialState: const ReportEditorState(
+              reportId: _reportId,
+              tenantId: 'tenant-1',
+              insertedUserId: 'user-1',
+            ),
+            repo: repo,
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(_buildStep(container, attachmentsOnly: true));
+    await tester.tap(find.text('Galleria'));
+    await tester.pump();
+    expect(repo.touchedReportIds, contains(_reportId), reason: 'marked before the copy ends');
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const SizedBox()),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    store.gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(await repo.getAllegati(_reportId), hasLength(2));
+  });
+
+  group('Controlli checklist — number and Sì/No answers', () {
+    Future<ProviderContainer> pumpOne(WidgetTester tester, String type) async {
+      final dio = MockDio();
+      when(() => dio.get<Map<String, dynamic>>('/api/tickets/$_ticketId/controls')).thenAnswer(
+        (_) async => _okResponse({
+          'groups': [
+            {
+              'id': 'grp-1',
+              'name': 'Sezione A',
+              'sortOrder': 0,
+              'subgroups': <dynamic>[],
+              'controls': [
+                {
+                  'id': 'tc-1',
+                  'templateControlId': 'tpl-1',
+                  'label': 'Pressione',
+                  'type': type,
+                  'isRequired': true,
+                  'sortOrder': 0,
+                  'status': 'Pending',
+                },
+              ],
+            },
+          ],
+          'assetProgress': <dynamic>[],
+        }, '/api/tickets/$_ticketId/controls'),
+      );
+      final container = _buildContainer(db: db, dio: dio);
+      await tester.pumpWidget(_buildControlliStep(container));
+      await tester.pumpAndSettle();
+      return container;
+    }
+
+    Future<void> close(WidgetTester tester, ProviderContainer container) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pumpAndSettle();
+    }
+
+    List<ControlloRow> rows(ProviderContainer c) =>
+        c.read(reportEditorProvider(_reportId)).controlloRows;
+
+    testWidgets('an Italian decimal comma is read as a number', (tester) async {
+      final container = await pumpOne(tester, 'Number');
+      await tester.enterText(find.byType(TextField), '2,5');
+      await tester.pumpAndSettle();
+
+      expect(rows(container).single.numberValue, 2.5);
+      await close(tester, container);
+    });
+
+    testWidgets('an unanswered Sì/No shows two buttons and No records false in one tap', (
+      tester,
+    ) async {
+      final container = await pumpOne(tester, 'TrueFalse');
+      expect(find.byType(AppToggle), findsNothing);
+      expect(find.text('Sì'), findsOneWidget);
+      expect(rows(container), isEmpty);
+
+      await tester.tap(find.text('No'));
+      await tester.pumpAndSettle();
+
+      expect(rows(container).single.boolValue, isFalse);
+      await close(tester, container);
+    });
+  });
+
+  group("Controlli checklist — a previous visit's answer", () {
+    testWidgets('one tap on the highlighted No records it', (tester) async {
+      final dio = MockDio();
+      when(() => dio.get<Map<String, dynamic>>('/api/tickets/$_ticketId/controls')).thenAnswer(
+        (_) async => _okResponse({
+          'groups': [
+            {
+              'id': 'grp-1',
+              'name': 'Sezione A',
+              'sortOrder': 0,
+              'subgroups': <dynamic>[],
+              'controls': [
+                {
+                  'id': 'tc-1',
+                  'templateControlId': 'tpl-1',
+                  'label': 'Pressione',
+                  'type': 'TrueFalse',
+                  'isRequired': true,
+                  'sortOrder': 0,
+                  'status': 'Completed',
+                  'boolValue': false,
+                },
+              ],
+            },
+          ],
+          'assetProgress': <dynamic>[],
+        }, '/api/tickets/$_ticketId/controls'),
+      );
+      final container = _buildContainer(db: db, dio: dio);
+      await tester.pumpWidget(_buildControlliStep(container));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('No'));
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(reportEditorProvider(_reportId)).controlloRows.single.boolValue,
+        isFalse,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pumpAndSettle();
+    });
+  });
+
+  group('controlliCompletionFor', () {
+    bool done(ControlloRow row) =>
+        controlliCompletionFor(requiredControlIds: ['tc-1'], recordedRows: [row]);
+
+    test('a note or an empty row is not an answer', () {
+      expect(done(const ControlloRow(id: 'r', reportId: _reportId, controlId: 'tc-1')), isFalse);
+      expect(
+        done(const ControlloRow(id: 'r', reportId: _reportId, controlId: 'tc-1', note: 'vista')),
+        isFalse,
+      );
+    });
+
+    test('No and zero are answers', () {
+      expect(
+        done(
+          const ControlloRow(id: 'r', reportId: _reportId, controlId: 'tc-1', boolValue: false),
+        ),
+        isTrue,
+      );
+      expect(
+        done(const ControlloRow(id: 'r', reportId: _reportId, controlId: 'tc-1', numberValue: 0)),
+        isTrue,
+      );
+    });
+  });
 
   group('Controlli checklist — data', () {
     testWidgets('renders the real checklist items with type-driven inputs', (tester) async {

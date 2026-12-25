@@ -14,6 +14,7 @@ import 'dashboard_providers.dart';
 
 import 'package:tasktap_mobile/core/theme/app_palette.dart';
 import 'package:tasktap_mobile/core/theme/app_spacing.dart';
+import '../calendario/widgets/schedule_info_sheet.dart' show showScheduleInfoSheet;
 
 /// The dashboard's work queue: five named tiers, not a single ranked list.
 ///
@@ -250,7 +251,9 @@ class _FocusCard extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: AppCard(
-        onTap: ticketId != null ? () => _open(context, schedule) : null,
+        onTap: ticketId != null
+            ? () => _open(context, schedule)
+            : () => showScheduleInfoSheet(context, schedule),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -315,13 +318,14 @@ class _FocusCard extends ConsumerWidget {
                 // per-instance colour override, and the tier badge just above already carries
                 // the live/green vs. other/accent distinction ("a status is never colour alone",
                 // see _Tier.badge's own doc comment), so this button no longer needs to repeat it.
-                if (ticketId != null)
-                  AppButton(
-                    label: 'Apri',
-                    size: AppButtonSize.sm,
-                    fullWidth: false,
-                    onPressed: () => _open(context, schedule),
-                  ),
+                AppButton(
+                  label: ticketId != null ? 'Apri' : 'Dettagli',
+                  size: AppButtonSize.sm,
+                  fullWidth: false,
+                  onPressed: ticketId != null
+                      ? () => _open(context, schedule)
+                      : () => showScheduleInfoSheet(context, schedule),
+                ),
               ],
             ),
           ],
@@ -399,7 +403,9 @@ class _CompactRow extends ConsumerWidget {
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
-        onTap: schedule.ticketId != null ? () => _open(context, schedule) : null,
+        onTap: schedule.ticketId != null
+            ? () => _open(context, schedule)
+            : () => showScheduleInfoSheet(context, schedule),
       ),
     );
   }

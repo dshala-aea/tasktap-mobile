@@ -697,6 +697,35 @@ class _TicketFilterSheetState extends ConsumerState<_TicketFilterSheet> {
   late DateTime? _dueTo = widget.initial.dueTo;
   late bool _onlyMine = widget.initial.onlyMine;
 
+  /// Lookup fields holding text that names no record. Applying then would silently not filter.
+  final _unresolved = <String>{};
+
+  /// The record [text] stands for, if it is exactly one record's name; marks [field] otherwise.
+  String? _resolve(String field, String text, Iterable<(String, String)> records) {
+    final typed = text.trim().toLowerCase();
+    final exact = [
+      for (final (id, name) in records)
+        if (name.toLowerCase() == typed) id,
+    ];
+    if (typed.isEmpty || exact.length == 1) {
+      _unresolved.remove(field);
+    } else {
+      _unresolved.add(field);
+    }
+    return exact.length == 1 ? exact.single : null;
+  }
+
+  void _setCustomer(String? id, List<Location> locations) {
+    // The site field is rebuilt for another customer, and its typed text goes with it.
+    if (id != _customerId) _unresolved.remove('location');
+    _customerId = id;
+    if (id != null &&
+        _locationId != null &&
+        !locations.any((l) => l.id == _locationId && l.customerId == id)) {
+      _locationId = null;
+    }
+  }
+
   static const _priorities = ['Bassa', 'Media', 'Alta', 'Urgente'];
   static const _statusOptions = [
     _TicketFilter.oggi,
@@ -779,56 +808,61 @@ class _TicketFilterSheetState extends ConsumerState<_TicketFilterSheet> {
               ],
             ),
             const SizedBox(height: AppSpacing.lg),
-            AppFieldShell(
+            // Typed, not scrolled: these three lists run to hundreds of entries.
+            AppLookupField(
               label: domain.term('cliente').singular,
-              child: DropdownButtonFormField<String?>(
-                // ignore: deprecated_member_use — controlled field, needs value not initialValue
-                value: _customerId,
-                items: [
-                  DropdownMenuItem(value: null, child: Text(l10n.filterAllCustomers(domain.clienti.toLowerCase()))),
-                  ...customers.map(
-                    (c) => DropdownMenuItem(value: c.id, child: Text(c.companyName)),
-                  ),
-                ],
-                onChanged: (v) => setState(() {
-                  _customerId = v;
-                  if (v != null &&
-                      _locationId != null &&
-                      !locations.any((l) => l.id == _locationId && l.customerId == v)) {
-                    _locationId = null;
-                  }
-                }),
+              hint: l10n.filterAllCustomers(domain.clienti.toLowerCase()),
+              items: [
+                for (final c in customers)
+                  LookupItem(id: c.id, name: c.companyName, subtitle: c.city),
+              ],
+              selectedId: _customerId,
+              onSelected: (v) => setState(() {
+                _unresolved.remove('customer');
+                _setCustomer(v, locations);
+              }),
+              onFreeText: (text) => setState(
+                () => _setCustomer(
+                  _resolve('customer', text, [for (final c in customers) (c.id, c.companyName)]),
+                  locations,
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            AppFieldShell(
+            AppLookupField(
+              // Rebuilt when the customer changes, so a dropped site does not stay on screen.
+              key: ValueKey('filter-location-$_customerId'),
               label: domain.term('sede').singular,
-              child: DropdownButtonFormField<String?>(
-                // ignore: deprecated_member_use — controlled field, needs value not initialValue
-                value: _locationId,
-                items: [
-                  DropdownMenuItem(value: null, child: Text(l10n.filterAllSites(domain.sedi.toLowerCase()))),
-                  ...visibleLocations.map(
-                    (l) =>
-                        DropdownMenuItem(value: l.id, child: Text(_joinNonEmpty([l.name, l.city]))),
-                  ),
-                ],
-                onChanged: (v) => setState(() => _locationId = v),
+              hint: l10n.filterAllSites(domain.sedi.toLowerCase()),
+              items: [
+                for (final l in visibleLocations)
+                  LookupItem(id: l.id, name: l.name, subtitle: l.city),
+              ],
+              selectedId: _locationId,
+              onSelected: (v) => setState(() {
+                _unresolved.remove('location');
+                _locationId = v;
+              }),
+              onFreeText: (text) => setState(
+                () => _locationId = _resolve('location', text, [
+                  for (final l in visibleLocations) (l.id, l.name),
+                ]),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            AppFieldShell(
+            AppLookupField(
               label: domain.term('tecnico').singular,
-              child: DropdownButtonFormField<String?>(
-                // ignore: deprecated_member_use — controlled field, needs value not initialValue
-                value: _technicianId,
-                items: [
-                  DropdownMenuItem(value: null, child: Text(l10n.filterAllTechnicians(domain.term('tecnico').plural.toLowerCase()))),
-                  ...colleagues.map(
-                    (c) => DropdownMenuItem(value: c.id, child: Text(c.displayName)),
-                  ),
-                ],
-                onChanged: (v) => setState(() => _technicianId = v),
+              hint: l10n.filterAllTechnicians(domain.term('tecnico').plural.toLowerCase()),
+              items: [for (final c in colleagues) LookupItem(id: c.id, name: c.displayName)],
+              selectedId: _technicianId,
+              onSelected: (v) => setState(() {
+                _unresolved.remove('technician');
+                _technicianId = v;
+              }),
+              onFreeText: (text) => setState(
+                () => _technicianId = _resolve('technician', text, [
+                  for (final c in colleagues) (c.id, c.displayName),
+                ]),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -877,6 +911,14 @@ class _TicketFilterSheetState extends ConsumerState<_TicketFilterSheet> {
               onChanged: myId == null ? null : (v) => setState(() => _onlyMine = v),
             ),
             const SizedBox(height: AppSpacing.md),
+            if (_unresolved.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Text(
+                  'Scegli una voce dall\'elenco, oppure svuota il campo.',
+                  style: TextStyle(fontSize: 12, color: context.colors.inkMuted),
+                ),
+              ),
             Row(
               children: [
                 Expanded(
@@ -889,19 +931,21 @@ class _TicketFilterSheetState extends ConsumerState<_TicketFilterSheet> {
                 Expanded(
                   child: AppButton(
                     label: l10n.filterApply,
-                    onPressed: () => Navigator.pop(
-                      context,
-                      _TicketFilters(
-                        status: _status,
-                        customerId: _customerId,
-                        locationId: _locationId,
-                        technicianId: _technicianId,
-                        priority: _priority,
-                        dueFrom: _dueFrom,
-                        dueTo: _dueTo,
-                        onlyMine: _onlyMine,
-                      ),
-                    ),
+                    onPressed: _unresolved.isNotEmpty
+                        ? null
+                        : () => Navigator.pop(
+                            context,
+                            _TicketFilters(
+                              status: _status,
+                              customerId: _customerId,
+                              locationId: _locationId,
+                              technicianId: _technicianId,
+                              priority: _priority,
+                              dueFrom: _dueFrom,
+                              dueTo: _dueTo,
+                              onlyMine: _onlyMine,
+                            ),
+                          ),
                   ),
                 ),
               ],

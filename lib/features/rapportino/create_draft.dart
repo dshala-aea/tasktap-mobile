@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/utils/error_message.dart' show isTransportOrServerFault;
 import '../../data/local/app_database.dart';
 import '../../data/reports/cantiere_report_api_client.dart';
+import '../../data/reports/draft_report_repository.dart' show DraftReportRepository;
 import '../../data/sync/sync_service.dart' show appDatabaseProvider;
 import '../../presentation/providers/auth_providers.dart';
 import '../../presentation/providers/report_editor_providers.dart'
@@ -109,6 +110,65 @@ Future<String?> createLocalDraft(
   );
 
   return id;
+}
+
+/// Deletes a just-created draft the technician closed without putting anything in it.
+///
+/// [asCreated] is the row as first inserted. Every column must still match it, apart from what the
+/// app writes on its own: the autosave time, the silent GPS fix and the instrument prefill. When in
+/// doubt the draft stays.
+Future<void> discardDraftIfUntouched(DraftReportRepository repo, DraftReport asCreated) async {
+  final id = asCreated.id;
+  if (repo.touchedReportIds.contains(id)) return;
+  final now = await repo.getDraft(id);
+  if (now == null || !_onlyAutomaticMetadata(now.metadataJson)) return;
+  final comparable = now.copyWith(
+    updatedAt: Value(asCreated.updatedAt),
+    metadataJson: Value(asCreated.metadataJson),
+    strumentiPrefilled: asCreated.strumentiPrefilled,
+  );
+  if (comparable != asCreated) return;
+
+  if ((await repo.getStaff(id)).isNotEmpty ||
+      (await repo.getSegments(id)).isNotEmpty ||
+      (await repo.getMateriali(id)).isNotEmpty ||
+      (await repo.getControlli(id)).isNotEmpty ||
+      (await repo.getAllegati(id)).isNotEmpty ||
+      (await repo.getServerStrumenti(id)).isNotEmpty) {
+    return;
+  }
+
+  // The Strumenti tile fills in the technician's own kit as soon as the editor opens.
+  final instruments = await repo.getLocalStrumenti(id);
+  if (instruments.isNotEmpty || now.strumentiPrefilled) {
+    final kit = {
+      for (final s in await repo.getStrumentiCatalogue())
+        if (s.isMine) s.id,
+    };
+    final untouchedKit =
+        instruments.length == kit.length &&
+        instruments.every(
+          (i) =>
+              kit.contains(i.strumentoId) &&
+              !i.expiredAcknowledged &&
+              i.usageDescription == null &&
+              i.outcome == null,
+        );
+    if (!untouchedKit) return;
+  }
+
+  await repo.deleteDraft(id);
+}
+
+bool _onlyAutomaticMetadata(String? json) {
+  if (json == null || json.isEmpty) return true;
+  try {
+    final decoded = jsonDecode(json);
+    return decoded is Map &&
+        decoded.keys.every((k) => k == 'gpsLatitude' || k == 'gpsLongitude');
+  } on FormatException {
+    return false;
+  }
 }
 
 /// The tenant every synced row on this device belongs to, or `''` before the first sync.

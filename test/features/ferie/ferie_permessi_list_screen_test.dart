@@ -190,6 +190,10 @@ void main() {
   });
 
   testWidgets('renders requests the client returns, grouped by status', (tester) async {
+    // Tall enough for the lazy list to build its summary footer under all three rows.
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final db = _newDb();
     await _seedColleague(db);
     final fake = _FakeAbsenceRequestApiClient([

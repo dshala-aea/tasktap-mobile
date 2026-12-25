@@ -142,7 +142,7 @@ void main() {
     await tester.tap(find.byKey(_contrattoKey));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Nessun elemento in cache'), findsOneWidget);
+    expect(find.textContaining('Nessun elemento salvato sul telefono'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'tro');
     await tester.pump(const Duration(milliseconds: 400));

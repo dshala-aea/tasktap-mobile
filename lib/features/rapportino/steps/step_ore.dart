@@ -1,11 +1,11 @@
 // dart format width=100
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/widgets/widgets.dart';
 
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
-import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/time/business_time.dart';
@@ -13,6 +13,8 @@ import '../../../core/time/business_time_providers.dart';
 // Uses StepLabel — the padding-free sibling of SectionTitle, for headings inside a padded card.
 import '../../../presentation/providers/report_editor_providers.dart';
 import '../../../presentation/providers/schedule_providers.dart';
+import '../../materiali/materiale_qty_field.dart';
+import '../removed_toast.dart';
 
 import 'package:tasktap_mobile/core/theme/app_palette.dart';
 import 'package:tasktap_mobile/core/theme/app_rack.dart';
@@ -67,12 +69,18 @@ class StepOre extends ConsumerWidget {
           else
             ...state.staffRows.map((row) {
               return Padding(
+                // Keyed: the tile owns its text fields, which must not move to another
+                // technician when a row above is removed.
+                key: ValueKey(row.id),
                 padding: const EdgeInsets.only(bottom: AppSpacing.md),
                 child: _StaffTile(
                   row: row,
                   businessTime: businessTime,
                   onUpdate: (updated) => notifier.updateStaff(updated),
-                  onRemove: () => notifier.removeStaff(row.id),
+                  onRemove: () async {
+                    final undo = await notifier.removeStaff(row.id);
+                    if (context.mounted) showRemovedToast(context, 'Tecnico rimosso', undo);
+                  },
                   onStartTimer: () => notifier.startTimer(row.id),
                   onStopTimer: () => notifier.stopTimer(row.id),
                 ),
@@ -262,9 +270,9 @@ class _StaffTileState extends State<_StaffTile> {
   @override
   void initState() {
     super.initState();
-    _hoursCtrl = TextEditingController(text: widget.row.hoursWorked?.toStringAsFixed(1) ?? '');
+    _hoursCtrl = TextEditingController(text: _fieldText(widget.row.hoursWorked));
     _kmCtrl = TextEditingController(
-      text: widget.row.kmTraveled > 0 ? widget.row.kmTraveled.toStringAsFixed(1) : '',
+      text: widget.row.kmTraveled > 0 ? _fieldText(widget.row.kmTraveled) : '',
     );
   }
 
@@ -275,9 +283,33 @@ class _StaffTileState extends State<_StaffTile> {
     // field (a sync, or the office's edit): the readout swaps between the timer and the field.
     if (widget.row.hoursWorked != oldWidget.row.hoursWorked ||
         (oldWidget.row.segments.isNotEmpty && widget.row.segments.isEmpty)) {
-      final text = widget.row.hoursWorked?.toStringAsFixed(1) ?? '';
-      if (_hoursCtrl.text != text) _hoursCtrl.text = text;
+      _syncText(_hoursCtrl, widget.row.hoursWorked);
     }
+    if (widget.row.kmTraveled != oldWidget.row.kmTraveled) {
+      _syncText(_kmCtrl, widget.row.kmTraveled);
+    }
+  }
+
+  /// Rewrites a box only when it says something else than the row. A keystroke saves the value
+  /// and comes straight back here: reformatting it then would change the text being typed.
+  void _syncText(TextEditingController controller, double? value) {
+    if ((_parseNum(controller.text) ?? 0) == (value ?? 0)) return;
+    controller.text = _fieldText(value);
+  }
+
+  void _onHoursChanged(String v) {
+    final row = widget.row;
+    if (v.trim().isEmpty) {
+      // A row with a start and end falls back to that span when it has no total, so an emptied
+      // box must say zero there, or the old span would be saved as the hours.
+      final hasSpan = row.startTime != null && row.endTime != null;
+      widget.onUpdate(
+        hasSpan ? row.copyWith(hoursWorked: 0) : row.copyWith(clearHoursWorked: true),
+      );
+      return;
+    }
+    final h = _parseNum(v);
+    if (h != null) widget.onUpdate(row.copyWith(hoursWorked: h));
   }
 
   @override
@@ -351,10 +383,7 @@ class _StaffTileState extends State<_StaffTile> {
                         controller: _hoursCtrl,
                         label: 'Ore',
                         suffix: 'h',
-                        onChanged: (v) {
-                          final h = double.tryParse(v.replaceAll(',', '.'));
-                          widget.onUpdate(row.copyWith(hoursWorked: h));
-                        },
+                        onChanged: _onHoursChanged,
                       )
                     : _ReadOnlyHours(hours: row.effectiveHours),
               ),
@@ -365,7 +394,7 @@ class _StaffTileState extends State<_StaffTile> {
                   label: 'Km percorsi',
                   suffix: 'km',
                   onChanged: (v) {
-                    final km = double.tryParse(v.replaceAll(',', '.')) ?? 0.0;
+                    final km = _parseNum(v) ?? 0.0;
                     widget.onUpdate(row.copyWith(kmTraveled: km));
                   },
                 ),
@@ -421,19 +450,19 @@ class _RunningTimerBadge extends StatefulWidget {
   State<_RunningTimerBadge> createState() => _RunningTimerBadgeState();
 }
 
-class _RunningTimerBadgeState extends State<_RunningTimerBadge>
-    with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker((_) => setState(() {}));
+class _RunningTimerBadgeState extends State<_RunningTimerBadge> {
+  // Once a second: the label has no finer digit to redraw.
+  late final Timer _ticker;
 
   @override
   void initState() {
     super.initState();
-    _ticker.start();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _ticker.cancel();
     super.dispose();
   }
 
@@ -448,7 +477,7 @@ class _RunningTimerBadgeState extends State<_RunningTimerBadge>
 
     final label = '$hh:$mm:$ss';
     return Semantics(
-      liveRegion: true,
+      // No live region: it would announce the running time every second.
       button: true,
       label: 'Timer in corso $label, tocca per fermare',
       child: AppTappable(
@@ -458,7 +487,7 @@ class _RunningTimerBadgeState extends State<_RunningTimerBadge>
         border: Border.all(color: context.colors.accent),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         child: ExcludeSemantics(
-          // The tappable's own Semantics above already carries the label + liveRegion; excluding
+          // The tappable's own Semantics above already carries the label; excluding
           // this Text keeps a screen reader from announcing the raw digits a second time.
           child: Text(
             label,
@@ -478,9 +507,19 @@ class _RunningTimerBadgeState extends State<_RunningTimerBadge>
 
 // ── Numeric input field ────────────────────────────────────────────────────────
 
-/// One decimal, comma separator — the app's hours figure everywhere on this screen (the readout,
-/// the "Ore effettive" line), so no two values on one tile are written in two different styles.
-String _formatHours(double hours) => hours.toStringAsFixed(1).replaceAll('.', ',');
+/// One or two decimals, comma separator — the app's hours figure everywhere on this screen (the
+/// readout, the "Ore effettive" line, the total). Two so a quarter hour is not shown as 0,3.
+String _formatHours(double hours) {
+  final s = hours.toStringAsFixed(2);
+  return (s.endsWith('0') ? s.substring(0, s.length - 1) : s).replaceAll('.', ',');
+}
+
+/// The text of an editable box: comma separator, at most two decimals, no padding zeros so there is
+/// nothing to delete before typing more.
+String _fieldText(double? value) =>
+    value == null ? '' : _formatHours(value).replaceFirst(RegExp(r',0$'), '');
+
+double? _parseNum(String text) => double.tryParse(text.trim().replaceAll(',', '.'));
 
 /// The timer's own total, in the footprint the editable Ore field occupies.
 ///
@@ -573,10 +612,8 @@ class _NumField extends StatelessWidget {
               ),
             ),
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      // Both separators, because the keyboard the option above raises is the LOCALE's: an Italian
-      // device offers a comma, and a filter that only allows the dot would silently drop the
-      // keystroke before `onChanged` ever saw it.
-      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+      // Both separators (an Italian keyboard offers a comma), one at most, two decimals.
+      inputFormatters: const [DecimalQtyInputFormatter()],
       onChanged: onChanged,
     );
   }

@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 
+import '../../../core/utils/decimal_input.dart';
 import '../../../core/theme/app_rack.dart';
 import '../../../core/widgets/widgets.dart';
 
@@ -243,10 +244,20 @@ class _AdminContractFormScreenState extends ConsumerState<AdminContractFormScree
     }
     if (!ensureOnlineOrWarn(context, ref)) return;
 
+    // Checked here too: the Form's validators only reach fields the list still has mounted.
+    if ([_priceCtrl.text].any(isInvalidDecimal)) {
+      showAppToast(
+        context,
+        message: 'Controlla i numeri: scrivi per esempio 12,50',
+        tone: ToastTone.error,
+      );
+      return;
+    }
+
     setState(() => _isSaving = true);
     try {
       final api = ref.read(adminApiClientProvider);
-      final price = double.tryParse(_priceCtrl.text.trim());
+      final price = parseDecimal(_priceCtrl.text);
       final scadenzaGiorni = int.tryParse(_scadenzaGiorniCtrl.text.trim());
 
       if (_isEditing) {
@@ -522,6 +533,7 @@ class _AdminContractFormScreenState extends ConsumerState<AdminContractFormScree
             AppTextField(
               label: 'Prezzo (€)',
               controller: _priceCtrl,
+              validator: optionalDecimalValidator,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
             ),
             const SizedBox(height: 16),

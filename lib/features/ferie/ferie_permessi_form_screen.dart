@@ -33,6 +33,14 @@ class _FeriePermessiFormScreenState extends ConsumerState<FeriePermessiFormScree
   bool _isSaving = false;
   bool _submitAttempted = false;
 
+  /// Anything the technician entered, so that back asks before throwing it away.
+  bool get _isDirty =>
+      _reasonCtrl.text.trim().isNotEmpty ||
+      _type != 0 ||
+      _partialTime ||
+      !_isSameDay(_startDate, DateTime.now()) ||
+      !_isSameDay(_endDate, DateTime.now());
+
   @override
   void dispose() {
     _reasonCtrl.dispose();
@@ -165,94 +173,102 @@ class _FeriePermessiFormScreenState extends ConsumerState<FeriePermessiFormScree
     final startLabel = DateFormat('EEEE d MMMM yyyy', 'it').format(_startDate);
     final endLabel = DateFormat('EEEE d MMMM yyyy', 'it').format(_endDate);
 
-    return Scaffold(
-      backgroundColor: context.colors.bg2,
-      appBar: const ScreenHeaderBar(title: 'Nuova richiesta', showBack: true),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.pagePadding,
-          AppSpacing.pagePadding,
-          AppSpacing.pagePadding,
-          context.navClearance,
-        ),
-        children: [
-          AppFieldShell(
-            label: 'Tipo',
-            child: DropdownButtonFormField<int>(
-              initialValue: _type,
-              isExpanded: true,
-              items: [
-                // The nine types the client asked for. The legacy `Permesso` (1) is deliberately
-                // absent: it still renders on old rows but must not be fileable again.
-                for (final t in kSelectableAbsenceTypes)
-                  DropdownMenuItem(value: t, child: Text(kAbsenceTypeLabels[t])),
-              ],
-              onChanged: (t) => t != null ? setState(() => _type = t) : null,
-            ),
+    return PopScope(
+      canPop: !_isDirty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final leave = await confirmDiscardDialog(context);
+        if (leave && context.mounted) Navigator.of(context).pop();
+      },
+      child: Scaffold(
+        backgroundColor: context.colors.bg2,
+        appBar: const ScreenHeaderBar(title: 'Nuova richiesta', showBack: true),
+        body: ListView(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.pagePadding,
+            AppSpacing.pagePadding,
+            AppSpacing.pagePadding,
+            context.navClearance,
           ),
-          const SizedBox(height: 16),
-
-          AdminDateField(label: 'Data inizio', value: startLabel, onTap: _pickStartDate),
-          const SizedBox(height: 16),
-          AdminDateField(label: 'Data fine', value: endLabel, onTap: _pickEndDate),
-          const SizedBox(height: 16),
-
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Permesso orario (solo un giorno singolo)'),
-            value: _partialTime,
-            onChanged: (v) => setState(() => _partialTime = v),
-          ),
-          if (_partialTime) ...[
-            const SizedBox(height: 8),
-            AdminDateField(
-              label: 'Ora inizio',
-              value: _startTime?.format(context) ?? 'Seleziona',
-              onTap: () => _pickTime(true),
-            ),
-            const SizedBox(height: 16),
-            AdminDateField(
-              label: 'Ora fine',
-              value: _endTime?.format(context) ?? 'Seleziona',
-              onTap: () => _pickTime(false),
-            ),
-          ],
-          const SizedBox(height: 16),
-
-          if (_submitAttempted && !_partialTimeValid) ...[
-            InlineAlert(message: _partialTimeMessage, icon: Icons.error_outline),
-            const SizedBox(height: 16),
-          ],
-          AppTextField(
-            label: _reasonRequired ? 'Motivo (obbligatorio)' : 'Motivo (facoltativo)',
-            controller: _reasonCtrl,
-            maxLines: 2,
-            // The submit button reads the note when the type needs one, so it must repaint as the
-            // technician types.
-            onChanged: (_) => setState(() {}),
-          ),
-          if (_reasonRequired && _reasonCtrl.text.trim().isEmpty) ...[
-            const SizedBox(height: 6),
-            if (_submitAttempted)
-              InlineAlert(message: _noteRequiredMessage, icon: Icons.error_outline)
-            else
-              Text(
-                _noteRequiredMessage,
-                style: TextStyle(
-                  fontFamily: 'Archivo',
-                  fontSize: 12,
-                  color: context.colors.inkMuted,
-                ),
+          children: [
+            AppFieldShell(
+              label: 'Tipo',
+              child: DropdownButtonFormField<int>(
+                initialValue: _type,
+                isExpanded: true,
+                items: [
+                  // The nine types the client asked for. The legacy `Permesso` (1) is deliberately
+                  // absent: it still renders on old rows but must not be fileable again.
+                  for (final t in kSelectableAbsenceTypes)
+                    DropdownMenuItem(value: t, child: Text(kAbsenceTypeLabels[t])),
+                ],
+                onChanged: (t) => t != null ? setState(() => _type = t) : null,
               ),
-          ],
-          const SizedBox(height: 32),
+            ),
+            const SizedBox(height: 16),
 
-          AppButton(
-            label: 'Invia richiesta',
-            onPressed: _isSaving ? null : _save,
-            isLoading: _isSaving,
-          ),
-        ],
+            AdminDateField(label: 'Data inizio', value: startLabel, onTap: _pickStartDate),
+            const SizedBox(height: 16),
+            AdminDateField(label: 'Data fine', value: endLabel, onTap: _pickEndDate),
+            const SizedBox(height: 16),
+
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Permesso orario (solo un giorno singolo)'),
+              value: _partialTime,
+              onChanged: (v) => setState(() => _partialTime = v),
+            ),
+            if (_partialTime) ...[
+              const SizedBox(height: 8),
+              AdminDateField(
+                label: 'Ora inizio',
+                value: _startTime?.format(context) ?? 'Seleziona',
+                onTap: () => _pickTime(true),
+              ),
+              const SizedBox(height: 16),
+              AdminDateField(
+                label: 'Ora fine',
+                value: _endTime?.format(context) ?? 'Seleziona',
+                onTap: () => _pickTime(false),
+              ),
+            ],
+            const SizedBox(height: 16),
+
+            if (_submitAttempted && !_partialTimeValid) ...[
+              InlineAlert(message: _partialTimeMessage, icon: Icons.error_outline),
+              const SizedBox(height: 16),
+            ],
+            AppTextField(
+              label: _reasonRequired ? 'Motivo (obbligatorio)' : 'Motivo (facoltativo)',
+              controller: _reasonCtrl,
+              maxLines: 2,
+              // The submit button reads the note when the type needs one, so it must repaint as the
+              // technician types.
+              onChanged: (_) => setState(() {}),
+            ),
+            if (_reasonRequired && _reasonCtrl.text.trim().isEmpty) ...[
+              const SizedBox(height: 6),
+              if (_submitAttempted)
+                InlineAlert(message: _noteRequiredMessage, icon: Icons.error_outline)
+              else
+                Text(
+                  _noteRequiredMessage,
+                  style: TextStyle(
+                    fontFamily: 'Archivo',
+                    fontSize: 12,
+                    color: context.colors.inkMuted,
+                  ),
+                ),
+            ],
+            const SizedBox(height: 32),
+
+            AppButton(
+              label: 'Invia richiesta',
+              onPressed: _isSaving ? null : _save,
+              isLoading: _isSaving,
+            ),
+          ],
+        ),
       ),
     );
   }

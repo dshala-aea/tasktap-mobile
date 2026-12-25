@@ -282,7 +282,7 @@ class _AppTabsState extends State<AppTabs> {
                             '${tab.count}',
                             style: TextStyle(
                               fontFamily: 'Archivo',
-                              fontSize: 9,
+                              fontSize: 11,
                               fontWeight: FontWeight.w700,
                               // accentInk, not raw Y — same dark-mode AA gap as
                               // AppPalette.accentInk's own doc comment describes: this badge's

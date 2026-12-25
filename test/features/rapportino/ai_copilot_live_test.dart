@@ -2044,8 +2044,8 @@ void main() {
       },
     );
 
-    testWidgetsQuarantined('an upload refused for credits says the microphone is unavailable; typed turns '
-        'continue', (tester) async {
+    testWidgetsNoSemantics('an upload refused for credits says the microphone is unavailable; sending stops and '
+        'the manual path is offered', (tester) async {
       final ai = _FakeAi();
       final voice = _FakeVoice()..uploads.add(const AiQuotaExhaustedException());
       await tester.pumpWidget(_wrap(ai, voice));
@@ -2054,15 +2054,10 @@ void main() {
       await _recordOnce(tester);
 
       expect(find.textContaining('registrazione vocale non è disponibile'), findsOneWidget);
-      expect(find.text('Continua senza AI'), findsNothing, reason: 'the session is not blocked');
+      expect(find.text('Continua senza AI'), findsOneWidget);
       // The orb goes dim and stops taking taps: AI credits are gone for the month, so a second tap
-      // could only earn the same refusal. A *failed* turn deliberately leaves it enabled — the
-      // network comes back and speaking again is a legitimate retry.
+      // could only earn the same refusal.
       expect(_micEnabled(tester), isFalse);
-      // GONE: the draft-readable assertion looked for the worker names ("Luca"/"Marco"); Controlla
-      // renders workers as their total hours, never by name.
-      await _typeAndGenerate(tester, 'Scrivo a mano');
-      expect(ai.posted.last.text, 'Scrivo a mano');
       await _unmount(tester);
     });
 

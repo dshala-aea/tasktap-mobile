@@ -26,6 +26,26 @@ class SquadraRuolo {
   static String label(Object? ruolo) => ruolo == capo ? 'Capo' : 'Membro';
 }
 
+/// How the tenant invoices its own customers (`ModalitaFatturazione` on the server).
+enum ModalitaFatturazione {
+  precedente('Precedente'),
+  taskTap('TaskTap'),
+  erp('Erp'),
+  senzaModulo('SenzaModulo');
+
+  const ModalitaFatturazione(this.wire);
+
+  /// The value on the wire, and in the local cache.
+  final String wire;
+
+  static ModalitaFatturazione? tryParse(Object? wire) {
+    for (final mode in values) {
+      if (mode.wire == wire) return mode;
+    }
+    return null;
+  }
+}
+
 /// One existing schedule that overlaps a proposed one, from
 /// `POST /api/schedules/check-conflicts` (`ScheduleConflictDto` in `SchedulesController.cs`).
 class ScheduleConflict {
@@ -1461,6 +1481,14 @@ class AdminApiClient {
       },
     );
     return pagedItems(res.data);
+  }
+
+  /// `GET /api/fatturazione/modalita`. Throws on any answer that is not a known mode.
+  Future<ModalitaFatturazione> modalitaFatturazione() async {
+    final res = await _dio.get<Map<String, dynamic>>('/api/fatturazione/modalita');
+    final wire = res.data?['modalita'];
+    return ModalitaFatturazione.tryParse(wire) ??
+        (throw FormatException('unknown modalita: $wire'));
   }
 
   Future<void> controllaReport(String reportId) async {

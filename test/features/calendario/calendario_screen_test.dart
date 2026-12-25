@@ -24,6 +24,7 @@ import 'package:tasktap_mobile/features/calendario/views/giorno_view.dart';
 import 'package:tasktap_mobile/features/calendario/views/lista_view.dart';
 import 'package:tasktap_mobile/features/calendario/views/mese_view.dart';
 import 'package:tasktap_mobile/features/calendario/views/settimana_view.dart';
+import 'package:tasktap_mobile/features/calendario/widgets/schedule_info_sheet.dart';
 import 'package:tasktap_mobile/presentation/providers/auth_providers.dart';
 
 class MockAuthRepository extends Mock implements IAuthRepository {}
@@ -361,6 +362,7 @@ void main() {
 
   group('GiornoView', () {
     testWidgets('shows hour labels starting at 07:00', (tester) async {
+      await seedSchedules(db);
       await pump(tester, view: CalendarioView.giorno);
       expect(find.text('07:00'), findsOneWidget);
       expect(find.text('08:00'), findsOneWidget);
@@ -495,11 +497,54 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('shows empty grid with no events', (tester) async {
+    testWidgets('an empty day on a device that never synced says so', (tester) async {
       await pump(tester, view: CalendarioView.giorno);
-      // GiornoView renders even with no events (just the hour labels)
-      expect(find.byType(GiornoView), findsOneWidget);
-      expect(find.text('07:00'), findsOneWidget);
+      expect(find.text('Calendario non ancora scaricato'), findsOneWidget);
+      // Still pullable: this is exactly when a refresh is wanted.
+      expect(
+        find.descendant(
+          of: find.byType(GiornoView),
+          matching: find.byType(Scrollable),
+        ),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('two jobs at the same time are both visible, side by side', (tester) async {
+      await seedSchedules(db);
+      await seedAllDaySchedule(db);
+      final today = DateTime.now();
+      final todayUtc = DateTime(today.year, today.month, today.day).toUtc();
+      await db
+          .into(db.schedules)
+          .insert(
+            SchedulesCompanion.insert(
+              id: 'sched-overlap',
+              tenantId: 'tenant-1',
+              createdAt: todayUtc,
+              activityDate: todayUtc,
+              timeStartMinutes: 480,
+              timeEndMinutes: 600,
+              userId: 'u1',
+              statusId: 2,
+              locationId: 'loc-1',
+              title: 'Secondo intervento',
+              description: '',
+            ),
+          );
+      await pump(tester, view: CalendarioView.giorno);
+
+      final first = tester.getRect(find.text('Intervento mattina'));
+      final second = tester.getRect(find.text('Secondo intervento'));
+      expect(first.overlaps(second), isFalse);
+      // The all-day job sits above the grid rather than across it.
+      expect(
+        tester.getRect(find.text('Evento tutto il giorno')).bottom,
+        lessThan(tester.getRect(find.text('07:00')).top),
+      );
+      expect(tester.takeException(), null);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     });
@@ -697,6 +742,18 @@ void main() {
 
       expect(find.text('08:00 – 10:00 · Condominio Aurora'), findsOneWidget);
       expect(find.text('Via Roma 12, 20100 Milano'), findsWidgets);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('tapping a job with no ticket opens its details', (tester) async {
+      await seedSchedules(db);
+      await pump(tester, view: CalendarioView.lista);
+
+      await tester.tap(find.text('Intervento domani'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ScheduleInfoSheet), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     });

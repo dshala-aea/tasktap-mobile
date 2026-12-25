@@ -21,6 +21,10 @@ class DraftReportRepository {
 
   final AppDatabase _db;
 
+  /// Reports the technician picked a file for or removed something from, while the app has been
+  /// running. An untouched-draft discard never deletes these: the row can still look as created.
+  final Set<String> touchedReportIds = {};
+
   // ── Draft header ───────────────────────────────────────────────────────────
 
   /// Create a new local-only draft, returning its id.

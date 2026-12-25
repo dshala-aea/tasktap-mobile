@@ -37,7 +37,7 @@ class ReferencePickerField extends StatefulWidget {
     this.selectedId,
     this.initialText,
     this.hint,
-    this.emptyCacheHint = 'Nessun elemento in cache. Cerca per nome.',
+    this.emptyCacheHint = 'Nessun elemento salvato sul telefono. Cerca per nome.',
     this.enabled = true,
     this.onCleared,
   });

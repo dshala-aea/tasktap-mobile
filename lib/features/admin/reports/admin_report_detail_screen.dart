@@ -32,6 +32,7 @@ import '../../cantiere/cantiere_providers.dart' show cantiereByIdProvider;
 import '../../rapportino/rapportino_list_providers.dart' show rapportinoAllegatiProvider;
 import '../admin_api_client.dart';
 import 'admin_report_list_screen.dart' show adminReportsProvider;
+import 'modalita_fatturazione_provider.dart';
 
 /// Admin report detail — read-only with state transition actions.
 ///
@@ -167,8 +168,15 @@ class _AdminReportDetailScreenState extends ConsumerState<AdminReportDetailScree
         ),
     ];
 
-    final canTransition = stato == 'Inviato' || stato == 'Controllato';
-    final canDownloadXml = stato == 'Fatturato';
+    // The billing actions depend on how the tenant invoices; the server refuses the ones that do
+    // not apply. Null until the cached mode is read: shown, but not yet tappable.
+    final billing = stato == 'Controllato' || stato == 'Fatturato';
+    final mode = billing ? ref.watch(modalitaFatturazioneProvider).value : null;
+    final modeUnknown = billing && mode == null;
+    final invoicedOnWeb = mode == ModalitaFatturazione.taskTap;
+    final canTransition = stato == 'Inviato' || (stato == 'Controllato' && !invoicedOnWeb);
+    final canDownloadXml =
+        stato == 'Fatturato' && (mode == null || mode == ModalitaFatturazione.precedente);
 
     // Controlla/Fattura are role-gated Office/Admin server-side *in addition to* the write
     // permission, so both halves have to hold before any of these is offered. A field seat holding
@@ -256,7 +264,7 @@ class _AdminReportDetailScreenState extends ConsumerState<AdminReportDetailScree
         DetailSectionData(
           title: 'Attività',
           trailing: timeline.isEmpty ? null : DetailSectionMeta('storico'),
-          isEmpty: timeline.isEmpty && !canTransition && !canDownloadXml,
+          isEmpty: timeline.isEmpty && !canTransition && !canDownloadXml && !invoicedOnWeb,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -265,7 +273,7 @@ class _AdminReportDetailScreenState extends ConsumerState<AdminReportDetailScree
                 if (timeline.isNotEmpty) const SizedBox(height: AppSpacing.base),
                 _StateTransitionButtons(
                   stato: stato,
-                  busy: _busy,
+                  busy: _busy || modeUnknown,
                   onTransition: _handleAction,
                   disabledReason: transitionBlockedReason,
                 ),
@@ -279,8 +287,17 @@ class _AdminReportDetailScreenState extends ConsumerState<AdminReportDetailScree
                   label: _busy ? 'Download in corso...' : 'Scarica XML fattura',
                   icon: _busy ? null : const Icon(LucideIcons.download, size: 14),
                   variant: DetailHeroButtonVariant.secondary,
-                  onPressed: _busy || transitionBlockedReason != null ? null : _downloadFatturaXml,
+                  onPressed: _busy || modeUnknown || transitionBlockedReason != null
+                      ? null
+                      : _downloadFatturaXml,
                   disabledReason: transitionBlockedReason,
+                ),
+              ],
+              if (invoicedOnWeb) ...[
+                if (timeline.isNotEmpty) const SizedBox(height: AppSpacing.base),
+                Text(
+                  'La fattura si crea dal web',
+                  style: AppTextStyles.bodySmall.copyWith(color: context.colors.inkMuted),
                 ),
               ],
             ],
@@ -392,6 +409,8 @@ class _AdminReportDetailScreenState extends ConsumerState<AdminReportDetailScree
       }
     } catch (e) {
       if (mounted) {
+        // The mode may have changed since it was read.
+        ref.invalidate(modalitaFatturazioneProvider);
         showAppToast(context, message: 'Impossibile salvare. Riprova.', tone: ToastTone.error);
       }
     } finally {
@@ -413,6 +432,7 @@ class _AdminReportDetailScreenState extends ConsumerState<AdminReportDetailScree
       await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
     } catch (e) {
       if (mounted) {
+        ref.invalidate(modalitaFatturazioneProvider);
         showAppToast(context, message: 'Impossibile scaricare l\'XML.', tone: ToastTone.error);
       }
     } finally {

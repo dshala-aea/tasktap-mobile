@@ -969,18 +969,42 @@ class ReportEditorNotifier extends StateNotifier<ReportEditorState> {
     await _repo.upsertStaff(_staffToCompanion(row, state.reportId, state.tenantId));
   }
 
-  Future<void> removeStaff(String staffId) async {
+  /// Removes a technician and returns the undo: the saved row and its intervals are put back
+  /// exactly as they were (a rebuilt interval would lose the client id the server replays by).
+  Future<Future<void> Function()> removeStaff(String staffId) async {
+    _markTouched();
     // Read the userId before dropping the row: the intervals are keyed by
     // `(reportId, userId)`, not by the staff row's own id, so that is the only handle that can
     // still find them once the row is gone.
-    final removed = state.staffRows.where((r) => r.id == staffId).toList();
+    final reportId = state.reportId;
+    final index = state.staffRows.indexWhere((r) => r.id == staffId);
+    final removed = index < 0 ? null : state.staffRows[index];
+    final saved = (await _repo.getStaff(reportId)).where((r) => r.id == staffId).toList();
+    final segments = (await _repo.getSegments(
+      reportId,
+    )).where((s) => s.userId == removed?.userId).toList();
     final updated = state.staffRows.where((r) => r.id != staffId).toList();
     state = state.copyWith(staffRows: updated);
     await _repo.deleteStaff(staffId);
-    if (removed.isNotEmpty) {
-      await _repo.deleteSegmentsForStaff(state.reportId, removed.first.userId);
+    if (removed != null) {
+      await _repo.deleteSegmentsForStaff(reportId, removed.userId);
     }
     await _autosaveHeader();
+    return () async {
+      // Already added again: the newer row stands. Matched on the person, not the row id (an
+      // imported row has a server id, a re-added one `staff-<userId>`): twice would be paid twice.
+      if (removed == null ||
+          (await _repo.getStaff(reportId)).any((r) => r.userId == removed.userId)) {
+        return;
+      }
+      for (final r in saved) {
+        await _repo.upsertStaff(r.toCompanion(false));
+      }
+      await _repo.upsertSegments([for (final s in segments) s.toCompanion(false)]);
+      if (!mounted) return;
+      state = state.copyWith(staffRows: _reinsert(state.staffRows, removed, index));
+      await _autosaveHeader();
+    };
   }
 
   /// Start on-screen travel/work timer for a staff row.
@@ -1128,11 +1152,27 @@ class ReportEditorNotifier extends StateNotifier<ReportEditorState> {
     await _repo.upsertMateriale(_materialeToCompanion(row, state.tenantId));
   }
 
-  Future<void> removeMateriale(String materialeId) async {
+  /// Removes a material and returns the undo.
+  Future<Future<void> Function()> removeMateriale(String materialeId) async {
+    _markTouched();
+    final index = state.materialeRows.indexWhere((r) => r.id == materialeId);
+    final removed = index < 0 ? null : state.materialeRows[index];
+    final saved = (await _repo.getMateriali(
+      state.reportId,
+    )).where((r) => r.id == materialeId).toList();
     final updated = state.materialeRows.where((r) => r.id != materialeId).toList();
     state = state.copyWith(materialeRows: updated);
     await _repo.deleteMateriale(materialeId);
     await _autosaveHeader();
+    return () async {
+      if (removed == null) return;
+      for (final r in saved) {
+        await _repo.upsertMateriale(r.toCompanion(false));
+      }
+      if (!mounted) return;
+      state = state.copyWith(materialeRows: _reinsert(state.materialeRows, removed, index));
+      await _autosaveHeader();
+    };
   }
 
   Future<void> setMaterialiNotRequired(bool value) async {
@@ -1182,6 +1222,7 @@ class ReportEditorNotifier extends StateNotifier<ReportEditorState> {
   /// Drops a local answer (the technician cleared it): nothing is sent for that control, and a
   /// blank never wipes what the server already holds.
   Future<void> removeControllo(String rowId) async {
+    _markTouched();
     state = state.copyWith(controlloRows: state.controlloRows.where((c) => c.id != rowId).toList());
     await _repo.deleteControllo(rowId);
   }
@@ -1199,6 +1240,7 @@ class ReportEditorNotifier extends StateNotifier<ReportEditorState> {
   }
 
   Future<void> removeControlloRows(List<String> rowIds) async {
+    _markTouched();
     if (rowIds.isEmpty) return;
     final drop = rowIds.toSet();
     state = state.copyWith(
@@ -1228,7 +1270,10 @@ class ReportEditorNotifier extends StateNotifier<ReportEditorState> {
   /// themselves. Used for automatic acquisition on entering Dettagli — see `StepDettagli.initState`.
   Future<GpsCoords?> captureGpsSilently() async {
     final coords = await _captureGpsSilently();
-    if (coords != null) setGps(coords.lat, coords.lng);
+    // A fix can arrive after the screen closed and an untouched draft was discarded: saving it
+    // then would bring the draft back.
+    if (coords == null || !mounted) return coords;
+    if (await _repo.getDraft(state.reportId) != null && mounted) setGps(coords.lat, coords.lng);
     return coords;
   }
 
@@ -1350,6 +1395,7 @@ class ReportEditorNotifier extends StateNotifier<ReportEditorState> {
   }
 
   Future<void> clearCustomerSignature() async {
+    _markTouched();
     if (state.customerSignatureAllegatoId != null) {
       await _repo.deleteAllegato(state.customerSignatureAllegatoId!);
     }
@@ -1368,6 +1414,7 @@ class ReportEditorNotifier extends StateNotifier<ReportEditorState> {
   /// see `DraftReports.technicianSignaturePrefillSuppressed`'s own doc comment for why this needs
   /// to be a persisted column rather than in-memory state.
   Future<void> clearTechnicianSignature() async {
+    _markTouched();
     if (state.technicianSignatureAllegatoId != null) {
       await _repo.deleteAllegato(state.technicianSignatureAllegatoId!);
     }
@@ -1379,6 +1426,11 @@ class ReportEditorNotifier extends StateNotifier<ReportEditorState> {
   }
 
   // ── Step 6: Allegati (photos) ──────────────────────────────────────────────
+
+  /// The technician just picked a file: the draft stays, even while the copy is still running.
+  void markFilePicked() => _markTouched();
+
+  void _markTouched() => _repo.touchedReportIds.add(state.reportId);
 
   Future<void> addAllegato(AllegatoRow row) async {
     await _repo.insertAllegato(
@@ -1400,12 +1452,32 @@ class ReportEditorNotifier extends StateNotifier<ReportEditorState> {
     state = state.copyWith(allegatoRows: [...state.allegatoRows, row]);
   }
 
-  Future<void> removeAllegato(String allegatoId) async {
+  /// Removes a photo or file and returns the undo. The file itself stays on disk, and the saved
+  /// row comes back with its upload state, so an already sent photo is not sent again.
+  Future<Future<void> Function()> removeAllegato(String allegatoId) async {
+    _markTouched();
+    final index = state.allegatoRows.indexWhere((a) => a.id == allegatoId);
+    final removed = index < 0 ? null : state.allegatoRows[index];
+    final saved = (await _repo.getAllegati(
+      state.reportId,
+    )).where((a) => a.id == allegatoId).toList();
     await _repo.deleteAllegato(allegatoId);
     state = state.copyWith(
       allegatoRows: state.allegatoRows.where((a) => a.id != allegatoId).toList(),
     );
+    return () async {
+      if (removed == null) return;
+      for (final a in saved) {
+        await _repo.insertAllegato(a.toCompanion(false));
+      }
+      if (!mounted) return;
+      state = state.copyWith(allegatoRows: _reinsert(state.allegatoRows, removed, index));
+    };
   }
+
+  /// [rows] with [item] back at [index], or at the end if the list got shorter meanwhile.
+  static List<T> _reinsert<T>(List<T> rows, T item, int index) =>
+      [...rows]..insert(index.clamp(0, rows.length), item);
 
   // ── Autosave ───────────────────────────────────────────────────────────────
 

@@ -165,14 +165,26 @@ class _StepDettagliState extends ConsumerState<StepDettagli> {
             const SizedBox(height: 12),
           ] else ...[
             AppLookupField(
-              label: 'Sede',
-              hint: 'Cerca o scrivi l\'ubicazione',
+              label: 'Sede *',
+              hint: 'Scegli la sede dall\'elenco',
+              emptyCacheHint:
+                  'Nessuna sede sincronizzata: collegati a internet per scegliere la sede.',
               items: [for (final l in locations) LookupItem(id: l.id, name: l.name)],
               selectedId: state.locationId,
               initialText: state.locationFreeText,
               onSelected: notifier.setLocationFromCache,
               onFreeText: notifier.setLocationFreeText,
             ),
+            // Sending needs a site id; typed text alone is refused at the very end.
+            if ((state.locationId?.isEmpty ?? true) &&
+                (state.locationFreeText?.trim().isNotEmpty ?? false))
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Text(
+                  'Scegli una sede dall\'elenco: il testo scritto a mano non basta per inviare.',
+                  style: TextStyle(fontSize: 12, color: context.colors.red),
+                ),
+              ),
             const SizedBox(height: 12),
           ],
 

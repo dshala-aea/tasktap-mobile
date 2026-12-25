@@ -76,6 +76,10 @@ final cantiereTimbraSyncServiceProvider = Provider<CantiereTimbraSyncService>((r
 
 // ── Service ───────────────────────────────────────────────────────────────────
 
+/// How sending one day or one close ended. [stop]: no answer, or something left unsent that must
+/// stay ahead of the later days. [refused]: the server said no to all it was asked.
+enum _Push { ok, stop, refused }
+
 class CantiereTimbraSyncService {
   CantiereTimbraSyncService({
     required ICantiereSessionRepository repo,
@@ -123,23 +127,67 @@ class CantiereTimbraSyncService {
   /// app restarts, the app-wide state clears, or a manual sync.
   final UpdateRequiredLatch _updateLatch;
 
+  // ── One run at a time ───────────────────────────────────────────────────────
+  // Two runs side by side would call the end route twice, and the second call could close a visit
+  // opened in between.
+  Future<void>? _inFlight;
+  bool _rerun = false;
+  bool _manualPending = false;
+
   /// Pushes every cantiere event this device still owes the server.
   ///
   /// [manual] (a user-initiated sync) clears the backoff and releases the rows held back by a
-  /// previous permanent refusal, so they are tried again.
-  Future<void> syncNow({bool manual = false}) async {
-    if (manual) {
-      _batchFailures = 0;
-      _batchRetryAt = null;
-      _updateLatch.release();
-    } else if (_updateLatch.blocked) {
-      return;
+  /// previous permanent refusal, so they are tried again, except those of [heldForOffice].
+  ///
+  /// While a clock-out with no clock-in is waiting behind a backoff, a manual sync does nothing:
+  /// `end` takes no visit id, so sending that close now, or a newer visit ahead of it, could end
+  /// the wrong one. The automatic sweep retries in order, as it would have.
+  ///
+  /// A permanent refusal stops an automatic run; a manual one goes on to the later days, unless
+  /// the refused day still has a close that a later run would send through `end`.
+  ///
+  /// A call arriving mid-run schedules one more pass and completes when that pass has finished, so
+  /// a caller that recounts afterwards sees the result.
+  Future<void> syncNow({bool manual = false}) {
+    if (manual) _manualPending = true;
+    final running = _inFlight;
+    if (running != null) {
+      _rerun = true;
+      return running;
     }
+    return _inFlight = _run();
+  }
+
+  Future<void> _run() async {
     try {
-      if (manual) await _clearSyncErrors();
-      final allEvents = await _openUploadQueue();
-      // Resurrection guard — see class doc comment above.
-      final events = allEvents.where((e) => e.notes != cantiereReconciledOrphanMarker).toList();
+      do {
+        _rerun = false;
+        await _syncOnce();
+      } while (_rerun);
+    } finally {
+      _inFlight = null;
+    }
+  }
+
+  Future<void> _syncOnce() async {
+    final manual = _manualPending;
+    _manualPending = false;
+    if (!manual && _updateLatch.blocked) return;
+    try {
+      if (manual) {
+        if (_batchFailures > 0 &&
+            _orphanCloses(await _openUploadQueue()).any((e) => e.syncError == null)) {
+          return;
+        }
+        _batchFailures = 0;
+        _batchRetryAt = null;
+        _updateLatch.release();
+        await _clearSyncErrors();
+      }
+      final queue = await _openUploadQueue();
+      // Left out altogether, so that they do not hold back the rest of their day.
+      final office = {for (final e in _officeCloses(queue)) e.id};
+      final events = queue.where((e) => !office.contains(e.id)).toList();
       if (events.isEmpty) return;
 
       for (final day in _byBusinessDay(events)) {
@@ -147,12 +195,21 @@ class CantiereTimbraSyncService {
         // A day holding a permanent refusal waits for a human (a manual sync re-arms it): sending
         // the rest of that day without the refused events would post half a visit.
         if (day.any((e) => e.syncError != null)) continue;
-        if (!await _pushDay(day)) return;
+        final outcome = await _pushDay(day);
+        if (outcome == _Push.stop || (outcome == _Push.refused && !manual)) return;
       }
     } catch (_) {
       // Swallow: keeps isPendingSync = true for the next attempt.
     }
   }
+
+  /// Refused clock-outs with no clock-in in this phone's queue. The end route takes neither a
+  /// visit id nor, from here, a time: sending one again would close whatever visit is open now.
+  /// They are never released; the office has to close the visit.
+  Future<List<CantierePunche>> heldForOffice() async => _officeCloses(await _openUploadQueue());
+
+  List<CantierePunche> _officeCloses(List<CantierePunche> queue) =>
+      _orphanCloses(queue).where((e) => e.syncError != null).toList();
 
   /// Everything this device has to show the server about, in chronological order: today's events
   /// (the display day) plus every still-pending event from ANY day (the upload backlog).
@@ -164,7 +221,9 @@ class CantiereTimbraSyncService {
     for (final e in await _repo.getPendingEvents()) {
       byId[e.id] = e;
     }
-    return byId.values.toList()..sort((a, b) => a.eventTime.compareTo(b.eventTime));
+    // Resurrection guard — see class doc comment above.
+    return byId.values.where((e) => e.notes != cantiereReconciledOrphanMarker).toList()
+      ..sort((a, b) => a.eventTime.compareTo(b.eventTime));
   }
 
   /// [events] (chronological) grouped by the business day the interval they belong to STARTED on,
@@ -197,12 +256,10 @@ class CantiereTimbraSyncService {
     return at != null && _clock().isBefore(at);
   }
 
-  /// Assembles and POSTs one business day's events. Returns false when the run must stop: a day
-  /// that could not be sent says nothing good about the next one, and both the backoff and the
-  /// refusal hold live for the whole run.
-  Future<bool> _pushDay(List<CantierePunche> day) async {
+  /// Assembles and POSTs one business day's events. See [_Push] for what the caller does next.
+  Future<_Push> _pushDay(List<CantierePunche> day) async {
     // Days already fully synced are common (today's events are always in the read).
-    if (!day.any((e) => e.isPendingSync)) return true;
+    if (!day.any((e) => e.isPendingSync)) return _Push.ok;
 
     // Closes whose opening event this device never recorded — see [_orphanCloses]. They are
     // drained by [_pushOrphanClose], not by the batch.
@@ -213,7 +270,11 @@ class CantiereTimbraSyncService {
     // the batch below may open a newer one for a later visit: draining this first means the end
     // lands on the shift it belongs to instead of the one just created.
     for (final close in orphanCloses) {
-      if (!await _pushOrphanClose(close)) return false;
+      final outcome = await _pushOrphanClose(close);
+      if (outcome == _Push.ok) continue;
+      // A close of this day not tried yet would still be sent by a later run, after whatever the
+      // following days had opened by then.
+      return close == orphanCloses.last ? outcome : _Push.stop;
     }
 
     final intervals = assembleCantiereIntervals(day, businessDateOf: _businessTime.businessDateOf);
@@ -261,10 +322,11 @@ class CantiereTimbraSyncService {
       } catch (e) {
         // Before the permanent branch: a 426 is not a refusal of these events. They stay pending,
         // unmarked, and the run stops without touching the backoff counters.
-        if (_updateLatch.trip(e)) return false;
+        if (_updateLatch.trip(e)) return _Push.stop;
         if (_isPermanent(e)) {
-          await _handleRefusedBatch(day, e);
-          return false;
+          // The orphan closes landed above; the in-memory rows still read pending.
+          await _handleRefusedBatch(day.where((p) => !orphanIds.contains(p.id)).toList(), e);
+          return _Push.refused;
         }
         _batchFailures++;
         final backoff = Duration(seconds: 30 * (1 << (_batchFailures - 1).clamp(0, 6)));
@@ -274,7 +336,7 @@ class CantiereTimbraSyncService {
           '${day.where((p) => p.isPendingSync).length} pending event(s) held, '
           'attempt $_batchFailures/$_maxBatchAttempts',
         );
-        return false;
+        return _Push.stop;
       }
 
       // Mark every local event of this day as synced (by event id, which is the clientId of the
@@ -286,7 +348,7 @@ class CantiereTimbraSyncService {
       );
     }
 
-    return true;
+    return _Push.ok;
   }
 
   /// The 'uscita' rows in [day] that no local opening event closes in front of.
@@ -325,7 +387,7 @@ class CantiereTimbraSyncService {
   /// A 404 is the desired end state, not a failure: the server has no open session left (the
   /// office closed it, or an earlier attempt landed and only the reply was lost). It marks the row
   /// synced like a success.
-  Future<bool> _pushOrphanClose(CantierePunche close) async {
+  Future<_Push> _pushOrphanClose(CantierePunche close) async {
     try {
       final clockDisagreement = await _apiClient.endCantiere(
         EndCantiereRequest(
@@ -343,7 +405,7 @@ class CantiereTimbraSyncService {
       }
     } catch (e) {
       if (_updateLatch.trip(e)) {
-        return false; // the close stays queued and unmarked (see the batch catch above)
+        return _Push.stop; // the close stays queued and unmarked (see the batch catch above)
       } else if (e is DioException && e.response?.statusCode == 404) {
         // Nothing open on the server any more — the visit is closed either way.
       } else if (_isPermanent(e)) {
@@ -351,7 +413,7 @@ class CantiereTimbraSyncService {
           close.id,
           humanErrorMessage(e, azione: 'chiudere la timbratura cantiere'),
         );
-        return false;
+        return _Push.refused;
       } else {
         _batchFailures++;
         final backoff = Duration(seconds: 30 * (1 << (_batchFailures - 1).clamp(0, 6)));
@@ -360,12 +422,12 @@ class CantiereTimbraSyncService {
           'CantiereTimbraSyncService: transient failure closing an orphan punch '
           '(${_describe(e)}); attempt $_batchFailures/$_maxBatchAttempts',
         );
-        return false;
+        return _Push.stop;
       }
     }
 
     await _repo.markSynced([close.id]);
-    return true;
+    return _Push.ok;
   }
 
   /// The server answered and refused: this exact request will never be accepted, so retrying it
@@ -387,8 +449,9 @@ class CantiereTimbraSyncService {
   /// Releases rows held by a permanent refusal so a user-initiated sync tries them again. The
   /// events stay pending either way — only the hold (the message) is dropped.
   Future<void> _clearSyncErrors() async {
+    final office = {for (final e in await heldForOffice()) e.id};
     for (final e in await _repo.getPendingEvents()) {
-      if (e.syncError != null) await _repo.markSyncError(e.id, null);
+      if (e.syncError != null && !office.contains(e.id)) await _repo.markSyncError(e.id, null);
     }
   }
 

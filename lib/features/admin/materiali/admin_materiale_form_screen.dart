@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/decimal_input.dart';
 import '../../../core/theme/app_rack.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -175,12 +176,22 @@ class _AdminMaterialeFormScreenState extends ConsumerState<AdminMaterialeFormScr
     if (!_formKey.currentState!.validate()) return;
     if (!ensureOnlineOrWarn(context, ref)) return;
 
+    // Checked here too: the Form's validators only reach fields the list still has mounted.
+    if ([_purchasePriceCtrl.text, _salePriceCtrl.text, _aliquotaIvaCtrl.text].any(isInvalidDecimal)) {
+      showAppToast(
+        context,
+        message: 'Controlla i numeri: scrivi per esempio 12,50',
+        tone: ToastTone.error,
+      );
+      return;
+    }
+
     setState(() => _isSaving = true);
     try {
       final api = ref.read(adminApiClientProvider);
-      final purchasePrice = double.tryParse(_purchasePriceCtrl.text.trim());
-      final salePrice = double.tryParse(_salePriceCtrl.text.trim());
-      final aliquotaIva = double.tryParse(_aliquotaIvaCtrl.text.trim());
+      final purchasePrice = parseDecimal(_purchasePriceCtrl.text);
+      final salePrice = parseDecimal(_salePriceCtrl.text);
+      final aliquotaIva = parseDecimal(_aliquotaIvaCtrl.text);
 
       if (_isEditing) {
         await api.updateMateriale(
@@ -556,6 +567,7 @@ class _AdminMaterialeFormScreenState extends ConsumerState<AdminMaterialeFormScr
                       child: AppTextField(
                         label: 'Prezzo acquisto (€)',
                         controller: _purchasePriceCtrl,
+                        validator: optionalDecimalValidator,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       ),
                     ),
@@ -564,6 +576,7 @@ class _AdminMaterialeFormScreenState extends ConsumerState<AdminMaterialeFormScr
                       child: AppTextField(
                         label: 'Prezzo vendita (€)',
                         controller: _salePriceCtrl,
+                        validator: optionalDecimalValidator,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       ),
                     ),
@@ -575,6 +588,7 @@ class _AdminMaterialeFormScreenState extends ConsumerState<AdminMaterialeFormScr
                   label: 'Aliquota IVA (%)',
                   hint: 'Vuoto = aliquota di default del tenant',
                   controller: _aliquotaIvaCtrl,
+                  validator: optionalDecimalValidator,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 ),
 

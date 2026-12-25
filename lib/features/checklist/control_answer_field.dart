@@ -36,20 +36,25 @@ class _ControlAnswerFieldState extends ConsumerState<ControlAnswerField> {
   late final TextEditingController _number;
   late final TextEditingController _note;
   late bool _noteOpen;
+  bool _badNumber = false;
 
   ChecklistControl get _c => widget.control;
 
-  ChecklistAnswer get _base =>
-      ref.read(controlAnswersProvider(widget.reportId))[_c.id] ?? _c.stored;
+  /// What this report holds for the control; null until the technician answers here.
+  ChecklistAnswer? get _local => ref.read(controlAnswersProvider(widget.reportId))[_c.id];
+
+  ChecklistAnswer get _base => _local ?? _c.stored;
 
   @override
   void initState() {
     super.initState();
-    final a = _base;
-    _text = TextEditingController(text: a.stringValue ?? '');
-    _number = TextEditingController(text: a.numberValue == null ? '' : _numText(a.numberValue!));
-    _note = TextEditingController(text: a.note ?? '');
-    _noteOpen = a.hasNote;
+    // The boxes hold only what this report records; a previous visit's value is a caption.
+    final local = _local;
+    final number = local?.numberValue;
+    _text = TextEditingController(text: local?.stringValue ?? '');
+    _number = TextEditingController(text: number == null ? '' : _numText(number));
+    _note = TextEditingController(text: _base.note ?? '');
+    _noteOpen = _base.hasNote;
   }
 
   @override
@@ -60,7 +65,8 @@ class _ControlAnswerFieldState extends ConsumerState<ControlAnswerField> {
     super.dispose();
   }
 
-  static String _numText(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : '$v';
+  static String _numText(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : '$v'.replaceAll('.', ',');
 
   static bool _usesString(ControlType t) =>
       t == ControlType.text || t == ControlType.options || t == ControlType.unknown;
@@ -108,11 +114,12 @@ class _ControlAnswerFieldState extends ConsumerState<ControlAnswerField> {
     boolValue: boolValue,
     dateValue: dateValue,
     numberValue: numberValue,
-    note: _base.note,
+    note: _local?.note ?? _note.text,
   );
 
   void _setNote(String text) {
-    final b = _base;
+    // Never from the stored answer: a note must not record the previous visit's value as today's.
+    final b = _local ?? const ChecklistAnswer();
     _commit(
       ChecklistAnswer(
         stringValue: b.stringValue,
@@ -147,6 +154,23 @@ class _ControlAnswerFieldState extends ConsumerState<ControlAnswerField> {
             ),
           ],
         ),
+        if (_badNumber)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Text(
+              'Numero non valido (es. 1234,5). '
+              '${existing?.numberValue == null ? 'Nessun valore salvato' : 'Resta salvato: ${_numText(existing!.numberValue!)}'}',
+              style: TextStyle(fontSize: 13, color: context.colors.red),
+            ),
+          ),
+        if (!(existing?.answers(_c.type) ?? false) && _c.stored.answers(_c.type))
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Text(
+              'Visita precedente: ${_storedText()}',
+              style: TextStyle(fontSize: 13, color: context.colors.inkMuted),
+            ),
+          ),
         if (_noteOpen)
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.xs),
@@ -160,6 +184,14 @@ class _ControlAnswerFieldState extends ConsumerState<ControlAnswerField> {
           ),
       ],
     );
+  }
+
+  String _storedText() {
+    final a = _c.stored;
+    if (a.boolValue != null) return a.boolValue! ? 'Sì' : 'No';
+    if (a.numberValue != null) return _numText(a.numberValue!);
+    if (a.dateValue != null) return DateFormat('dd/MM/yyyy').format(a.dateValue!.toLocal());
+    return a.stringValue ?? '';
   }
 
   Widget _input(ChecklistAnswer shown) {
@@ -187,7 +219,9 @@ class _ControlAnswerFieldState extends ConsumerState<ControlAnswerField> {
               child: _ChoiceButton(
                 label: 'Sì',
                 selected: shown.boolValue == true,
-                onTap: () => _commit(_answer(boolValue: shown.boolValue == true ? null : true)),
+                // Only an answer given here can be taken back: a previous visit's one, shown
+                // highlighted, is confirmed by the tap.
+                onTap: () => _commit(_answer(boolValue: _local?.boolValue == true ? null : true)),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -195,7 +229,7 @@ class _ControlAnswerFieldState extends ConsumerState<ControlAnswerField> {
               child: _ChoiceButton(
                 label: 'No',
                 selected: shown.boolValue == false,
-                onTap: () => _commit(_answer(boolValue: shown.boolValue == false ? null : false)),
+                onTap: () => _commit(_answer(boolValue: _local?.boolValue == false ? null : false)),
               ),
             ),
           ],
@@ -207,7 +241,10 @@ class _ControlAnswerFieldState extends ConsumerState<ControlAnswerField> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           onChanged: (v) {
             final t = v.trim().replaceAll(',', '.');
-            _commit(_answer(numberValue: t.isEmpty ? null : double.tryParse(t)));
+            final n = double.tryParse(t);
+            final bad = t.isNotEmpty && (n == null || !n.isFinite);
+            if (bad != _badNumber || bad) setState(() => _badNumber = bad);
+            if (!bad) _commit(_answer(numberValue: n));
           },
         );
       case ControlType.dateTime:

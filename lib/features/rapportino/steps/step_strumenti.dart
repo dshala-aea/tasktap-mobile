@@ -8,6 +8,7 @@ import 'package:tasktap_mobile/core/theme/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/local/app_database.dart';
 import '../../../presentation/providers/strumenti_selection_providers.dart';
+import '../removed_toast.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // Strumenti — the instruments used on this rapportino
@@ -88,7 +89,10 @@ class StepStrumenti extends ConsumerWidget {
                 child: _StrumentoCard(
                   key: ValueKey('strumento-card-${item.strumentoId}'),
                   item: item,
-                  onRemove: () => notifier.remove(item.strumentoId),
+                  onRemove: () async {
+                    final undo = await notifier.remove(item.strumentoId);
+                    if (context.mounted) showRemovedToast(context, 'Strumento rimosso', undo);
+                  },
                   onAcknowledge: (v) => notifier.setAcknowledged(item.strumentoId, v),
                   onUsageChanged: (v) => notifier.setUsageDescription(item.strumentoId, v),
                   onOutcomeChanged: (v) => notifier.setOutcome(item.strumentoId, v),

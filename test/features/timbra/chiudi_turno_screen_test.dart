@@ -6,6 +6,8 @@
 // cantiere_timbra_screen_test.dart used to cover on `_handleEndCantiere` before it moved here —
 // see chiudi_turno_screen.dart's own header comment on why this is a relocation, not a rewrite.
 
+import 'dart:io' show sleep;
+
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -82,6 +84,17 @@ class _FakeApiClient extends CantiereWorklogApiClient {
           ),
         )
         .toList();
+  }
+}
+
+class _SlowLocationService extends ILocationService {
+  late DateTime answeredAt;
+
+  @override
+  Future<GpsCoords?> getCurrentPosition() async {
+    sleep(const Duration(milliseconds: 1100));
+    answeredAt = DateTime.now().toUtc();
+    return (lat: 45.4654, lng: 9.1859, accuracy: 10.0);
   }
 }
 
@@ -331,4 +344,28 @@ void main() {
       await _teardown(tester);
     },
   );
+
+  for (final offline in [false, true]) {
+    testWidgets('clock-out records the tap time, not the time GPS answered (offline: $offline)', (
+      tester,
+    ) async {
+      await seedCantiere(db);
+      final api = _FakeApiClient(endShouldThrow: offline);
+      final gps = _SlowLocationService();
+      await tester.pumpWidget(_buildHarness(db: db, apiClient: api, locationService: gps));
+      await _openChiudiTurno(tester);
+
+      await tester.tap(find.text('Conferma uscita'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final recorded = offline
+          ? (await db.select(db.cantierePunches).get()).single.eventTime.toUtc()
+          : api.endRequests.single!.deviceUtc!;
+      expect(gps.answeredAt.difference(recorded).inMilliseconds, greaterThanOrEqualTo(1000));
+
+      await _teardown(tester);
+    });
+  }
 }

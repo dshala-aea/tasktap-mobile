@@ -18,6 +18,7 @@ import '../checklist/checklist_providers.dart';
 import '../ticket/ticket_detail_api_client.dart' show flattenTicketControls;
 import 'ai_draft_action.dart';
 import 'ai_draft_feed_card.dart';
+import 'report_extension_validation.dart';
 import 'steps/step_allegati.dart';
 import 'steps/step_dettagli.dart';
 import 'steps/step_materiali_fold.dart';
@@ -118,7 +119,8 @@ class _RapportinoFormScreenState extends ConsumerState<RapportinoFormScreen> {
     // Title alone doesn't count: every draft-creation path pre-fills it, so the tile would read
     // "done" before the technician wrote anything. Done means real details text exists.
     final dettagliDone = editorState.title.isNotEmpty && editorState.details.trim().isNotEmpty;
-    final oreDone = editorState.staffRows.isNotEmpty;
+    // Opening Ore adds the technician by itself, so a row is not the work: hours are.
+    final oreDone = editorState.staffRows.fold<double>(0, (sum, r) => sum + r.effectiveHours) > 0;
     final materialiDone = editorState.materialeRows.isNotEmpty || editorState.materialiNotRequired;
 
     // Vacuously done when there's no ticket to hang controls on (a determined state, not an
@@ -146,6 +148,21 @@ class _RapportinoFormScreenState extends ConsumerState<RapportinoFormScreen> {
     // Asset level: done only when no required asset row is still empty (the server gate mirror).
     final assetMissing = ref.watch(assetChecklistStatusProvider(reportId))?.missing.length ?? 0;
     final controlliDone = ticketLevelDone && assetMissing == 0;
+
+    // The same rules Riepilogo applies before it enables "Invia", so the card never says ready
+    // for a report that cannot be sent. Plus the tiles it does not cover.
+    final validation = editorState.validation.withMissingExtensionFields(
+      ref.watch(reportMissingExtensionFieldsProvider(reportId)).value ?? const <String>[],
+    );
+    final missing = [
+      ...validation.italianMessages,
+      if (editorState.details.trim().isEmpty) 'Descrizione mancante',
+      if (!oreDone && editorState.staffRows.isNotEmpty) 'Ore a zero',
+      if (!controlliDone) 'Controlli da compilare',
+      // The server refuses an expired instrument that was not confirmed.
+      if (ref.watch(strumentiSelectionProvider(reportId)).unacknowledgedExpired > 0)
+        'Strumento con taratura scaduta da confermare',
+    ];
 
     // Once per screen lifetime, after the first frame (a BuildContext for showModalBottomSheet
     // isn't valid mid-build) — and only for a draft with no title yet, so reopening an
@@ -178,37 +195,19 @@ class _RapportinoFormScreenState extends ConsumerState<RapportinoFormScreen> {
         title: 'Rapporto',
         subtitle: subtitle,
         actions: [
-          // Autosave indicator — spinner ↔ cloud used to hard-cut, on the single most-repeated
-          // state change in this screen: it flips on every field edit while filling in a report.
-          // AnimatedSwitcher, matching the idiom this pass already established on Dashboard and
-          // the ticket list.
+          // Autosave indicator. Words, not a cloud: a cloud reads as "uploaded", and this only
+          // ever means written to the phone. Flips on every field edit, hence the fade.
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
             child: Semantics(
-              label: editorState.isSaving
-                  ? 'Salvataggio in corso'
-                  : 'Rapporto di intervento salvato',
               liveRegion: true,
               child: AnimatedSwitcher(
                 duration: AppMotion.duration(context, AppMotion.base),
-                transitionBuilder: (child, animation) =>
-                    FadeTransition(opacity: animation, child: child),
-                child: editorState.isSaving
-                    ? SizedBox(
-                        key: const ValueKey('saving'),
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: context.colors.accent,
-                        ),
-                      )
-                    : Icon(
-                        LucideIcons.cloud,
-                        key: const ValueKey('saved'),
-                        size: 20,
-                        color: context.colors.accentInk,
-                      ),
+                child: _SaveState(
+                  key: ValueKey((editorState.isSaving, editorState.saveError != null)),
+                  isSaving: editorState.isSaving,
+                  failed: editorState.saveError != null,
+                ),
               ),
             ),
           ),
@@ -305,6 +304,7 @@ class _RapportinoFormScreenState extends ConsumerState<RapportinoFormScreen> {
                     ),
                     const SizedBox(height: 20),
                     _CompletionCard(
+                      missing: missing,
                       completed: [
                         dettagliDone,
                         oreDone,
@@ -320,6 +320,7 @@ class _RapportinoFormScreenState extends ConsumerState<RapportinoFormScreen> {
 
                     const SizedBox(height: AppSpacing.sm),
                     _AllegatiRow(
+                      count: editorState.allegatoRows.where((a) => !a.isSignature).length,
                       onTap: () => openCompartmentSheet(
                         context,
                         label: 'Allegati',
@@ -350,9 +351,12 @@ class _RapportinoFormScreenState extends ConsumerState<RapportinoFormScreen> {
 // ══════════════════════════════════════════════════════════════════════════════
 
 class _CompletionCard extends StatelessWidget {
-  const _CompletionCard({required this.completed, required this.onTap});
+  const _CompletionCard({required this.completed, required this.missing, required this.onTap});
 
   final int completed;
+
+  /// What still stands between this draft and a complete send, in plain words.
+  final List<String> missing;
   final VoidCallback onTap;
 
   // Dettagli, Ore, Controlli, Materiali — Controlli split into its own tile from what used to
@@ -361,7 +365,7 @@ class _CompletionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ready = completed == _total;
+    final ready = completed == _total && missing.isEmpty;
     final reducedMotion = MediaQuery.of(context).disableAnimations;
     return Material(
       color: Colors.transparent,
@@ -382,85 +386,106 @@ class _CompletionCard extends StatelessWidget {
               ),
             ],
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Compilazione',
-                    style: TextStyle(
-                      fontFamily: 'Archivo',
-                      color: Colors.white.withAlpha(200),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  // The one number on this whole screen that actually answers "am I done" — used
-                  // to jump straight from one digit to the next with no transition, on the card
-                  // that is the sole way into Riepilogo. A fade-through (out then in, not a
-                  // crossfade) reads as the count ticking over rather than two different cards
-                  // being swapped.
-                  AnimatedSwitcher(
-                    duration: reducedMotion ? Duration.zero : AppMotion.base,
-                    transitionBuilder: (child, animation) =>
-                        FadeTransition(opacity: animation, child: child),
-                    child: Text(
-                      '$completed di $_total',
-                      key: ValueKey(completed),
-                      style: const TextStyle(
-                        fontFamily: 'Archivo Narrow',
-                        color: Colors.white,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
+              Row(
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Compilazione',
+                      style: TextStyle(
+                        fontFamily: 'Archivo',
+                        color: Colors.white.withAlpha(200),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const Spacer(),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  AnimatedSwitcher(
-                    duration: reducedMotion ? Duration.zero : AppMotion.base,
-                    transitionBuilder: (child, animation) =>
-                        FadeTransition(opacity: animation, child: child),
-                    child: Row(
-                      key: ValueKey(ready),
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          ready ? LucideIcons.checkCircle2 : LucideIcons.circleDot,
-                          size: 18,
+                    const SizedBox(height: 4),
+                    // The one number on this whole screen that actually answers "am I done" — used
+                    // to jump straight from one digit to the next with no transition, on the card
+                    // that is the sole way into Riepilogo. A fade-through (out then in, not a
+                    // crossfade) reads as the count ticking over rather than two different cards
+                    // being swapped.
+                    AnimatedSwitcher(
+                      duration: reducedMotion ? Duration.zero : AppMotion.base,
+                      transitionBuilder: (child, animation) =>
+                          FadeTransition(opacity: animation, child: child),
+                      child: Text(
+                        '$completed di $_total',
+                        key: ValueKey(completed),
+                        style: const TextStyle(
+                          fontFamily: 'Archivo Narrow',
                           color: Colors.white,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          ready ? 'Pronto per l\'invio' : 'Da completare',
-                          style: AppTextStyles.titleMedium.copyWith(color: Colors.white),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Text(
-                        'Rivedi e invia',
-                        style: TextStyle(
-                          fontFamily: 'Archivo',
-                          color: Colors.white.withAlpha(200),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                      Icon(LucideIcons.chevronRight, size: 14, color: Colors.white.withAlpha(200)),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      AnimatedSwitcher(
+                        duration: reducedMotion ? Duration.zero : AppMotion.base,
+                        transitionBuilder: (child, animation) =>
+                            FadeTransition(opacity: animation, child: child),
+                        child: Row(
+                          key: ValueKey(ready),
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              ready ? LucideIcons.checkCircle2 : LucideIcons.circleDot,
+                              size: 18,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                ready ? 'Pronto per l\'invio' : 'Da completare',
+                                textAlign: TextAlign.end,
+                                style: AppTextStyles.titleMedium.copyWith(color: Colors.white),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Rivedi e invia',
+                              textAlign: TextAlign.end,
+                              style: TextStyle(
+                                fontFamily: 'Archivo',
+                                color: Colors.white.withAlpha(200),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Icon(LucideIcons.chevronRight, size: 14, color: Colors.white.withAlpha(200)),
+                        ],
+                      ),
                     ],
                   ),
-                ],
-              ),
+                ),
+              ],
+            ),
+              if (missing.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  missing.join(' · '),
+                  style: AppTextStyles.bodySmall.copyWith(color: Colors.white),
+                ),
+              ],
             ],
           ),
         ),
@@ -509,8 +534,9 @@ class _StrumentiRow extends StatelessWidget {
 
 
 class _AllegatiRow extends StatelessWidget {
-  const _AllegatiRow({required this.onTap});
+  const _AllegatiRow({required this.count, required this.onTap});
 
+  final int count;
   final VoidCallback onTap;
 
   @override
@@ -526,7 +552,7 @@ class _AllegatiRow extends StatelessWidget {
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(
-                'Allegati',
+                'Foto e allegati ($count)',
                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: c.ink),
               ),
             ),
@@ -564,29 +590,81 @@ class _StepTile extends StatelessWidget {
     // fit: expand — a bare Stack gives the tile loose constraints, so it shrinks to content
     // width and leaves the badge floating at the grid cell's corner instead of the tile's own
     // corner (visible as a detached circle to the right of each tile).
-    return Stack(
-      fit: StackFit.expand,
+    // Merged so a screen reader hears "Ore, Da fare" as one thing.
+    return MergeSemantics(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          AppCompartmentTile(icon: icon, label: label, onTap: onTap),
+          Positioned(
+            top: 10,
+            right: 10,
+            // The one confirmation that a compartment's work actually registered — returning from
+            // Ore or Materiali having just filled something in, this badge used to just flip with
+            // no transition at all. A scale+fade reads as the tile "catching" the checkmark rather
+            // than silently being a different icon on the next frame.
+            child: AnimatedSwitcher(
+              duration: AppMotion.duration(context, AppMotion.base),
+              transitionBuilder: (child, animation) => ScaleTransition(
+                scale: animation,
+                child: FadeTransition(opacity: animation, child: child),
+              ),
+              child: Row(
+                key: ValueKey(done),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    done ? 'Fatto' : 'Da fare',
+                    style: AppTextStyles.bodySmall.copyWith(color: context.colors.inkMuted),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Icon(
+                    done ? LucideIcons.checkCircle2 : LucideIcons.circle,
+                    size: 16,
+                    color: done ? context.colors.green : context.colors.borderMedium,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Salvato sul telefono" in the header: what the autosave actually guarantees.
+class _SaveState extends StatelessWidget {
+  const _SaveState({super.key, required this.isSaving, required this.failed});
+
+  final bool isSaving;
+  final bool failed;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isSaving) {
+      return Semantics(
+        label: 'Salvataggio in corso',
+        child: SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(strokeWidth: 2, color: context.colors.accent),
+        ),
+      );
+    }
+    final color = failed ? context.colors.red : context.colors.inkMuted;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        AppCompartmentTile(icon: icon, label: label, onTap: onTap),
-        Positioned(
-          top: 10,
-          right: 10,
-          // The one confirmation that a compartment's work actually registered — returning from
-          // Ore or Materiali having just filled something in, this badge used to just flip with
-          // no transition at all. A scale+fade reads as the tile "catching" the checkmark rather
-          // than silently being a different icon on the next frame.
-          child: AnimatedSwitcher(
-            duration: AppMotion.duration(context, AppMotion.base),
-            transitionBuilder: (child, animation) => ScaleTransition(
-              scale: animation,
-              child: FadeTransition(opacity: animation, child: child),
-            ),
-            child: Icon(
-              done ? LucideIcons.checkCircle2 : LucideIcons.circle,
-              key: ValueKey(done),
-              size: 16,
-              color: done ? context.colors.green : context.colors.borderMedium,
-            ),
+        Icon(failed ? LucideIcons.alertCircle : LucideIcons.check, size: 16, color: color),
+        const SizedBox(width: AppSpacing.xs),
+        // Two short lines: the header's actions do not shrink, and the title needs the rest.
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 88),
+          child: Text(
+            failed ? 'Non salvato' : 'Salvato sul telefono',
+            maxLines: 2,
+            style: AppTextStyles.bodySmall.copyWith(color: color),
           ),
         ),
       ],

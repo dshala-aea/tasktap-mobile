@@ -19,6 +19,7 @@ import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/features/ticket/new_ticket_form_state.dart';
 import 'package:tasktap_mobile/features/ticket/steps/read_only_caption.dart';
 import 'package:tasktap_mobile/features/ticket/steps/step_cliente_sede.dart';
+import 'package:tasktap_mobile/data/sync/connectivity_provider.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart';
 
 class MockDio extends Mock implements Dio {}
@@ -180,6 +181,7 @@ void main() {
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
           dioProvider.overrideWithValue(mockDio),
+          isOnlineProvider.overrideWithValue(true),
         ],
         child: _ClienteSedeHarness(
           key: key,
@@ -691,6 +693,106 @@ void main() {
     await selectBetaSpa(tester);
 
     expect(key.currentState!.state.agentId, isNull);
+    await unmount(tester);
+  });
+
+  // ── Sede: searching never creates ──────────────────────────────────────────
+
+  const noSede = NewTicketFormState(customerId: 'cust-1');
+  final createRow = find.byKey(const ValueKey('crea-sede'));
+  Finder sedeInput() => find.byType(TextFormField).at(1);
+  String sedeText(WidgetTester tester) => tester
+      .widget<EditableText>(find.descendant(of: sedeInput(), matching: find.byType(EditableText)))
+      .controller
+      .text;
+
+  void stubCreate() {
+    when(
+      () => mockDio.post<Map<String, dynamic>>('/api/locations', data: any(named: 'data')),
+    ).thenAnswer(
+      (_) async => Response<Map<String, dynamic>>(
+        data: {'id': 'loc-new'},
+        statusCode: 200,
+        requestOptions: RequestOptions(path: '/api/locations'),
+      ),
+    );
+  }
+
+  void verifyNoCreate() => verifyNever(
+    () => mockDio.post<Map<String, dynamic>>(any(), data: any(named: 'data')),
+  );
+
+  testWidgets('a pause while searching the sede creates nothing', (tester) async {
+    stubCreate();
+    await pumpStep(tester, state: noSede);
+
+    await tester.enterText(sedeInput(), 'via ro');
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    verifyNoCreate();
+    expect(createRow, findsOneWidget);
+    expect(find.text('Crea nuova sede «via ro»'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('tapping the create row creates the sede once and selects it', (tester) async {
+    stubCreate();
+    final key = await pumpStep(tester, state: noSede);
+
+    await tester.enterText(sedeInput(), 'Via Nuova 5');
+    await tester.pumpAndSettle();
+    await tester.tap(createRow);
+    await tester.pumpAndSettle();
+
+    final data =
+        verify(
+              () => mockDio.post<Map<String, dynamic>>(
+                '/api/locations',
+                data: captureAny(named: 'data'),
+              ),
+            ).captured.single
+            as Map;
+    expect(data['customerId'], 'cust-1');
+    expect(data['name'], 'Via Nuova 5');
+    expect(key.currentState!.state.locationId, 'loc-new');
+    expect(sedeText(tester), 'Via Nuova 5');
+    expect(createRow, findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('no create row for the exact name of a sede the customer already has', (tester) async {
+    await pumpStep(tester, state: noSede);
+
+    await tester.enterText(sedeInput(), 'sede milano');
+    await tester.pumpAndSettle();
+
+    expect(createRow, findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('typing over a chosen sede releases it and keeps the typed text', (tester) async {
+    final key = await pumpStep(tester);
+
+    await tester.enterText(sedeInput(), 'Sede Mil');
+    await tester.pumpAndSettle();
+
+    expect(key.currentState!.state.locationId, isNull);
+    expect(sedeText(tester), 'Sede Mil');
+    expect(createRow, findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('changing the customer drops the half-typed sede', (tester) async {
+    await insertSecondCustomer();
+    await pumpStep(tester, state: noSede);
+
+    await tester.enterText(sedeInput(), 'Via Ro');
+    await tester.pumpAndSettle();
+    await selectBetaSpa(tester);
+
+    expect(sedeText(tester), isEmpty);
+    expect(createRow, findsNothing);
     await unmount(tester);
   });
 }

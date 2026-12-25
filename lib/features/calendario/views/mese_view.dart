@@ -156,7 +156,7 @@ class MeseView extends ConsumerWidget {
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
                                     color: isSelected
-                                        ? Colors.white
+                                        ? context.colors.brandOn
                                         : inMonth
                                         ? context.colors.ink
                                         : context.colors.inkDisabled,
@@ -214,7 +214,7 @@ class _EventDots extends StatelessWidget {
               child: Icon(
                 LucideIcons.users,
                 size: 8,
-                color: isSelected ? Colors.white : context.colors.amber,
+                color: isSelected ? context.colors.brandOn : context.colors.amber,
               ),
             ),
           ...List.generate(show, (i) {
@@ -223,7 +223,7 @@ class _EventDots extends StatelessWidget {
               height: 4,
               margin: const EdgeInsets.symmetric(horizontal: 1),
               decoration: BoxDecoration(
-                color: isSelected ? Colors.white : context.colors.amber,
+                color: isSelected ? context.colors.brandOn : context.colors.amber,
                 shape: BoxShape.circle,
               ),
             );

@@ -1,5 +1,6 @@
 // dart format width=100
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
@@ -213,14 +214,13 @@ class _ToastCardState extends State<_ToastCard> with SingleTickerProviderStateMi
   Widget build(BuildContext context) {
     final v = context.vetro;
     final style = _toneStyle(v);
-    // Used to skip navClearance's 74px on the theory that a brief toast "slightly overlapping"
-    // the floating nav pill on root-tab screens was a smaller cost than dead space on the
-    // full-screen routes that have no nav. In practice the overlap wasn't slight: both this card
-    // and the nav pill are translucent Vetro glass, so stacking them doesn't dim one behind the
-    // other — it blurs two glass panels together and the toast's text becomes unreadable. A few
-    // extra px of empty margin under the toast on a nav-less route is a far smaller cost than
-    // that, so this always clears the nav's full height now.
-    final bottomInset = context.navClearance;
+    // Always clears the floating nav, even on routes without it: overlapping the pill made the
+    // toast unreadable. With the keyboard up the nav is hidden under it, and validation messages
+    // show exactly then, so sit just above the keyboard instead.
+    final bottomInset = math.max(
+      context.navClearance,
+      MediaQuery.viewInsetsOf(context).bottom + AppRack.navGap,
+    );
 
     return Positioned(
       left: AppSpacing.pagePadding,
@@ -245,13 +245,6 @@ class _ToastCardState extends State<_ToastCard> with SingleTickerProviderStateMi
                   color: context.colors.surface,
                   border: Border.all(color: context.colors.borderLight),
                   borderRadius: AppRack.freeShape,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withAlpha(46),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
                 ),
                 child: Row(
                   children: [

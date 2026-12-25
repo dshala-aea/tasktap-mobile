@@ -329,7 +329,7 @@ class ImpostazioniScreen extends ConsumerWidget {
                   _LinkRow(
                     icon: LucideIcons.clock,
                     title: 'Coda di sincronizzazione',
-                    subtitle: 'Timbrature in attesa o rifiutate: rivedi, elimina, riprova',
+                    subtitle: 'Tutto ciò che non è ancora stato inviato: controlla e riprova',
                     onTap: () => context.push(AppRoutes.altroCodaSync),
                   ),
                   _LinkRow(

@@ -18,7 +18,7 @@ import 'list_summary_footer.dart';
 
 /// A header text action (`Nuovo`) in the prototype's mono uppercase stamp-red treatment.
 ///
-/// Kept a real 44px target without changing the 8.5px glyphs. Pass `null` when the role cannot
+/// A real 44px target around the 11px label. Pass `null` when the role cannot
 /// write: permission-denied hides the action by simply not supplying it.
 class ListHeaderAction extends StatelessWidget {
   const ListHeaderAction({
@@ -46,7 +46,7 @@ class ListHeaderAction extends StatelessWidget {
         child: Text(
           label.toUpperCase(),
           style: AppTextStyles.docCode.copyWith(
-            fontSize: 8.5,
+            fontSize: 11,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.42,
             color: context.colors.accentInk,

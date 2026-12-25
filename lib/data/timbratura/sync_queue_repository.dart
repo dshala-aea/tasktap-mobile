@@ -18,17 +18,20 @@ class SyncQueueRepository {
 
   final AppDatabase _db;
 
+  SimpleSelectStatement<$WorkSessionsTable, WorkSession> _queue() => _db.select(_db.workSessions)
+    ..where(
+      (s) =>
+          (s.isPendingSync.equals(true) &
+              (s.notes.isNull() | s.notes.equals(reconciledOrphanMarker).not())) |
+          s.notes.equals(syncFailedMarker),
+    )
+    ..orderBy([(s) => OrderingTerm.asc(s.eventTime)]);
+
   /// Queue items, oldest first.
-  Stream<List<WorkSession>> watchQueue() =>
-      (_db.select(_db.workSessions)
-            ..where(
-              (s) =>
-                  (s.isPendingSync.equals(true) &
-                      (s.notes.isNull() | s.notes.equals(reconciledOrphanMarker).not())) |
-                  s.notes.equals(syncFailedMarker),
-            )
-            ..orderBy([(s) => OrderingTerm.asc(s.eventTime)]))
-          .watch();
+  Stream<List<WorkSession>> watchQueue() => _queue().watch();
+
+  /// The same, read once.
+  Future<List<WorkSession>> getQueue() => _queue().get();
 
   /// Whether [item] can be deleted on its own, given the whole [queue] (oldest first).
   ///

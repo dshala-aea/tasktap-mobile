@@ -155,6 +155,30 @@ void main() {
     final text = tester.widget<Text>(find.textContaining('da riprovare'));
     expect(text.style?.color, AppPalette.light.inkInverse);
   });
+
+  testWidgets('is a full-size tap target that reports the tap', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          connectivityProvider.overrideWith(() => _FakeConnectivity(true)),
+          pendingSyncCountProvider.overrideWith((ref) => Stream.value((pending: 3, failed: 0))),
+        ],
+        child: MaterialApp(
+          home: Scaffold(body: Column(children: [OfflineSyncBanner(onTap: () => taps++)])),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      tester.getSize(find.byKey(const Key('offlineSyncBannerContainer'))).height,
+      greaterThanOrEqualTo(44),
+    );
+    await tester.tap(find.text('3 in coda'));
+    expect(taps, 1);
+  });
 }
 
 class _FakeConnectivity extends ConnectivityNotifier {

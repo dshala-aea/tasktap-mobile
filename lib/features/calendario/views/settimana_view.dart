@@ -87,7 +87,7 @@ class SettimanaView extends ConsumerWidget {
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
                             color: isToday
-                                ? Colors.white
+                                ? context.colors.brandOn
                                 : context.colors.inkMuted,
                             letterSpacing: 0.5,
                           ),
@@ -99,7 +99,9 @@ class SettimanaView extends ConsumerWidget {
                             fontFamily: 'Archivo Narrow',
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: isToday ? Colors.white : context.colors.ink,
+                            color: isToday
+                                ? context.colors.brandOn
+                                : context.colors.ink,
                           ),
                         ),
                       ],

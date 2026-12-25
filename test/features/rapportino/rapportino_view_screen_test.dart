@@ -742,13 +742,14 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('falls back to the raw id when the mirror does not know it', (tester) async {
+    testWidgets('says "not downloaded yet", never the raw id, when the mirror does not know it', (tester) async {
       await _seedSubmittedDraft(db); // customerId 'Cliente Srl', locationId 'sede-abc' — no rows
       await tester.pumpWidget(_buildView(db: db));
       await tester.pumpAndSettle();
 
-      expect(find.text('Cliente Srl'), findsOneWidget);
-      expect(find.text('sede-abc'), findsOneWidget);
+      expect(find.text('Cliente non ancora scaricato'), findsOneWidget);
+      expect(find.text('Sede non ancora scaricata'), findsOneWidget);
+      expect(find.textContaining('sede-abc'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -1182,7 +1183,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('falls back to the raw control id when the checklist is not cached', (
+    testWidgets('never shows the raw control id when the checklist is not cached', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(800, 2400));
@@ -1201,7 +1202,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Controlli'), findsOneWidget);
-      expect(find.text('Controllo tc-9'), findsOneWidget);
+      expect(find.textContaining('tc-9'), findsNothing);
+      expect(find.text('Controllo'), findsOneWidget);
       expect(find.text('Tutto ok'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());

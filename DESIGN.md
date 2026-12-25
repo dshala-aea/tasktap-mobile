@@ -185,8 +185,8 @@ guard banners and the rail's own hairline are all 2px / 1px `Rule`.
 ## Components
 
 ### Buttons
-- **Shape:** `AppRack.cellRadius`-family rounding (see Shapes' own honesty note — `AppButton`
-  currently uses a slightly larger local radius scale of its own).
+- **Shape:** `AppRack.cellRadius` (2px) at every size.
+- **Size:** `sm` draws a 32px key inside a 44px touch area; `md`/`lg` are at least 44px.
 - **Primary:** Stamp Red fill, `brandOn` (near-white paper) text/icon — never Stamp Red used
   directly as a text color on a surface that isn't a solid fill (`AppPalette.accentInk` exists
   specifically for the rare case text needs the accent's hue and must survive both themes).

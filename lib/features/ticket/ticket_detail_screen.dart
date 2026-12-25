@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/utils/phone_launcher.dart';
 import '../../core/auth/access.dart';
 import '../../core/files/capture_store.dart';
 import '../../core/router/app_router.dart';
@@ -164,20 +165,33 @@ class _TicketDetailBody extends ConsumerWidget {
     final customerAsync = ref.watch(customerByIdProvider(ticket.customerId));
     final locationAsync = ref.watch(locationByIdProvider(ticket.locationId));
 
-    final customerName = customerAsync.value?.companyName ?? ticket.customerId;
-    final locationName = locationAsync.value?.name ?? ticket.locationId;
+    final customerName = _syncedName(
+      customerAsync.whenData((c) => c?.companyName),
+      'Cliente non ancora scaricato',
+    );
+    final locationName = _syncedName(
+      locationAsync.whenData((l) => l?.name),
+      'Sede non ancora scaricata',
+    );
+    final phone = dialableNumber([
+      locationAsync.value?.phone,
+      customerAsync.value?.cellulare,
+      customerAsync.value?.phone,
+    ]);
     final locationAddress = [
       locationAsync.value?.address,
       locationAsync.value?.city,
       locationAsync.value?.postalCode,
     ].where((s) => s != null && s.isNotEmpty).join(', ');
     // Was the raw `assignedUserId` — a GUID, rendered at a technician as the answer to "who has
-    // this job". Resolved from the synced colleagues mirror, so it still reads offline; falls back
-    // to the id when the mirror does not know it rather than showing nothing.
+    // this job". Resolved from the synced colleagues mirror, so it still reads offline.
     final assignedId = ticket.assignedUserId;
     final tecnicoLabel = assignedId == null
         ? '—'
-        : (ref.watch(colleagueNameProvider(assignedId)).value ?? assignedId);
+        : _syncedName(
+            ref.watch(colleagueNameProvider(assignedId)),
+            _unknownColleague,
+          );
 
     // Feature audit module #11, Gap D: a technician working this ticket had no way to see the
     // contract it's tied to — contracts are only reachable via the admin-only /altro/contratti
@@ -525,6 +539,14 @@ class _TicketDetailBody extends ConsumerWidget {
                     address: locationAddress,
                   ),
                 ),
+              if (phone != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.base),
+                  child: AppButton.ghost(
+                    label: 'Chiama $phone',
+                    onPressed: () => _call(context, phone),
+                  ),
+                ),
               _TicketCompartmentGrid(
                 labels: [l10n.ticketDetailTabReport, domain.term('controllo').singular],
                 contentBuilder: compartmentContent,
@@ -539,6 +561,22 @@ class _TicketDetailBody extends ConsumerWidget {
       // no server read behind this screen to re-issue. The compartment sheets fetch when opened.
       onRefresh: () => refreshWithFeedback(context, ref),
     );
+  }
+
+  Future<void> _call(BuildContext context, String number) async {
+    var opened = false;
+    try {
+      opened = await openDialer(number);
+    } catch (_) {
+      // Reported below: a device with no dialler throws instead of answering false.
+    }
+    if (!opened && context.mounted) {
+      showAppToast(
+        context,
+        message: 'Impossibile avviare la chiamata al numero $number.',
+        tone: ToastTone.error,
+      );
+    }
   }
 
   Future<void> _createRapportino(
@@ -1329,6 +1367,7 @@ final _ticketTimelineProvider = Provider.autoDispose
       final statusMap = ref.watch(ticketStatusMapProvider).value ?? const {};
       final typeMap = ref.watch(ticketTypeMapProvider).value ?? const {};
       final businessTime = ref.watch(businessTimeProvider);
+      final colleagueNames = _namesById(ref.watch(allColleaguesProvider).value);
       final now = DateTime.now();
 
       String when(DateTime t) {
@@ -1372,7 +1411,8 @@ final _ticketTimelineProvider = Provider.autoDispose
             end,
             DetailActivityEvent(
               time: when(end),
-              title: 'Intervento chiuso',
+              // A stopped timer, not a closed ticket.
+              title: 'Lavoro terminato',
               meta: w.duration == null ? null : 'Durata ${_hhmm(w.duration!)}',
             ),
           ));
@@ -1385,7 +1425,7 @@ final _ticketTimelineProvider = Provider.autoDispose
           DetailActivityEvent(
             time: when(at),
             title: _StoricoTab._fieldLabel(h.fieldName),
-            meta: _StoricoTab._change(h, statusMap, typeMap),
+            meta: _StoricoTab._change(h, statusMap, typeMap, colleagueNames),
             tone: h.fieldName == 'StatusId'
                 ? DetailEventTone.warn
                 : DetailEventTone.neutral,
@@ -1414,6 +1454,21 @@ class _TicketActivityTimeline extends ConsumerWidget {
     );
   }
 }
+
+const _unknownColleague = 'Nome non ancora scaricato';
+
+/// A name read from the mirror, never the record's id: blank-ish while the read is still running,
+/// [missing] once the mirror has answered that it does not have it.
+String _syncedName(AsyncValue<String?> name, String missing) => name.when(
+  data: (n) => n ?? missing,
+  error: (_, _) => missing,
+  loading: () => '…',
+);
+
+/// Null until the colleagues have been read.
+Map<String, String>? _namesById(List<Colleague>? colleagues) => colleagues == null
+    ? null
+    : {for (final c in colleagues) c.id: c.displayName};
 
 extension on String {
   String? get nullIfEmpty => isEmpty ? null : this;
@@ -2838,6 +2893,7 @@ class _StoricoTab extends ConsumerWidget {
     final async = ref.watch(ticketHistoryProvider(ticketId));
     final statusMap = ref.watch(ticketStatusMapProvider).value ?? {};
     final typeMap = ref.watch(ticketTypeMapProvider).value ?? {};
+    final colleagueNames = _namesById(ref.watch(allColleaguesProvider).value);
 
     return async.when(
       loading: () => const _TabLoading(),
@@ -2881,7 +2937,7 @@ class _StoricoTab extends ConsumerWidget {
                     color: context.colors.inkMuted,
                   ),
                   title: _fieldLabel(e.fieldName),
-                  subtitle: _change(e, statusMap, typeMap),
+                  subtitle: _change(e, statusMap, typeMap, colleagueNames),
                   meta: Text(
                     DateFormat(
                       'dd/MM HH:mm',
@@ -2918,14 +2974,20 @@ class _StoricoTab extends ConsumerWidget {
     TicketHistoryEntryDto e,
     Map<int, String> statusMap,
     Map<int, String> typeMap,
+    Map<String, String>? colleagueNames,
   ) {
     String render(String? v) {
       if (v == null || v.isEmpty) return '—';
+      if (e.fieldName == 'AssignedUserId') {
+        return colleagueNames == null ? '…' : colleagueNames[v] ?? _unknownColleague;
+      }
       final asInt = int.tryParse(v);
       if (asInt != null) {
         if (e.fieldName == 'StatusId') return statusMap[asInt] ?? v;
         if (e.fieldName == 'TypeId') return typeMap[asInt] ?? v;
       }
+      // Any other reference field has no name to resolve to, and its value is an internal id.
+      if (e.fieldName.endsWith('Id') && asInt == null) return 'altro valore';
       return v;
     }
 

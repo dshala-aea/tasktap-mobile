@@ -131,6 +131,27 @@ void main() {
     });
   });
 
+  group('StepDettagli — Sede must come from the list', () {
+    testWidgets('a typed site says it is not enough, on the field', (tester) async {
+      final container = _buildContainer(db: db, locationFreeText: 'Capannone nord');
+      addTearDown(container.dispose);
+      await tester.pumpWidget(_buildStep(container));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('SEDE *', findRichText: true), findsOneWidget);
+      expect(find.textContaining('Scegli una sede dall\'elenco'), findsOneWidget);
+    });
+
+    testWidgets('no error before anything is typed', (tester) async {
+      final container = _buildContainer(db: db);
+      addTearDown(container.dispose);
+      await tester.pumpWidget(_buildStep(container));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Scegli una sede dall\'elenco'), findsNothing);
+    });
+  });
+
   group('StepDettagli — Diagnosi / Soluzione', () {
     testWidgets('hidden on a report with no ticket and no stored diagnosi/soluzione', (
       tester,
@@ -192,7 +213,8 @@ void main() {
 
       expect(find.text('TICK-042'), findsOneWidget);
       expect(find.byIcon(LucideIcons.check), findsOneWidget);
-      expect(find.byIcon(LucideIcons.x), findsNothing);
+      // The tick only reports the link; the separate X is what removes it.
+      expect(find.byTooltip('Rimuovi collegamento'), findsOneWidget);
     });
 
     testWidgets('Cantiere field shows the resolved check icon when cantiereId is set', (
@@ -210,7 +232,8 @@ void main() {
 
       expect(find.text('Cantiere Via Roma'), findsOneWidget);
       expect(find.byIcon(LucideIcons.check), findsOneWidget);
-      expect(find.byIcon(LucideIcons.x), findsNothing);
+      // The tick only reports the link; the separate X is what removes it.
+      expect(find.byTooltip('Rimuovi collegamento'), findsOneWidget);
     });
   });
 
@@ -260,7 +283,7 @@ void main() {
       // Not an editable lookup field: its label (AppFieldLabel upper-cases "Cliente *"/"Sede"
       // into "CLIENTE *"/"SEDE") must not render at all.
       expect(find.text('CLIENTE *'), findsNothing);
-      expect(find.text('SEDE'), findsNothing);
+      expect(find.text('SEDE *', findRichText: true), findsNothing);
     });
 
     testWidgets('stays an editable lookup field when no ticket is linked', (tester) async {
@@ -275,7 +298,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('CLIENTE *'), findsOneWidget);
-      expect(find.text('SEDE'), findsOneWidget);
+      expect(find.text('SEDE *', findRichText: true), findsOneWidget);
       expect(find.text('Cliente · '), findsNothing);
     });
   });
