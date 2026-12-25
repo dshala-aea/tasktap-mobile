@@ -358,8 +358,8 @@ void main() {
       final client = CantiereWorklogApiClient(dio);
       return capture(
         () => client.endCantiere(
-          // `workLogId` is sent too, but the snapshot predates it: add it here at the next resync.
           const EndCantiereRequest(
+            workLogId: '00000000-0000-0000-0000-000000000001',
             description: 'lavoro concluso',
             departureLatitude: 45.4,
             departureLongitude: 9.1,
