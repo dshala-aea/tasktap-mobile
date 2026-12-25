@@ -244,17 +244,25 @@ class StepMaterialiFold extends ConsumerWidget {
   }
 
   Future<void> _pickImage(BuildContext context, WidgetRef ref, ImageSource source) async {
+    // Held until the copies are saved: closing the sheet or the editor meanwhile must neither
+    // dispose the notifier nor leave `ref` as the only way to the store.
+    final editor = ProviderScope.containerOf(
+      context,
+    ).listen(reportEditorProvider(reportId), (_, _) {});
     final notifier = ref.read(reportEditorProvider(reportId).notifier);
+    final storeFuture = ref.read(captureStoreProvider.future)..ignore();
     try {
       final images = await pickReportImages(source: source);
       if (images.isEmpty) return;
+      notifier.markFilePicked();
+      final store = await storeFuture;
       for (var index = 0; index < images.length; index++) {
         final xfile = images[index];
         // Copy into the app's own `captures/` BEFORE anything points at it: the picker's path lives
         // in purgeable temp storage, and a purge between now and submit is a rapportino that can
         // never be sent (audit F6). A copy failure throws into the catch below, so a temp path is
         // never what the draft ends up holding.
-        final captured = await (await ref.read(captureStoreProvider.future)).save(
+        final captured = await store.save(
           xfile.path,
           fileName: xfile.name,
           // The plugin re-encodes a picked image to JPEG (imageQuality is set), so an unknown
@@ -283,6 +291,8 @@ class StepMaterialiFold extends ConsumerWidget {
           tone: ToastTone.error,
         );
       }
+    } finally {
+      editor.close();
     }
   }
 
@@ -290,7 +300,13 @@ class StepMaterialiFold extends ConsumerWidget {
   /// same `addAllegato` path — same local row shape, same pending-upload flag, same eventual
   /// upload — images already use; only the source and the resulting `contentType` differ.
   Future<void> _pickDocument(BuildContext context, WidgetRef ref) async {
+    // Held until the copies are saved: closing the sheet or the editor meanwhile must neither
+    // dispose the notifier nor leave `ref` as the only way to the store.
+    final editor = ProviderScope.containerOf(
+      context,
+    ).listen(reportEditorProvider(reportId), (_, _) {});
     final notifier = ref.read(reportEditorProvider(reportId).notifier);
+    final storeFuture = ref.read(captureStoreProvider.future)..ignore();
     try {
       final dynamic result = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -310,9 +326,10 @@ class StepMaterialiFold extends ConsumerWidget {
       // Path-based, like image_picker's XFile above — this app ships mobile-only (no web/
       // target), where FilePicker always returns a real file path.
       if (picked.path == null) return;
+      notifier.markFilePicked();
       // Same durable-copy rule as the photo picker above (audit F6): the picked document is
       // copied into `captures/` now, and only that path is stored on the draft.
-      final captured = await (await ref.read(captureStoreProvider.future)).save(
+      final captured = await (await storeFuture).save(
         picked.path!,
         fileName: picked.name,
         contentType: contentTypeForFileName(picked.name, fallback: 'application/pdf'),
@@ -336,6 +353,8 @@ class StepMaterialiFold extends ConsumerWidget {
           tone: ToastTone.error,
         );
       }
+    } finally {
+      editor.close();
     }
   }
 }

@@ -168,12 +168,44 @@ void main() {
         status: 'Completed',
       ),
     );
-    expect(find.text('3'), findsOneWidget);
+    expect(find.text('Visita precedente: 3'), findsOneWidget);
+    expect(find.text('3'), findsNothing, reason: 'an old value must not look recorded');
     expect(rows(c), isEmpty);
 
     await tester.enterText(find.byType(TextField).first, '4');
     await tester.pumpAndSettle();
     expect((rows(c).single.numberValue, rows(c).single.note), (4, 'visita precedente'),
         reason: 'the stored note travels with the new answer');
+    expect(find.textContaining('Visita precedente:'), findsNothing);
+  });
+
+  testWidgets('a note alone never records the previous visit\'s answer', (tester) async {
+    final c = await pump(
+      tester,
+      control(ControlType.text, stored: const ChecklistAnswer(stringValue: 'ok'), status: 'Completed'),
+    );
+    await tester.tap(find.byIcon(LucideIcons.pencil));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'da rivedere');
+    await tester.pumpAndSettle();
+    expect((rows(c).single.stringValue, rows(c).single.note), (null, 'da rivedere'));
+    expect(find.text('ok'), findsNothing);
+    expect(find.text('Visita precedente: ok'), findsOneWidget);
+  });
+
+  testWidgets('an unreadable number shows an error and keeps the last valid value', (tester) async {
+    final c = await pump(tester, control(ControlType.number));
+    await tester.enterText(find.byType(TextField).first, '12,5');
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, '1.234,5');
+    await tester.pumpAndSettle();
+    expect(rows(c).single.numberValue, 12.5);
+    expect(find.text('Numero non valido (es. 1234,5). Resta salvato: 12,5'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, '1234,5');
+    await tester.pumpAndSettle();
+    expect(rows(c).single.numberValue, 1234.5);
+    expect(find.textContaining('Numero non valido'), findsNothing);
   });
 }

@@ -119,6 +119,7 @@ Future<String?> createLocalDraft(
 /// doubt the draft stays.
 Future<void> discardDraftIfUntouched(DraftReportRepository repo, DraftReport asCreated) async {
   final id = asCreated.id;
+  if (repo.touchedReportIds.contains(id)) return;
   final now = await repo.getDraft(id);
   if (now == null || !_onlyAutomaticMetadata(now.metadataJson)) return;
   final comparable = now.copyWith(

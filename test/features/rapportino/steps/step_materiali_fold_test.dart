@@ -10,12 +10,17 @@
 // for the read-only Controllo tab — data / empty / offline — plus that the
 // rendered inputs actually write back to the editor state.
 
+import 'dart:async';
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
+import 'package:tasktap_mobile/core/files/capture_store.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 import 'package:tasktap_mobile/data/api/dio_client.dart';
@@ -102,6 +107,35 @@ Widget _buildControlliStep(ProviderContainer container, {String? ticketId = _tic
   );
 }
 
+class _GalleryPicker extends ImagePickerPlatform {
+  @override
+  Future<List<XFile>> getMultiImageWithOptions({
+    MultiImagePickerOptions options = const MultiImagePickerOptions(),
+  }) async => [XFile('/tmp/a.jpg'), XFile('/tmp/b.jpg')];
+}
+
+/// A copy that lasts until [gate] completes, without touching the disk.
+class _SlowStore extends CaptureStore {
+  _SlowStore() : super(Directory.systemTemp);
+
+  final gate = Completer<void>();
+
+  @override
+  Future<CapturedFile> save(
+    String sourcePath, {
+    required String fileName,
+    String? contentType,
+  }) async {
+    await gate.future;
+    return CapturedFile(
+      path: sourcePath,
+      fileName: fileName,
+      contentType: contentType!,
+      sizeBytes: 1,
+    );
+  }
+}
+
 void main() {
   setUpAll(() {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -112,6 +146,50 @@ void main() {
 
   setUp(() => db = AppDatabase(NativeDatabase.memory()));
   tearDown(() async => db.close());
+
+  testWidgets('closing the sheet or the editor during a multi-photo copy loses no photo', (
+    tester,
+  ) async {
+    final original = ImagePickerPlatform.instance;
+    ImagePickerPlatform.instance = _GalleryPicker();
+    addTearDown(() => ImagePickerPlatform.instance = original);
+    final store = _SlowStore();
+    final repo = DraftReportRepository(db);
+    final container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        dioProvider.overrideWithValue(MockDio()),
+        isOnlineProvider.overrideWithValue(false),
+        captureStoreProvider.overrideWith((ref) async => store),
+        reportEditorProvider(_reportId).overrideWith(
+          (ref) => ReportEditorNotifier(
+            initialState: const ReportEditorState(
+              reportId: _reportId,
+              tenantId: 'tenant-1',
+              insertedUserId: 'user-1',
+            ),
+            repo: repo,
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(_buildStep(container, attachmentsOnly: true));
+    await tester.tap(find.text('Galleria'));
+    await tester.pump();
+    expect(repo.touchedReportIds, contains(_reportId), reason: 'marked before the copy ends');
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const SizedBox()),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    store.gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(await repo.getAllegati(_reportId), hasLength(2));
+  });
 
   group('Controlli checklist — number and Sì/No answers', () {
     Future<ProviderContainer> pumpOne(WidgetTester tester, String type) async {

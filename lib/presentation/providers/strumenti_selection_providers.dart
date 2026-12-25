@@ -237,6 +237,7 @@ class StrumentiSelectionNotifier extends StateNotifier<StrumentiSelectionState> 
 
   /// Deselects an instrument and returns the undo, which restores its acknowledgement and notes.
   Future<Future<void> Function()> remove(String strumentoId) async {
+    _repo.touchedReportIds.add(reportId);
     final saved = (await _repo.getLocalStrumenti(
       reportId,
     )).where((r) => r.strumentoId == strumentoId).toList();

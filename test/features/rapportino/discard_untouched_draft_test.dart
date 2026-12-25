@@ -9,6 +9,7 @@ import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/reports/draft_report_repository.dart';
 import 'package:tasktap_mobile/features/rapportino/create_draft.dart';
 import 'package:tasktap_mobile/presentation/providers/report_editor_providers.dart';
+import 'package:tasktap_mobile/presentation/providers/strumenti_selection_providers.dart';
 
 void main() {
   late AppDatabase db;
@@ -137,6 +138,40 @@ void main() {
   test('a removed kit instrument keeps it', () async {
     await seedKit();
     await patch(const DraftReportsCompanion(strumentiPrefilled: Value(true)));
+    expect(await kept(), isTrue);
+  });
+
+  Future<ReportEditorNotifier> editor() async {
+    final notifier = ReportEditorNotifier(
+      initialState: const ReportEditorState(reportId: 'r1', isLoading: true),
+      repo: repo,
+    );
+    addTearDown(notifier.dispose);
+    for (var i = 0; i < 100 && notifier.state.isLoading; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    return notifier;
+  }
+
+  // "Annulla" is still on screen after the row is gone: the draft has to stay.
+  test('a material added and removed keeps it', () async {
+    final notifier = await editor();
+    await notifier.addMateriale(
+      const MaterialeRow(id: 'm1', reportId: 'r1', freeTextName: 'Guarnizione', quantity: 1),
+    );
+    await notifier.removeMateriale('m1');
+    expect(await kept(), isTrue);
+  });
+
+  test('an instrument added and removed keeps it', () async {
+    await db
+        .into(db.strumenti)
+        .insert(StrumentiCompanion.insert(id: 's2', name: 'Pinza', matricola: 'm2'));
+    final notifier = StrumentiSelectionNotifier(repo: repo, reportId: 'r1');
+    addTearDown(notifier.dispose);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await notifier.add('s2');
+    await notifier.remove('s2');
     expect(await kept(), isTrue);
   });
 
