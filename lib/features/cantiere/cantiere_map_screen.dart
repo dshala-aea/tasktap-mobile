@@ -180,6 +180,7 @@ class CantiereMapScreen extends ConsumerWidget {
                           cantiereId: cantiereId,
                           cantiereName: cantiere?.name ?? 'Cantiere',
                           startTime: active!.startTime,
+                          workLogId: active.workLogId,
                         ),
                       )
                     else

@@ -9,35 +9,23 @@
 // link. Pushed from `_ActiveSessionBody`'s "Timbra uscita cantiere" button via a plain
 // `Navigator.push` (see that button's own doc comment) — never deep-linked to on its own.
 //
-// The actual end-of-session call (`_confirm` below) is a deliberate near-verbatim relocation of
-// what used to be `_CantiereTimbraScreenState._handleEndCantiere` +
-// `_onEndedSuccessfully` in cantiere_timbra_screen.dart: same GPS-purpose confirmation, same
-// online-first-with-offline-Drift-queue-fallback, same error humanising. Only the closing-field
-// *values* moved (from that screen's own `_closingDescription`/`_safetyNotes` state to this
-// screen's own text controllers) — the GPS-purpose gating, offline-fallback detection, and error
-// humanising themselves are the exact same shared top-level functions
-// (`requestGpsPermission`/`isOfflineFailure`/`cantiereNetworkErrorMessage`) cantiere_timbra_screen.dart
-// exports for this reason. Do not reimplement that logic differently here.
+// The clock-out itself is CantiereVisitRecorder's, shared with the clock-out sheet and the
+// dashboard's "Ferma"; the GPS-purpose gating and the error humanising are the shared top-level
+// functions cantiere_timbra_screen.dart exports. Do not reimplement either differently here.
 // ══════════════════════════════════════════════════════════════════════════════
-
-import 'dart:async' show unawaited;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../data/timbratura/gps_enabled_flag.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
-import 'package:uuid/uuid.dart';
 
-import '../../core/location/location_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/time/business_time_providers.dart';
 import '../../core/widgets/widgets.dart';
-import '../../data/timbratura/cantiere_timbra_sync_service.dart';
-import '../../data/timbratura/cantiere_worklog_api_client.dart';
-import '../../presentation/providers/clock_disagreement_provider.dart';
+import '../../data/timbratura/cantiere_visit_recorder.dart';
+import '../../data/timbratura/cantiere_worklog_api_client.dart' show CantiereTextMax;
 import '../../presentation/providers/schedule_providers.dart';
 import '../cantiere/cantiere_providers.dart';
 import 'cantiere_timbra_screen.dart'
@@ -46,12 +34,10 @@ import 'cantiere_timbra_screen.dart'
         activeCantiereLogProvider,
         cantiereNetworkErrorMessage,
         clampedElapsedSinceMidnight,
-        requestGpsPermission,
+        locateSiteVisit,
         formatHoursMinutes,
-        isOfflineFailure;
+        siteVisitStopMessage;
 import 'gps_status_indicator.dart';
-
-const _uuid = Uuid();
 
 class ChiudiTurnoScreen extends ConsumerStatefulWidget {
   const ChiudiTurnoScreen({
@@ -59,10 +45,14 @@ class ChiudiTurnoScreen extends ConsumerStatefulWidget {
     required this.cantiereId,
     this.ticketId,
     required this.startTime,
+    this.workLogId,
   });
 
   final String cantiereId;
   final String? ticketId;
+
+  /// The server's id of the visit; null for one this phone opened.
+  final String? workLogId;
 
   /// When the active session started — for the elapsed-time summary. Handed down by the caller
   /// (the active session it already knows about) rather than re-derived here.
@@ -100,10 +90,13 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
   /// than just happening to submit it empty, a deliberate fast path distinct from "Conferma
   /// uscita" with blank fields.
   Future<void> _confirm({bool skipNotes = false}) async {
-    // The tap is the event: read before the permission dialog, the GPS fix and the network.
+    // The tap is the event, so it is recorded before the permission dialog, the GPS fix and the
+    // network.
     final tappedAt = DateTime.now().toUtc();
-    await requestGpsPermission(ref);
-    if (!mounted) return;
+    // Read before the first await: the technician may leave while the phone is still trying, and
+    // the punch must be recorded all the same.
+    final recorder = ref.read(cantiereVisitRecorderProvider);
+    final located = locateSiteVisit(ref);
 
     setState(() {
       if (skipNotes) {
@@ -117,66 +110,34 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
     final description = skipNotes ? null : _blankToNull(_descriptionCtrl.text);
     final safetyNotes = skipNotes ? null : _blankToNull(_safetyNotesCtrl.text);
 
-    // Fetched once, outside the try/catch: `LocationService` never throws (see its own doc
-    // comment), and both the online call and the offline fallback need the same position —
-    // cantiere_timbra_screen.dart's `_handleEndCantiere` does exactly this.
-    final location = await ref.read(locationServiceProvider).getCurrentPosition();
-
+    String error;
     try {
-      final client = ref.read(cantiereWorklogApiClientProvider);
-      final clockDisagreement = await client.endCantiere(
-        EndCantiereRequest(
-          description: description,
-          departureLatitude: gpsAllowedNow(ref) ? location?.lat : null,
-          departureLongitude: gpsAllowedNow(ref) ? location?.lng : null,
-          safetyNotes: safetyNotes,
-          // See StartCantiereRequest.deviceUtc — the same instant-as-witness, gap-as-evidence rule.
-          deviceUtc: tappedAt,
-        ),
+      final outcome = await recorder.stop(
+        tappedAt: tappedAt,
+        visitStart: widget.startTime,
+        cantiereId: widget.cantiereId,
+        workLogId: widget.workLogId,
+        description: description,
+        safetyNotes: safetyNotes,
+        position: located.position,
       );
-      // The row's final value (the stronger of its two halves), already filtered by the server.
-      if (clockDisagreement != null) {
-        ref.read(cantiereClockDisagreementProvider.notifier).record(clockDisagreement);
-      }
-      _onEndedSuccessfully(offline: false);
+      _onEnded(outcome);
+      return;
     } on DioException catch (e) {
-      if (isOfflineFailure(e)) {
-        await ref
-            .read(cantiereSessionRepositoryProvider)
-            .addEvent(
-              id: _uuid.v4(),
-              eventTime: tappedAt,
-              eventType: 'uscita',
-              description: description,
-              // The same three fields the online `end` call sends. Dropping them here made an
-              // offline clock-out a poorer record than the same visit closed with signal: no
-              // safety note, no departure fix. They queue on the 'uscita' row and the batch
-              // upsert carries them (CantiereMobileSessionDto.departureLatitude/…).
-              safetyNotes: safetyNotes,
-              departureLatitude: gpsAllowedNow(ref) ? location?.lat : null,
-              departureLongitude: gpsAllowedNow(ref) ? location?.lng : null,
-            );
-        unawaited(ref.read(cantiereTimbraSyncServiceProvider).syncNow());
-        _onEndedSuccessfully(offline: true);
-      } else if (mounted) {
-        setState(() {
-          _isConfirmLoading = false;
-          _isSkipLoading = false;
-          _errorMessage = cantiereNetworkErrorMessage(e, closing: true);
-        });
-      }
+      error = cantiereNetworkErrorMessage(e, closing: true);
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          _isConfirmLoading = false;
-          _isSkipLoading = false;
-          _errorMessage = 'Errore imprevisto. Riprova.';
-        });
-      }
+      error = 'Errore imprevisto. Riprova.';
+    }
+    if (mounted) {
+      setState(() {
+        _isConfirmLoading = false;
+        _isSkipLoading = false;
+        _errorMessage = error;
+      });
     }
   }
 
-  void _onEndedSuccessfully({required bool offline}) {
+  void _onEnded(SiteVisitOutcome outcome) {
     if (!mounted) return;
     // The stale server-cached "active" answer must not resurface a session this device just
     // recorded the end of — see cantiereActiveSessionProvider's own doc comment (in
@@ -184,10 +145,8 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
     ref.read(activeCantiereLogProvider.notifier).clearActive();
     showAppToast(
       context,
-      message: offline
-          ? 'Uscita registrata offline: verrà inviata al ritorno della connessione.'
-          : 'Uscita cantiere registrata con successo.',
-      tone: offline ? ToastTone.warning : ToastTone.success,
+      message: siteVisitStopMessage(outcome),
+      tone: outcome.delivery == SiteVisitDelivery.sent ? ToastTone.success : ToastTone.warning,
     );
     Navigator.of(context).pop();
   }
@@ -280,6 +239,8 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
                       hint: 'Cosa hai fatto in cantiere…',
                       controller: _descriptionCtrl,
                       maxLines: 3,
+                      maxLength: CantiereTextMax.description,
+                      counterText: '',
                     ),
                     const SizedBox(height: AppSpacing.base),
                     AppTextField.multiline(
@@ -287,6 +248,8 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
                       hint: 'Eventuali anomalie o incidenti…',
                       controller: _safetyNotesCtrl,
                       maxLines: 3,
+                      maxLength: CantiereTextMax.safetyNotes,
+                      counterText: '',
                     ),
 
                     const SizedBox(height: 16),

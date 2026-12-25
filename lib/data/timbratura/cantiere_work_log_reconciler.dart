@@ -12,7 +12,7 @@
 // (the office web, or the online endCantiere path succeeding on a retry after this device already
 // queued its own local close), local state can be left believing a session is still open. This
 // service compares GET /api/cantiereworklog (filtered to active) against local state and, when
-// local thinks a site visit is open but the server does not, appends a local 'uscita' event so the
+// local thinks a site visit is open but the server has not, appends a local 'uscita' event so the
 // derived state converges — mirroring WorkLogReconciler's 'fine' correction.
 //
 // Triggered the same way as WorkLogReconciler: app resume, reconnect, and the 60s foreground poll
@@ -57,8 +57,15 @@ class CantiereWorkLogReconciler {
     if (_running) return;
     _running = true;
     try {
+      // Read before asking: a visit started while the request was travelling is missing from the
+      // answer without being closed, and must not be corrected on the strength of it.
+      final open = await _findCorrectable();
+      if (open == null) return;
       final active = await _apiClient.getActive();
-      await _reconcileWith(serverHasActiveSession: active.isNotEmpty);
+      // This visit, not just any: whoever closed it (a lead, the badge) may have opened another.
+      if (active.any((log) => log.clientId == open.id)) return;
+      final still = await _findCorrectable();
+      if (still?.id == open.id) await _closeLocally(open);
     } catch (_) {
       // Swallow — see doc comment above.
     } finally {
@@ -73,7 +80,12 @@ class CantiereWorkLogReconciler {
 
   Future<void> _reconcileWith({required bool serverHasActiveSession}) async {
     if (serverHasActiveSession) return;
+    final opener = await _findCorrectable();
+    if (opener != null) await _closeLocally(opener);
+  }
 
+  /// The visit this device believes open and the server already knows about, or null.
+  Future<CantierePunche?> _findCorrectable() async {
     final events = await _repo.getTodayEvents();
 
     // LOCAL UNSYNCED EVENTS ALWAYS WIN — the same guard, for the same reason, as
@@ -85,17 +97,30 @@ class CantiereWorkLogReconciler {
     //
     // Our own corrections are excluded: they are pending by construction (markReconciledOrphan
     // leaves isPendingSync true) but are never pushed, and must not freeze reconciliation forever.
+    // So are stops of visits this phone did not open: they say nothing about its own.
     final hasUnsynced = events.any(
-      (e) => e.isPendingSync && e.notes != cantiereReconciledOrphanMarker,
+      (e) =>
+          e.isPendingSync &&
+          e.notes != cantiereReconciledOrphanMarker &&
+          e.eventType != siteStopEvent,
     );
-    if (hasUnsynced) return;
+    if (hasUnsynced) return null;
 
-    final opener = _findOpenOpener(events);
     // Local believes no session is open (no unmatched 'ingresso') — nothing to correct. Mirrors
     // WorkLogReconciler: only correct the one direction this bug produces (local open, server
     // closed); never manufacture a local 'ingresso' the device never recorded.
-    if (opener == null) return;
+    final today = _findOpenOpener(events);
+    if (today != null) return today;
 
+    // A visit opened on an earlier day is still open on the screens (they read the latest punch of
+    // the whole log), so it has to converge too: the office may have closed it overnight.
+    final latest = await _repo.getLatestPunch();
+    return latest != null && latest.eventType == 'ingresso' && !latest.isPendingSync
+        ? latest
+        : null;
+  }
+
+  Future<void> _closeLocally(CantierePunche opener) async {
     await _repo.markReconciledOrphan(opener.id);
     final id = _uuid.v4();
     await _repo.addEvent(id: id, eventTime: DateTime.now().toUtc(), eventType: 'uscita');

@@ -4,6 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
+import 'package:tasktap_mobile/data/timbratura/cantiere_visit_recorder.dart';
 import 'package:tasktap_mobile/data/worklogs/active_tracker_api_client.dart';
 import 'package:tasktap_mobile/features/dashboard/active_trackers_provider.dart';
 import 'package:tasktap_mobile/features/timbra/timbra_providers.dart';
@@ -31,6 +32,8 @@ Future<List<ActiveTracker>> _visible({
       // real Drift database.
       localTicketTimersProvider.overrideWith((ref) => Stream.value(const <ActiveTracker>[])),
       localCantiereTimersProvider.overrideWith((ref) => Stream.value(const <ActiveTracker>[])),
+      unsentCantiereStopProvider.overrideWith((ref) => Stream.value(null)),
+      unsentSiteStopsProvider.overrideWith((ref) => Stream.value(const [])),
     ],
   );
   addTearDown(c.dispose);

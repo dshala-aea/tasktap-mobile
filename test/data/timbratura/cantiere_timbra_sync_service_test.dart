@@ -8,6 +8,7 @@ import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tasktap_mobile/core/time/business_time.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_session_assembler.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_session_repository.dart';
@@ -45,6 +46,15 @@ class _FakeRepo implements ICantiereSessionRepository {
     String? equipmentUsed,
     int? teamSize,
     String? weatherConditions,
+    String? workLogId,
+  }) async {}
+
+  @override
+  Future<void> amendStop(
+    String id, {
+    String? workLogId,
+    String? description,
+    String? safetyNotes,
   }) async {}
 
   @override
@@ -55,6 +65,30 @@ class _FakeRepo implements ICantiereSessionRepository {
   @override
   Stream<CantierePunche?> watchLatestPunch() =>
       Stream.value(events.isEmpty ? null : events.last);
+
+  @override
+  Future<CantierePunche?> getLatestPunch() async =>
+      events.where((e) => e.notes != cantiereReconciledOrphanMarker).lastOrNull;
+
+  @override
+  Future<CantierePunche?> getOpenerOf(CantierePunche close) async {
+    final before = events
+        .where((e) => e.id != close.id && !e.eventTime.isAfter(close.eventTime))
+        .lastOrNull;
+    if (before == null || before.eventType != 'ingresso') return null;
+    return before.notes == cantiereReconciledOrphanMarker ? null : before;
+  }
+
+  @override
+  Future<void> deleteEvents(List<String> ids) async =>
+      events.removeWhere((e) => ids.contains(e.id));
+
+  @override
+  Future<void> setPosition(
+    String id, {
+    required double latitude,
+    required double longitude,
+  }) async {}
 
   @override
   Future<List<CantierePunche>> getTodayEvents() async => events;
@@ -131,7 +165,7 @@ class _Draining extends _FakeRepo {
 // ── Fake API client ───────────────────────────────────────────────────────────
 
 class _FakeApiClient extends CantiereWorklogApiClient {
-  _FakeApiClient() : super(Dio());
+  _FakeApiClient() : super(Dio(), currentUserId: () async => 'me');
 
   final List<List<CantiereMobileSessionDto>> calls = [];
   bool shouldThrow = false;
@@ -141,6 +175,21 @@ class _FakeApiClient extends CantiereWorklogApiClient {
   final List<EndCantiereRequest> endedCalls = [];
   Object? endErrorToThrow;
   Completer<void>? endGate;
+
+  /// What the server has open: a visit begun before anything here.
+  List<CantiereWorkLogDto> active = [
+    CantiereWorkLogDto(
+      id: 'open',
+      userId: 'me',
+      cantiereId: 'cant-1',
+      customerId: 'u',
+      workDate: DateTime.utc(2020),
+      startTime: '08:00:00',
+    ),
+  ];
+
+  @override
+  Future<List<CantiereWorkLogDto>> getActive() async => active;
 
   /// What reached the server, in order.
   final List<String> ops = [];
@@ -179,13 +228,19 @@ class _FakeApiClient extends CantiereWorklogApiClient {
             clientId: s.clientId,
             cantiereWorkLogId: 'wl-${s.clientId}',
             startTime: s.startTime,
-            endTime: s.endTime,
+            endTime: s.endTime == null ? null : _serverLabel(s.endTime!),
             isActive: s.endTime == null,
             clockDisagreementSeconds: clockDisagreementSeconds,
           ),
         )
         .toList();
   }
+}
+
+/// The server answers times as Rome wall-clock on a bare date, not as instants.
+DateTime _serverLabel(DateTime instant) {
+  final (date, time) = BusinessTime.fallback().legacyLabelOf(instant);
+  return date.add(time);
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -605,9 +660,9 @@ void main() {
       final t2 = DateTime.utc(2026, 6, 23, 17);
 
       /// Clocked in through the online `start` route (no local row), clocked out with no signal.
-      /// The batch cannot carry this: it matches on a clientId the server-created punch was never
-      /// given, so upserting would open a second, empty shift. The row used to stay pending
-      /// forever while the server kept the visit open.
+      /// The server's visit has no key here, so the batch cannot carry it: upserting would open a
+      /// second, empty shift. The row used to stay pending forever while the server kept the visit
+      /// open.
       test('is closed through the online end route, not the batch', () async {
         final events = [
           _cp(
@@ -632,13 +687,14 @@ void main() {
         expect(ended.description, 'finito');
         expect(ended.safetyNotes, 'area recintata');
         expect(ended.departureLatitude, 45.4660);
+        expect(ended.workLogId, 'open');
+        expect(ended.deviceUtc, t2);
         expect(repo.markedSynced, contains('id-close'));
         expect(repo.syncErrors['id-close'], isNull);
       });
 
-      /// The server answering 404 means it has no open session left: the office closed it, or an
-      /// earlier attempt landed and only the reply was lost. Either way the visit is closed.
-      test('a 404 from the end route still counts as delivered', () async {
+      /// The visit is named, so a 404 is not "nothing left open": it closed nothing.
+      test('a 404 from the end route is held for the office', () async {
         final api = _FakeApiClient()
           ..endErrorToThrow = DioException(
             requestOptions: RequestOptions(path: '/api/cantiereworklog/end'),
@@ -653,8 +709,64 @@ void main() {
 
         await svc.syncNow();
 
+        expect(repo.markedSynced, isEmpty);
+        expect(repo.syncErrors['id-close'], siteVisitUnknownMessage);
+      });
+
+      /// Someone who can approve hours can be answered with everybody's visits. Closing one of a
+      /// colleague's under this user's name could create a paid visit nobody made.
+      for (final (who, user, asks) in [
+        ('a colleague, for an approver', 'me', 1),
+        ('anybody, with the user unknown', null, 0),
+      ]) {
+        test('an open visit of $who is never closed; the stop waits', () async {
+          final requests = <RequestOptions>[];
+          final dio = Dio()
+            ..interceptors.add(
+              InterceptorsWrapper(
+                onRequest: (options, handler) {
+                  requests.add(options);
+                  handler.resolve(
+                    Response<Map<String, dynamic>>(
+                      requestOptions: options,
+                      statusCode: 200,
+                      data: {
+                        'items': [
+                          {
+                            'id': 'theirs',
+                            'userId': 'colleague',
+                            'clientId': 'their-key',
+                            'cantiereId': 'cant-1',
+                            'customerId': 'cust-1',
+                            'workDate': '2026-06-23T00:00:00Z',
+                            'startTime': '08:00:00',
+                          },
+                        ],
+                      },
+                    ),
+                  );
+                },
+              ),
+            );
+          final repo = _FakeRepo([_cp('id-close', 'uscita', t2, cantiereId: 'cant-1')]);
+          await CantiereTimbraSyncService(
+            repo: repo,
+            apiClient: CantiereWorklogApiClient(dio, currentUserId: () async => user),
+          ).syncNow();
+
+          expect(requests.map((r) => r.method), List.filled(asks, 'GET'));
+          expect(repo.markedSynced, isEmpty);
+          expect(repo.syncErrors, isEmpty);
+        });
+      }
+
+      test('nothing open on the server any more counts as delivered', () async {
+        final api = _FakeApiClient()..active = [];
+        final repo = _FakeRepo([_cp('id-close', 'uscita', t2)]);
+        await CantiereTimbraSyncService(repo: repo, apiClient: api).syncNow();
+
+        expect(api.endedCalls, isEmpty);
         expect(repo.markedSynced, contains('id-close'));
-        expect(repo.syncErrors['id-close'], isNull);
       });
 
       /// A close the server refuses outright is a decision, not a delivery: held with a message so

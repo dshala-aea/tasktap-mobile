@@ -18,6 +18,7 @@ import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/sync/connectivity_provider.dart';
 import 'package:tasktap_mobile/data/sync/pending_sync_count_provider.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart' show appDatabaseProvider;
+import 'package:tasktap_mobile/data/timbratura/cantiere_timbra_sync_service.dart';
 import 'package:tasktap_mobile/l10n/app_localizations.dart';
 import 'package:tasktap_mobile/presentation/screens/home/home_shell.dart';
 
@@ -99,6 +100,13 @@ GoRouter _buildTestRouter() {
   );
 }
 
+class _CountingSiteSync extends Mock implements CantiereTimbraSyncService {
+  int runs = 0;
+
+  @override
+  Future<void> syncNow({bool manual = false}) async => runs++;
+}
+
 void main() {
   setUpAll(() {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -151,6 +159,50 @@ void main() {
 
     // Dispose the whole tree so HomeShell.dispose() cancels its 60s reconcile-poll Timer —
     // otherwise flutter_test fails the test over a still-pending Timer.
+    await tester.pumpWidget(const SizedBox.shrink());
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(Duration.zero);
+    }
+    await db.close();
+  });
+
+  testWidgets('site hours on the phone are sent every minute and on resume', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final dio = MockDio();
+    when(() => dio.get<Map<String, dynamic>>(any())).thenAnswer(
+      (_) async => Response(requestOptions: RequestOptions(path: '/api/Auth/me'), statusCode: 401),
+    );
+    final siteSync = _CountingSiteSync();
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          dioProvider.overrideWithValue(dio),
+          domainLexiconAsyncProvider.overrideWith((ref) async => const <String, DomainTerm>{}),
+          connectivityProvider.overrideWith(() => _FakeConnectivity(false)),
+          pendingSyncCountProvider.overrideWith((ref) => Stream.value((pending: 0, failed: 0))),
+          cantiereTimbraSyncServiceProvider.overrideWithValue(siteSync),
+        ],
+        child: MaterialApp.router(
+          routerConfig: _buildTestRouter(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('it'),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final atStart = siteSync.runs;
+
+    await tester.pump(const Duration(seconds: 60));
+    expect(siteSync.runs, atStart + 1);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(siteSync.runs, atStart + 2);
+
     await tester.pumpWidget(const SizedBox.shrink());
     for (var i = 0; i < 5; i++) {
       await tester.pump(Duration.zero);

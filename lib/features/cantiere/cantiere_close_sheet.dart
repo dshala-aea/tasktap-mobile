@@ -1,44 +1,36 @@
-import '../../data/timbratura/gps_enabled_flag.dart';
 // dart format width=100
 // lib/features/cantiere/cantiere_close_sheet.dart
 //
 // The clock-out flow as a bottom sheet on the cantiere detail, per the "Il giorno" redesign. The
 // session-ending call is intentionally the same sequence as ChiudiTurnoScreen: GPS-purpose
-// confirmation, online end, offline Drift queue fallback, clock-disagreement capture, and the same
-// error humanising. Keeping it here lets the technician close the visit without leaving the day's
-// ledger they are looking at.
-
-import 'dart:async' show unawaited;
+// confirmation, CantiereVisitRecorder, and the same error humanising. Keeping it here lets the
+// technician close the visit without leaving the day's ledger they are looking at.
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
 
-import '../../core/location/location_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/widgets.dart';
-import '../../data/timbratura/cantiere_timbra_sync_service.dart';
-import '../../data/timbratura/cantiere_worklog_api_client.dart';
-import '../../presentation/providers/clock_disagreement_provider.dart';
+import '../../data/timbratura/cantiere_visit_recorder.dart';
+import '../../data/timbratura/cantiere_worklog_api_client.dart' show CantiereTextMax;
 import '../timbra/cantiere_timbra_screen.dart'
     show
         TimbraErrorBanner,
         activeCantiereLogProvider,
         cantiereNetworkErrorMessage,
-        requestGpsPermission,
-        isOfflineFailure;
+        locateSiteVisit,
+        siteVisitStopMessage;
 import '../timbra/gps_status_indicator.dart';
 import 'cantiere_day.dart';
 import 'cantiere_design.dart';
-
-const _uuid = Uuid();
 
 Future<void> showCantiereCloseSheet(
   BuildContext context, {
   required String cantiereId,
   required String cantiereName,
   required DateTime startTime,
+  String? workLogId,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -49,6 +41,7 @@ Future<void> showCantiereCloseSheet(
       cantiereId: cantiereId,
       cantiereName: cantiereName,
       startTime: startTime,
+      workLogId: workLogId,
     ),
   );
 }
@@ -59,11 +52,15 @@ class CantiereCloseSheet extends ConsumerStatefulWidget {
     required this.cantiereId,
     required this.cantiereName,
     required this.startTime,
+    this.workLogId,
   });
 
   final String cantiereId;
   final String cantiereName;
   final DateTime startTime;
+
+  /// The server's id of the visit; null for one this phone opened.
+  final String? workLogId;
 
   @override
   ConsumerState<CantiereCloseSheet> createState() => _CantiereCloseSheetState();
@@ -89,10 +86,13 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
   String? _blankToNull(String v) => v.trim().isEmpty ? null : v.trim();
 
   Future<void> _confirm({bool skipNotes = false}) async {
-    // The tap is the event: read before the permission dialog, the GPS fix and the network.
+    // The tap is the event, so it is recorded before the permission dialog, the GPS fix and the
+    // network.
     final tappedAt = DateTime.now().toUtc();
-    await requestGpsPermission(ref);
-    if (!mounted) return;
+    // Read before the first await: the technician may leave while the phone is still trying, and
+    // the punch must be recorded all the same.
+    final recorder = ref.read(cantiereVisitRecorderProvider);
+    final located = locateSiteVisit(ref);
 
     setState(() {
       if (skipNotes) {
@@ -106,65 +106,40 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
     final description = skipNotes ? null : _blankToNull(_descriptionCtrl.text);
     final safetyNotes = skipNotes ? null : _blankToNull(_safetyNotesCtrl.text);
 
-    final location = await ref.read(locationServiceProvider).getCurrentPosition();
-
+    String error;
     try {
-      final client = ref.read(cantiereWorklogApiClientProvider);
-      final clockDisagreement = await client.endCantiere(
-        EndCantiereRequest(
-          description: description,
-          departureLatitude: gpsAllowedNow(ref) ? location?.lat : null,
-          departureLongitude: gpsAllowedNow(ref) ? location?.lng : null,
-          safetyNotes: safetyNotes,
-          deviceUtc: tappedAt,
-        ),
+      final outcome = await recorder.stop(
+        tappedAt: tappedAt,
+        visitStart: widget.startTime,
+        cantiereId: widget.cantiereId,
+        workLogId: widget.workLogId,
+        description: description,
+        safetyNotes: safetyNotes,
+        position: located.position,
       );
-      if (clockDisagreement != null) {
-        ref.read(cantiereClockDisagreementProvider.notifier).record(clockDisagreement);
-      }
-      _onEndedSuccessfully(offline: false);
+      _onEnded(outcome);
+      return;
     } on DioException catch (e) {
-      if (isOfflineFailure(e)) {
-        await ref
-            .read(cantiereSessionRepositoryProvider)
-            .addEvent(
-              id: _uuid.v4(),
-              eventTime: tappedAt,
-              eventType: 'uscita',
-              description: description,
-              safetyNotes: safetyNotes,
-              departureLatitude: gpsAllowedNow(ref) ? location?.lat : null,
-              departureLongitude: gpsAllowedNow(ref) ? location?.lng : null,
-            );
-        unawaited(ref.read(cantiereTimbraSyncServiceProvider).syncNow());
-        _onEndedSuccessfully(offline: true);
-      } else if (mounted) {
-        setState(() {
-          _isConfirmLoading = false;
-          _isSkipLoading = false;
-          _errorMessage = cantiereNetworkErrorMessage(e, closing: true);
-        });
-      }
+      error = cantiereNetworkErrorMessage(e, closing: true);
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          _isConfirmLoading = false;
-          _isSkipLoading = false;
-          _errorMessage = 'Errore imprevisto. Riprova.';
-        });
-      }
+      error = 'Errore imprevisto. Riprova.';
+    }
+    if (mounted) {
+      setState(() {
+        _isConfirmLoading = false;
+        _isSkipLoading = false;
+        _errorMessage = error;
+      });
     }
   }
 
-  void _onEndedSuccessfully({required bool offline}) {
+  void _onEnded(SiteVisitOutcome outcome) {
     if (!mounted) return;
     ref.read(activeCantiereLogProvider.notifier).clearActive();
     showAppToast(
       context,
-      message: offline
-          ? 'Uscita registrata offline: verrà inviata al ritorno della connessione.'
-          : 'Uscita cantiere registrata con successo.',
-      tone: offline ? ToastTone.warning : ToastTone.success,
+      message: siteVisitStopMessage(outcome),
+      tone: outcome.delivery == SiteVisitDelivery.sent ? ToastTone.success : ToastTone.warning,
     );
     Navigator.of(context).pop();
   }
@@ -177,6 +152,7 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
     );
     return InputDecoration(
       hintText: hint,
+      counterText: '',
       hintStyle: cantiereBody(context, 10.5, color: c.inkMuted),
       filled: true,
       fillColor: c.bg2,
@@ -247,6 +223,7 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
                   controller: _descriptionCtrl,
                   minLines: 1,
                   maxLines: 3,
+                  maxLength: CantiereTextMax.description,
                   textCapitalization: TextCapitalization.sentences,
                   style: cantiereBody(context, 10.5),
                   decoration: _fieldDecoration(context, 'Lavoro svolto…'),
@@ -256,6 +233,7 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
                   controller: _safetyNotesCtrl,
                   minLines: 1,
                   maxLines: 3,
+                  maxLength: CantiereTextMax.safetyNotes,
                   textCapitalization: TextCapitalization.sentences,
                   style: cantiereBody(context, 10.5),
                   decoration: _fieldDecoration(context, 'Note di sicurezza…'),

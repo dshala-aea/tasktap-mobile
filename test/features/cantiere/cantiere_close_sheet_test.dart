@@ -17,7 +17,7 @@ import 'package:tasktap_mobile/features/cantiere/cantiere_close_sheet.dart';
 // ── Fakes ─────────────────────────────────────────────────────────────────────
 
 class _FakeApiClient extends CantiereWorklogApiClient {
-  _FakeApiClient({this.endShouldThrow = false}) : super(Dio());
+  _FakeApiClient({this.endShouldThrow = false}) : super(Dio(), currentUserId: () async => 'me');
 
   final bool endShouldThrow;
 
@@ -29,8 +29,26 @@ class _FakeApiClient extends CantiereWorklogApiClient {
   // network call — with no baseUrl configured that hangs for a very long default timeout instead
   // of failing fast, which is what made this fake necessary in the original
   // cantiere_timbra_screen_test.dart's own `_FakeApiClient` too.
+  /// The visit being closed is open on the server, as long as the server can be reached.
   @override
-  Future<List<CantiereWorkLogDto>> getActive() async => [];
+  Future<List<CantiereWorkLogDto>> getActive() async {
+    if (endShouldThrow) {
+      throw DioException(
+        requestOptions: RequestOptions(path: '/api/cantiereworklog'),
+        type: DioExceptionType.connectionError,
+      );
+    }
+    return [
+      CantiereWorkLogDto(
+        id: 'open',
+        userId: 'me',
+        cantiereId: 'cant-1',
+        customerId: 'cust-1',
+        workDate: DateTime.utc(2020),
+        startTime: '08:00:00',
+      ),
+    ];
+  }
 
   @override
   Future<int?> endCantiere([EndCantiereRequest? request]) async {
@@ -109,6 +127,7 @@ void main() {
                     cantiereId: 'cant-1',
                     cantiereName: 'Cantiere Via Roma',
                     startTime: DateTime.now().toUtc().subtract(const Duration(hours: 1)),
+                    workLogId: 'theirs',
                   ),
                   child: const Text('apri'),
                 ),
@@ -126,8 +145,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
       }
 
+      final row = (await db.select(db.cantierePunches).get()).single;
+      expect(row.workLogId, 'theirs');
       final recorded = offline
-          ? (await db.select(db.cantierePunches).get()).single.eventTime.toUtc()
+          ? row.eventTime.toUtc()
           : api.endRequests.single!.deviceUtc!;
       expect(gps.answeredAt.difference(recorded).inMilliseconds, greaterThanOrEqualTo(1000));
 

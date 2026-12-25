@@ -26,9 +26,30 @@
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/time/business_time.dart';
+import '../../core/time/work_time.dart' show parseTimeSpan;
 import '../api/dio_client.dart';
+import '../entitlements/entitlement_service.dart' show internalUserIdPrefsKey;
+
+/// The longest texts the server stores (CantiereWorkLogConfiguration). It does not check them
+/// first: one character more is a 500, which looks like a fault worth retrying forever.
+abstract final class CantiereTextMax {
+  static const description = 2000;
+  static const safetyNotes = 1000;
+  static const equipmentUsed = 500;
+  static const workOrderNumber = 100;
+  static const weather = 100;
+
+  /// [text] cut to [max], never through the middle of a character. For rows recorded before the
+  /// fields had a limit.
+  static String? clip(String? text, int max) {
+    if (text == null || text.length <= max) return text;
+    final splitsPair = (text.codeUnitAt(max - 1) & 0xFC00) == 0xD800;
+    return text.substring(0, splitsPair ? max - 1 : max);
+  }
+}
 
 // ── Mobile batch upsert DTOs (offline-first) ────────────────────────────────
 //
@@ -100,7 +121,7 @@ class CantiereMobileSessionDto {
     'cantiereId': cantiereId,
     'customerId': customerId,
     if (ticketId != null) 'ticketId': ticketId,
-    if (description != null) 'description': description,
+    'description': ?CantiereTextMax.clip(description, CantiereTextMax.description),
     'startTime': startTime.toUtc().toIso8601String(),
     'endTime': endTime?.toUtc().toIso8601String(),
     if (latitude != null) 'latitude': latitude,
@@ -108,11 +129,11 @@ class CantiereMobileSessionDto {
     'workLogType': workLogType,
     if (departureLatitude != null) 'departureLatitude': departureLatitude,
     if (departureLongitude != null) 'departureLongitude': departureLongitude,
-    if (safetyNotes != null) 'safetyNotes': safetyNotes,
-    if (workOrderNumber != null) 'workOrderNumber': workOrderNumber,
-    if (equipmentUsed != null) 'equipmentUsed': equipmentUsed,
+    'safetyNotes': ?CantiereTextMax.clip(safetyNotes, CantiereTextMax.safetyNotes),
+    'workOrderNumber': ?CantiereTextMax.clip(workOrderNumber, CantiereTextMax.workOrderNumber),
+    'equipmentUsed': ?CantiereTextMax.clip(equipmentUsed, CantiereTextMax.equipmentUsed),
     if (teamSize != null) 'teamSize': teamSize,
-    if (weatherConditions != null) 'weatherConditions': weatherConditions,
+    'weatherConditions': ?CantiereTextMax.clip(weatherConditions, CantiereTextMax.weather),
     if (deviceUtc != null) 'deviceUtc': deviceUtc!.toUtc().toIso8601String(),
   };
 }
@@ -130,6 +151,11 @@ class CantiereMobileSessionResult {
 
   final String clientId;
   final String cantiereWorkLogId;
+
+  /// The visit's start day plus a Rome wall-clock time: not instants, although the server writes
+  /// some with a "Z" (it does so for every date it reads back from its database). [endTime]
+  /// keeps the START day even when the visit ended after midnight, so only its time of day means
+  /// anything.
   final DateTime startTime;
   final DateTime? endTime;
   final bool isActive;
@@ -169,8 +195,14 @@ class StartCantiereRequest {
     this.arrivalLongitude,
     this.weatherConditions,
     this.workLogType = 0, // 0 = Site (default)
+    this.clientId,
     this.deviceUtc,
   });
+
+  /// The id of the local 'ingresso' row. The server stores it on the visit, so a start whose reply
+  /// was lost is recognised when it is sent again (here or through the batch) instead of opening a
+  /// second visit, and the batch can later close this exact visit.
+  final String? clientId;
 
   /// This device's clock reading at the moment of sending. Becomes the session's start instant —
   /// the phone is the witness of when work began, the server is the recorder — and the gap from
@@ -197,16 +229,17 @@ class StartCantiereRequest {
     'cantiereId': cantiereId,
     'customerId': customerId,
     if (ticketId != null) 'ticketId': ticketId,
-    if (description != null) 'description': description,
-    if (workOrderNumber != null) 'workOrderNumber': workOrderNumber,
-    if (equipmentUsed != null) 'equipmentUsed': equipmentUsed,
+    'description': ?CantiereTextMax.clip(description, CantiereTextMax.description),
+    'workOrderNumber': ?CantiereTextMax.clip(workOrderNumber, CantiereTextMax.workOrderNumber),
+    'equipmentUsed': ?CantiereTextMax.clip(equipmentUsed, CantiereTextMax.equipmentUsed),
     if (teamSize != null) 'teamSize': teamSize,
     if (latitude != null) 'latitude': latitude,
     if (longitude != null) 'longitude': longitude,
     if (arrivalLatitude != null) 'arrivalLatitude': arrivalLatitude,
     if (arrivalLongitude != null) 'arrivalLongitude': arrivalLongitude,
-    if (weatherConditions != null) 'weatherConditions': weatherConditions,
+    'weatherConditions': ?CantiereTextMax.clip(weatherConditions, CantiereTextMax.weather),
     'workLogType': workLogType,
+    if (clientId != null) 'clientId': clientId,
     if (deviceUtc != null) 'deviceUtc': deviceUtc!.toUtc().toIso8601String(),
   };
 }
@@ -214,6 +247,7 @@ class StartCantiereRequest {
 /// Mirrors EndCantiereWorkLogRequest (backend — all fields optional).
 class EndCantiereRequest {
   const EndCantiereRequest({
+    this.workLogId,
     this.description,
     this.departureLatitude,
     this.departureLongitude,
@@ -221,20 +255,27 @@ class EndCantiereRequest {
     this.deviceUtc,
   });
 
+  /// The visit to end ([CantiereWorkLogDto.id]). The server then ends that one and no other: 200
+  /// also when it was already closed, 404 when this user has no such visit, and nothing is closed
+  /// or created. Without it, the server ends whatever is open.
+  final String? workLogId;
   final String? description;
   final double? departureLatitude;
   final double? departureLongitude;
   final String? safetyNotes;
 
-  /// This device's clock reading at the moment of sending. Becomes the session's end instant, and
-  /// the gap from the server's receipt time is recorded as the clock disagreement.
+  /// When the technician stopped. The server records it as the session's end instant; without it
+  /// the end is the moment the request arrives. The gap from the receipt time is recorded as a
+  /// clock disagreement, so for a close that waited in the queue that number is the wait, not the
+  /// phone's clock, and must not be shown as one.
   final DateTime? deviceUtc;
 
   Map<String, dynamic> toJson() => {
-    if (description != null) 'description': description,
+    'workLogId': ?workLogId,
+    'description': ?CantiereTextMax.clip(description, CantiereTextMax.description),
     if (departureLatitude != null) 'departureLatitude': departureLatitude,
     if (departureLongitude != null) 'departureLongitude': departureLongitude,
-    if (safetyNotes != null) 'safetyNotes': safetyNotes,
+    'safetyNotes': ?CantiereTextMax.clip(safetyNotes, CantiereTextMax.safetyNotes),
     if (deviceUtc != null) 'deviceUtc': deviceUtc!.toUtc().toIso8601String(),
   };
 }
@@ -250,12 +291,10 @@ class CantiereWorkLogDto {
     required this.startTime,
     this.endTime,
     this.description,
-    // Defaulted, not required: existing call sites (getActive()'s current-user-only flow, and
-    // two tests that construct this directly) never needed a userId — getActive() never filters
-    // by it, and this DTO never carried one. Adding it as `required` would break both without
-    // giving them anything they use. `fetchForCantiere` (the one caller that DOES need it, for
-    // matching a suggestion to a specific StepOre staff row) always parses it from the response.
+    // Defaulted, not required: tests construct this without one. An empty id is nobody's, so such
+    // a log is never taken for the signed-in user's (see [CantiereWorklogApiClient.isOwn]).
     this.userId = '',
+    this.clientId,
     Duration? duration,
   }) : _duration = duration;
 
@@ -264,6 +303,10 @@ class CantiereWorkLogDto {
   final String customerId;
   final String? ticketId;
   final String userId;
+
+  /// The visit's key: the id its phone gave it (see [StartCantiereRequest]) or the one the server
+  /// gave a visit opened by a lead. Null for a badge scan or a row written in the office.
+  final String? clientId;
   final DateTime workDate;
 
   /// StartTime from backend (TimeSpan → string "HH:mm:ss").
@@ -281,6 +324,13 @@ class CantiereWorkLogDto {
 
   bool get isActive => endTime == null;
 
+  /// When the visit began, or null when the server's label cannot be read. [workDate] and
+  /// [startTime] are Rome wall-clock, whatever the tenant's zone.
+  DateTime? startedAt(BusinessTime businessTime) {
+    final time = parseTimeSpan(startTime);
+    return time == null ? null : businessTime.instantOfLegacyLabel(workDate, time);
+  }
+
   /// Elapsed time for a closed entry, or null while still open. See
   /// `TicketWorkLogDto.duration`'s own doc comment — same fallback-to-null-while-running
   /// contract, same preference for the server's own `durationHours` over a naive subtraction.
@@ -292,6 +342,7 @@ class CantiereWorkLogDto {
     customerId: json['customerId'] as String,
     ticketId: json['ticketId'] as String?,
     userId: json['userId'] as String? ?? '',
+    clientId: json['clientId'] as String?,
     workDate: parseDateOnlyOrThrow(json['workDate']),
     startTime: json['startTime'] as String,
     endTime: json['endTime'] as String?,
@@ -374,15 +425,15 @@ class BatchStartCantiereRequest {
     'cantiereId': cantiereId,
     'customerId': customerId,
     'userIds': userIds,
-    if (description != null) 'description': description,
-    if (workOrderNumber != null) 'workOrderNumber': workOrderNumber,
-    if (equipmentUsed != null) 'equipmentUsed': equipmentUsed,
+    'description': ?CantiereTextMax.clip(description, CantiereTextMax.description),
+    'workOrderNumber': ?CantiereTextMax.clip(workOrderNumber, CantiereTextMax.workOrderNumber),
+    'equipmentUsed': ?CantiereTextMax.clip(equipmentUsed, CantiereTextMax.equipmentUsed),
     if (teamSize != null) 'teamSize': teamSize,
     if (latitude != null) 'latitude': latitude,
     if (longitude != null) 'longitude': longitude,
     if (arrivalLatitude != null) 'arrivalLatitude': arrivalLatitude,
     if (arrivalLongitude != null) 'arrivalLongitude': arrivalLongitude,
-    if (weatherConditions != null) 'weatherConditions': weatherConditions,
+    'weatherConditions': ?CantiereTextMax.clip(weatherConditions, CantiereTextMax.weather),
     'workLogType': workLogType,
   };
 }
@@ -421,12 +472,37 @@ class BatchStartResponse {
   }
 }
 
+// ── Failure classification ────────────────────────────────────────────────────
+
+/// A network error the device cannot reach the server to answer — as opposed to one the server
+/// answered (a conflict, a lock), which must surface rather than fall back to a local queue.
+bool isOfflineFailure(DioException e) {
+  final status = e.response?.statusCode;
+  return status == null ||
+      e.type == DioExceptionType.connectionTimeout ||
+      e.type == DioExceptionType.receiveTimeout ||
+      e.type == DioExceptionType.connectionError;
+}
+
+/// The start route's "a visit is already open" answer. The controller refuses with a bare English
+/// sentence, and uses 400 for other things too.
+bool isAlreadyOnSiteRefusal(DioException e) {
+  final body = e.response?.data;
+  return e.response?.statusCode == 400 &&
+      body is String &&
+      body.contains('active cantiere work log');
+}
+
 // ── Client ────────────────────────────────────────────────────────────────────
 
 class CantiereWorklogApiClient {
-  CantiereWorklogApiClient(this._dio);
+  CantiereWorklogApiClient(this._dio, {Future<String?> Function()? currentUserId})
+    : _currentUserId = currentUserId;
 
   final Dio _dio;
+
+  /// The signed-in user's internal id, for [getActive] and [isOwn]. Null when not known.
+  final Future<String?> Function()? _currentUserId;
 
   /// POST /api/cantiereworklog/start
   ///
@@ -439,8 +515,8 @@ class CantiereWorklogApiClient {
 
   /// POST /api/cantiereworklog/end
   ///
-  /// Closes the current user's open cantiere session.
-  /// Throws [DioException] on error (404 = no active session).
+  /// Closes the visit the request names. Throws [DioException] on error, a 404
+  /// included: nothing was closed.
   Future<int?> endCantiere([EndCantiereRequest? request]) async {
     final response = await _dio.post<dynamic>(
       '/api/cantiereworklog/end',
@@ -484,14 +560,20 @@ class CantiereWorklogApiClient {
   ///
   /// The backend does not expose a dedicated /active endpoint, so we fetch
   /// a small page and filter client-side on [CantiereWorkLogDto.isActive].
+  ///
+  /// Someone who can approve hours is answered with everybody's logs unless a user id is sent, and
+  /// what this returns gets closed. So it returns only logs that are certainly the signed-in
+  /// user's, and throws when it cannot tell: an empty list would mean their visit is over.
   Future<List<CantiereWorkLogDto>> getActive() async {
+    final userId = await _knownUserId();
+    if (userId == null) throw StateError('utente non ancora noto');
     final response = await _dio.get<Map<String, dynamic>>(
       '/api/cantiereworklog',
       // `-createdAt`, not `createdAt desc`. The backend's sort grammar is a leading minus for
       // descending (WorkLogService.ResolveSort), and anything else is read as the whole column
       // name, misses the allowlist and 400s — which is exactly what this call did on every
       // dashboard load, so the cantiere clock never appeared.
-      queryParameters: {'pageSize': 20, 'page': 1, 'sort': '-createdAt'},
+      queryParameters: {'pageSize': 20, 'page': 1, 'sort': '-createdAt', 'userId': userId},
     );
 
     final data = response.data;
@@ -499,12 +581,26 @@ class CantiereWorklogApiClient {
 
     // Backend returns a paginated envelope { items: [...], total: n }.
     final raw = data['items'] as List<dynamic>? ?? [];
-    return raw
-        .cast<Map<String, dynamic>>()
-        .map(CantiereWorkLogDto.fromJson)
-        .where((log) => log.isActive)
-        .toList();
+    final logs = raw.cast<Map<String, dynamic>>().map(CantiereWorkLogDto.fromJson).toList();
+    final own = logs.where((log) => _sameUser(log.userId, userId)).toList();
+    final open = own.where((log) => log.isActive).toList();
+    // Other people's logs were not asked for, and may have pushed this user's off the page.
+    if (open.isEmpty && own.length < logs.length) throw StateError('visite di altre persone');
+    return open;
   }
+
+  /// Whether [log] is the signed-in user's. False when that is not known.
+  Future<bool> isOwn(CantiereWorkLogDto log) async {
+    final userId = await _knownUserId();
+    return userId != null && _sameUser(log.userId, userId);
+  }
+
+  Future<String?> _knownUserId() async {
+    final id = await _currentUserId?.call();
+    return id == null || id.isEmpty ? null : id;
+  }
+
+  static bool _sameUser(String a, String b) => a.toLowerCase() == b.toLowerCase();
 
   /// GET /api/cantiereworklog?userId=&cantiereId=
   ///
@@ -562,7 +658,21 @@ class CantiereWorklogApiClient {
 
 // ── Provider ──────────────────────────────────────────────────────────────────
 
+/// Read from the preference on every call, not through `internalUserIdProvider`: that provider
+/// caches its first answer for the life of the process, so after an account switch it would name
+/// the previous technician.
+Future<String?> _storedInternalUserId() async {
+  try {
+    return (await SharedPreferences.getInstance()).getString(internalUserIdPrefsKey);
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Provides [CantiereWorklogApiClient]. Override in tests with a fake.
 final cantiereWorklogApiClientProvider = Provider<CantiereWorklogApiClient>((ref) {
-  return CantiereWorklogApiClient(ref.watch(dioProvider));
+  return CantiereWorklogApiClient(
+    ref.watch(dioProvider),
+    currentUserId: _storedInternalUserId,
+  );
 });

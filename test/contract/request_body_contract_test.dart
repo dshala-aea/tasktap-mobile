@@ -347,6 +347,8 @@ void main() {
             arrivalLatitude: 45.4,
             arrivalLongitude: 9.1,
             weatherConditions: 'sereno',
+            clientId: _id(14),
+            deviceUtc: DateTime.utc(2026, 8, 16, 7),
           ),
         ),
       );
@@ -356,6 +358,7 @@ void main() {
       final client = CantiereWorklogApiClient(dio);
       return capture(
         () => client.endCantiere(
+          // `workLogId` is sent too, but the snapshot predates it: add it here at the next resync.
           const EndCantiereRequest(
             description: 'lavoro concluso',
             departureLatitude: 45.4,

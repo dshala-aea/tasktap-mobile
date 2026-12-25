@@ -1,23 +1,19 @@
 // dart format width=100
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/entitlements/entitlement_providers.dart';
-import '../../data/timbratura/cantiere_timbra_sync_service.dart';
-import '../../data/timbratura/cantiere_worklog_api_client.dart';
+import '../../data/timbratura/cantiere_visit_recorder.dart';
 import '../../data/worklogs/active_tracker_api_client.dart';
 import '../../features/ticket/ticket_timer_actions.dart';
 import '../../features/ticket/ticket_workflow_api_client.dart';
 import '../../data/timbratura/remote_shift.dart' show OfflineRemoteShiftException;
-import '../../presentation/providers/clock_disagreement_provider.dart';
+import '../timbra/cantiere_timbra_screen.dart' show siteVisitStopMessage;
 import '../timbra/timbra_providers.dart';
 import 'active_trackers_provider.dart';
 
@@ -42,9 +38,8 @@ import 'package:tasktap_mobile/core/theme/app_spacing.dart';
 ///
 /// - **attendance** — the working day. Pauses and resumes (a break), and ends. Both go through the
 ///   local punch queue, so they work with no signal.
-/// - **cantiere** — a site session. Ends only; the backend has no pause for it. A session this
-///   device checked into offline is closed in the local punch log and uploaded on reconnect, so
-///   the stop works with no signal too.
+/// - **cantiere** — a site session. Ends only; the backend has no pause for it. The stop is
+///   recorded on the phone and uploaded on reconnect, so it works with no signal too.
 /// - **ticket** — labour on one job. Ends only.
 ///
 /// A pause button that silently did nothing on two of three kinds would be worse than its absence,
@@ -127,6 +122,7 @@ class _TrackerRowState extends ConsumerState<_TrackerRow> {
   }
 
   Future<void> _stop() {
+    final tappedAt = DateTime.now().toUtc();
     final t = widget.tracker;
     // Under a QrOnly tenant that has not approved today, the row draws one scanner action instead
     // of these two — but a punch the server is guaranteed to refuse must not be reachable at all,
@@ -143,41 +139,22 @@ class _TrackerRowState extends ConsumerState<_TrackerRow> {
               .punch(ref.read(actionableShiftStateProvider));
           _throwIfPunchFailed();
         case ActiveTrackerKind.cantiere:
-          // A site session this device is holding locally (checked in with no signal) has no
-          // server log to end: `endCantiere()` would come back a 4xx and the technician would stay
-          // clocked in on a screen that told them nothing useful. Closing the interval in the
-          // punch log is exactly what the Timbra screen's own clock-out does offline, and the sync
-          // service uploads the pair when the signal returns.
-          //
-          // Awaited rather than read: Drift answers on a microtask, so a synchronous read here
-          // would sample the provider before its first emission and decide "nothing local" — the
-          // one decision that must not be wrong.
-          final local = await ref.read(localCantiereTimersProvider.future);
-          if (local.any((l) => l.entityId == t.entityId)) {
-            await ref
-                .read(cantiereSessionRepositoryProvider)
-                .addEvent(
-                  id: const Uuid().v4(),
-                  eventTime: DateTime.now().toUtc(),
-                  eventType: 'uscita',
-                );
-            unawaited(ref.read(cantiereTimbraSyncServiceProvider).syncNow());
-            if (mounted) {
-              showAppToast(
-                context,
-                message: 'Uscita cantiere registrata: verrà inviata al ritorno della connessione.',
-                tone: ToastTone.warning,
+          // The same recorder as the clock-out screens: the stop is on this phone, with the time
+          // of the tap, before anything is sent.
+          final outcome = await ref
+              .read(cantiereVisitRecorderProvider)
+              .stop(
+                tappedAt: tappedAt,
+                visitStart: t.startedAtUtc,
+                cantiereId: t.entityId,
+                workLogId: t.onThisPhone ? null : t.id,
               );
-            }
-          } else {
-            final clockDisagreement = await ref
-                .read(cantiereWorklogApiClientProvider)
-                .endCantiere();
-            // Same banner as the punch screens: this is the other door the same close comes
-            // through, and the server's answer is the only place the advice exists.
-            if (clockDisagreement != null) {
-              ref.read(cantiereClockDisagreementProvider.notifier).record(clockDisagreement);
-            }
+          if (outcome.delivery != SiteVisitDelivery.sent && mounted) {
+            showAppToast(
+              context,
+              message: siteVisitStopMessage(outcome),
+              tone: ToastTone.warning,
+            );
           }
         case ActiveTrackerKind.ticket:
           final id = t.entityId;

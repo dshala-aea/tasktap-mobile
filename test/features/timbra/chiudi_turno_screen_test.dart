@@ -18,7 +18,9 @@ import 'package:tasktap_mobile/core/location/location_service.dart';
 import 'package:tasktap_mobile/core/time/business_time.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart';
+import 'package:tasktap_mobile/data/timbratura/cantiere_timbra_sync_service.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_worklog_api_client.dart';
+import 'package:tasktap_mobile/data/timbratura/gps_enabled_flag.dart';
 import 'package:tasktap_mobile/features/timbra/chiudi_turno_screen.dart';
 
 // ── Fakes ─────────────────────────────────────────────────────────────────────
@@ -29,7 +31,8 @@ class _FakeLocationService extends ILocationService {
 }
 
 class _FakeApiClient extends CantiereWorklogApiClient {
-  _FakeApiClient({this.endShouldThrow = false, this.endErrorStatusCode}) : super(Dio());
+  _FakeApiClient({this.endShouldThrow = false, this.endErrorStatusCode})
+    : super(Dio(), currentUserId: () async => 'me');
 
   final bool endShouldThrow;
 
@@ -45,8 +48,26 @@ class _FakeApiClient extends CantiereWorklogApiClient {
   // network call — with no baseUrl configured that hangs for a very long default timeout instead
   // of failing fast, which is what made this fake necessary in the original
   // cantiere_timbra_screen_test.dart's own `_FakeApiClient` too.
+  /// The visit being closed is open on the server, as long as the server can be reached.
   @override
-  Future<List<CantiereWorkLogDto>> getActive() async => [];
+  Future<List<CantiereWorkLogDto>> getActive() async {
+    if (endShouldThrow && endErrorStatusCode == null) {
+      throw DioException(
+        requestOptions: RequestOptions(path: '/api/cantiereworklog'),
+        type: DioExceptionType.connectionError,
+      );
+    }
+    return [
+      CantiereWorkLogDto(
+        id: 'open',
+        userId: 'me',
+        cantiereId: 'cant-1',
+        customerId: 'cust-1',
+        workDate: DateTime.utc(2020),
+        startTime: '08:00:00',
+      ),
+    ];
+  }
 
   @override
   Future<int?> endCantiere([EndCantiereRequest? request]) async {
@@ -73,6 +94,12 @@ class _FakeApiClient extends CantiereWorklogApiClient {
     List<CantiereMobileSessionDto> sessions,
   ) async {
     upsertCalls.add(List.of(sessions));
+    if (endShouldThrow) {
+      throw DioException(
+        requestOptions: RequestOptions(path: '/api/cantiereworklog/mobile/sessions'),
+        type: DioExceptionType.connectionError,
+      );
+    }
     return sessions
         .map(
           (s) => CantiereMobileSessionResult(
@@ -128,13 +155,16 @@ Widget _buildHarness({
   ILocationService? locationService,
   String cantiereId = 'cant-1',
   String? ticketId,
+  String? workLogId,
   DateTime? startTime,
+  bool gpsEnabled = true,
 }) {
   return ProviderScope(retry: (_, _) => null, 
     overrides: [
       appDatabaseProvider.overrideWithValue(db),
       cantiereWorklogApiClientProvider.overrideWithValue(apiClient),
       locationServiceProvider.overrideWithValue(locationService ?? _FakeLocationService()),
+      gpsEnabledReaderProvider.overrideWithValue(() async => gpsEnabled),
     ],
     child: MaterialApp(
       home: Builder(
@@ -146,6 +176,7 @@ Widget _buildHarness({
                   builder: (_) => ChiudiTurnoScreen(
                     cantiereId: cantiereId,
                     ticketId: ticketId,
+                    workLogId: workLogId,
                     startTime: startTime ?? DateTime.now().toUtc().subtract(const Duration(hours: 1)),
                   ),
                 ),
@@ -204,6 +235,15 @@ void main() {
     expect(find.text('Conferma uscita'), findsOneWidget);
     expect(find.text('Esci senza aggiungere note'), findsOneWidget);
 
+    await _teardown(tester);
+  });
+
+  testWidgets('the notes stop at the length the server can store', (tester) async {
+    await seedCantiere(db);
+    await tester.pumpWidget(_buildHarness(db: db, apiClient: _FakeApiClient()));
+    await _openChiudiTurno(tester);
+    final limits = tester.widgetList<TextField>(find.byType(TextField)).map((f) => f.maxLength);
+    expect(limits, [2000, 1000]);
     await _teardown(tester);
   });
 
@@ -315,35 +355,84 @@ void main() {
       expect(find.text('apri'), findsOneWidget);
 
       final events = await (db.select(db.cantierePunches)).get();
-      expect(events.where((e) => e.eventType == 'uscita'), hasLength(1));
+      expect(events.where((e) => e.eventType == 'uscita' && e.isPendingSync), hasLength(1));
       expect(api.upsertCalls, isNotEmpty);
 
       await _teardown(tester);
     },
   );
 
-  testWidgets(
-    'a server-answered error (not a reachability failure) surfaces inline instead of queueing',
-    (tester) async {
-      await seedCantiere(db);
-      final api = _FakeApiClient(endShouldThrow: true, endErrorStatusCode: 404);
-      await tester.pumpWidget(_buildHarness(db: db, apiClient: api));
-      await _openChiudiTurno(tester);
+  testWidgets('a refusal is shown, and the stop is kept to be tried again', (tester) async {
+    await seedCantiere(db);
+    final api = _FakeApiClient(endShouldThrow: true, endErrorStatusCode: 403);
+    await tester.pumpWidget(_buildHarness(db: db, apiClient: api, workLogId: 'theirs'));
+    await _openChiudiTurno(tester);
 
-      await tester.tap(find.text('Conferma uscita'));
-      await tester.pumpAndSettle();
+    await tester.tap(find.text('Conferma uscita'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.text('Nessuna sessione cantiere attiva trovata.'), findsOneWidget);
-      // Stayed on screen — a 404 is a real answer, not a reachability failure to queue past.
-      expect(find.text('apri'), findsNothing);
-      expect(find.text('Conferma uscita'), findsOneWidget);
+    expect(find.textContaining('il server non l\'ha accettata'), findsOneWidget);
+    final stop = (await db.select(db.cantierePunches).get()).single;
+    expect(stop.isPendingSync, isTrue);
+    expect(stop.syncError, isNotNull);
+    expect(stop.workLogId, 'theirs');
 
-      final events = await (db.select(db.cantierePunches)).get();
-      expect(events, isEmpty);
+    await _teardown(tester);
+  });
 
-      await _teardown(tester);
-    },
-  );
+  testWidgets('a visit the server does not have: the stop is kept, and the screen says so', (
+    tester,
+  ) async {
+    await seedCantiere(db);
+    final api = _FakeApiClient(endShouldThrow: true, endErrorStatusCode: 404);
+    await tester.pumpWidget(_buildHarness(db: db, apiClient: api));
+    await _openChiudiTurno(tester);
+
+    await tester.tap(find.text('Conferma uscita'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.textContaining(siteVisitUnknownMessage), findsOneWidget);
+    final stop = (await db.select(db.cantierePunches).get()).single;
+    expect(stop.isPendingSync, isTrue);
+    expect(stop.syncError, siteVisitUnknownMessage);
+
+    await _teardown(tester);
+  });
+
+  testWidgets('a tenant with GPS off gets no departure position, whichever route is used', (
+    tester,
+  ) async {
+    await seedCantiere(db);
+    await db
+        .into(db.cantierePunches)
+        .insert(
+          CantierePunchesCompanion.insert(
+            id: 'v1',
+            eventTime: _earlierToday(const Duration(hours: 1)),
+            eventType: 'ingresso',
+            cantiereId: const Value('cant-1'),
+            customerId: const Value('cust-1'),
+            isPendingSync: const Value(false),
+          ),
+        );
+    final api = _FakeApiClient();
+    await tester.pumpWidget(_buildHarness(db: db, apiClient: api, gpsEnabled: false));
+    await _openChiudiTurno(tester);
+
+    await tester.tap(find.text('Conferma uscita'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final sent = api.upsertCalls.single.single;
+    expect(sent.clientId, 'v1');
+    expect(sent.endTime, isNotNull);
+    expect(sent.departureLatitude, isNull);
+    expect(api.endRequests, isEmpty);
+    await _teardown(tester);
+  });
 
   for (final offline in [false, true]) {
     testWidgets('clock-out records the tap time, not the time GPS answered (offline: $offline)', (

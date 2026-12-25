@@ -14,12 +14,11 @@
 //     secondary "Altri dettagli" affordance for the occasional rich fields.
 //   - If an active session exists: shows session info + a "Timbra uscita
 //     cantiere" button.
-//   - OFFLINE-FIRST: the online start/end endpoints are tried first; either
-//     way the same rich fields travel (the batch endpoint carries both sets
-//     since schema 51 — see cantiere_worklog_api_client.dart's own doc
-//     comment). A network-unreachable failure falls back to a local Drift
-//     queue (`cantiere_punches`, via CantiereSessionRepository) that
-//     CantiereTimbraSyncService pushes once connectivity returns. "Am I on site" is derived primarily from that
+//   - OFFLINE-FIRST: every punch goes through CantiereVisitRecorder, which
+//     writes it to the local Drift log (`cantiere_punches`) before sending
+//     it. What does not reach the server stays queued there, and
+//     CantiereTimbraSyncService pushes it once connectivity returns. "Am I
+//     on site" is derived primarily from that
 //     local queue — see cantiereActiveSessionProvider below — so the screen
 //     stays usable with no signal at all, matching the personal Timbra
 //     screen's own offline model.
@@ -30,7 +29,7 @@
 // `AppVetroColors` pair personal Timbra uses. Everything else on this screen is AppCard/AppButton.
 // ══════════════════════════════════════════════════════════════════════════════
 
-import 'dart:async' show Timer, unawaited;
+import 'dart:async' show Timer;
 
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show OrderingTerm;
@@ -39,7 +38,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../data/timbratura/gps_enabled_flag.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../core/location/location_service.dart';
 import '../../core/theme/app_vetro_palette.dart';
@@ -53,8 +51,9 @@ import '../../data/local/app_database.dart';
 import '../../data/sync/connectivity_provider.dart';
 import '../../data/sync/sync_service.dart';
 import '../../data/timbratura/cantiere_session_repository.dart'
-    show cantiereReconciledOrphanMarker;
+    show siteStopCovers, cantiereReconciledOrphanMarker;
 import '../../data/timbratura/cantiere_timbra_sync_service.dart';
+import '../../data/timbratura/cantiere_visit_recorder.dart';
 import '../../data/timbratura/cantiere_worklog_api_client.dart';
 import '../../presentation/providers/auth_providers.dart';
 import '../../presentation/providers/clock_disagreement_provider.dart';
@@ -70,8 +69,6 @@ import 'package:tasktap_mobile/core/theme/app_palette.dart';
 import 'package:tasktap_mobile/core/theme/app_rack.dart';
 import 'package:tasktap_mobile/core/theme/app_spacing.dart';
 import 'package:tasktap_mobile/core/theme/app_text_styles.dart';
-
-const _uuid = Uuid();
 
 // ── Providers ─────────────────────────────────────────────────────────────────
 
@@ -358,7 +355,15 @@ class CantiereActiveSession {
     this.ticketId,
     required this.startTime,
     this.pendingSync = false,
+    this.visitId,
+    this.workLogId,
   });
+
+  /// The local opener's id; null for a visit only the server knows about.
+  final String? visitId;
+
+  /// The server's id of such a visit; null for one this phone opened.
+  final String? workLogId;
 
   final String cantiereId;
   final String? customerId;
@@ -387,6 +392,7 @@ CantiereActiveSession? activeCantiereSessionFromLatestPunch(CantierePunche? late
     ticketId: latest.ticketId,
     startTime: latest.eventTime,
     pendingSync: latest.isPendingSync,
+    visitId: latest.id,
   );
 }
 
@@ -396,8 +402,12 @@ CantiereActiveSession? activeCantiereSessionFromLatestPunch(CantierePunche? late
 /// survives having no signal at all. Only when local has nothing open does this fall back to the
 /// last-known server answer, which covers a session started from another device or surface (e.g.
 /// the office) with nothing queued locally.
+///
+/// Except a visit this phone has already stopped and not told the server about yet: the server
+/// still has it open, and offering to stop it again would record a later time.
 final cantiereActiveSessionProvider = Provider.autoDispose<CantiereActiveSession?>((ref) {
-  final local = activeCantiereSessionFromLatestPunch(ref.watch(cantiereLatestPunchProvider).value);
+  final latest = ref.watch(cantiereLatestPunchProvider).value;
+  final local = activeCantiereSessionFromLatestPunch(latest);
   if (local != null) return local;
 
   final serverLog = ref.watch(activeCantiereLogProvider).value;
@@ -415,11 +425,30 @@ final cantiereActiveSessionProvider = Provider.autoDispose<CantiereActiveSession
     debugPrint('cantiereActiveSession: unreadable server startTime ignored ($e)');
     return null;
   }
+  if (latest != null &&
+      latest.eventType == 'uscita' &&
+      latest.isPendingSync &&
+      latest.syncError == null &&
+      !start.isAfter(latest.eventTime)) {
+    return null;
+  }
+  final stops = ref.watch(unsentSiteStopsProvider).value ?? const <CantierePunche>[];
+  if (stops.any(
+    (stop) => siteStopCovers(
+      stop,
+      workLogId: serverLog.id,
+      cantiereId: serverLog.cantiereId,
+      start: start,
+    ),
+  )) {
+    return null;
+  }
   return CantiereActiveSession(
     cantiereId: serverLog.cantiereId,
     customerId: serverLog.customerId,
     ticketId: serverLog.ticketId,
     startTime: start,
+    workLogId: serverLog.id,
   );
 });
 
@@ -530,6 +559,10 @@ class _CantiereTimbraScreenState extends ConsumerState<CantiereTimbraScreen> {
   bool _isLoading = false;
   String? _errorMessage;
 
+  /// The visit this screen is starting. Its row is on the phone before the server answers, and is
+  /// removed if the server refuses it: until then this screen does not show it as open.
+  String? _startingVisitId;
+
   // ── Progressive-disclosure rich fields (occasional, not every-punch friction) ──
   // Check-in side — mirrors StartCantiereRequest's optional fields.
   String? _description;
@@ -578,7 +611,7 @@ class _CantiereTimbraScreenState extends ConsumerState<CantiereTimbraScreen> {
     // session" is the one moment to clear this screen's own leftover check-in state, rather than
     // an `_onEndedSuccessfully`-style callback this screen no longer runs itself.
     ref.listen(cantiereActiveSessionProvider, (previous, next) {
-      if (previous != null && next == null) {
+      if (previous != null && next == null && !_isStarting(previous)) {
         setState(() {
           _description = null;
           _workOrderNumber = null;
@@ -592,7 +625,8 @@ class _CantiereTimbraScreenState extends ConsumerState<CantiereTimbraScreen> {
     });
 
     final localEventsAsync = ref.watch(todayCantiereEventsProvider);
-    final active = ref.watch(cantiereActiveSessionProvider);
+    final session = ref.watch(cantiereActiveSessionProvider);
+    final active = session != null && _isStarting(session) ? null : session;
     final serverLog = ref.watch(activeCantiereLogProvider).value;
     final hasPendingSync = ref.watch(cantiereHasPendingSyncProvider);
     // The server compared this phone's clock with its own receipt instant when the batch landed
@@ -729,128 +763,83 @@ class _CantiereTimbraScreenState extends ConsumerState<CantiereTimbraScreen> {
     setState(() => _squadraSelection = selected);
   }
 
+  bool _isStarting(CantiereActiveSession session) =>
+      session.visitId != null && session.visitId == _startingVisitId;
+
   Future<void> _handleStartCantiere() async {
-    // The tap is the event. Read before the permission dialog, the GPS fix and the network, any of
-    // which can take most of a minute in weak signal.
+    // The tap is the event. It is recorded before the permission dialog, the GPS fix and the
+    // network, any of which can take most of a minute in weak signal.
     final tappedAt = DateTime.now().toUtc();
     final cantiere = _effectiveCantiere;
     if (cantiere == null) {
       setState(() => _errorMessage = 'Seleziona un cantiere prima di timbrare.');
       return;
     }
-    // Asked before the spinner goes up, not underneath it: a system dialog appearing over a
-    // half-started clock-in reads as the app malfunctioning, and the technician cannot tell whether
-    // their timbratura went through while they decide.
-    await requestGpsPermission(ref);
-    if (!mounted) return;
-
+    // Read before the first await: the technician may leave this screen while the phone is still
+    // trying, and the punch must be recorded all the same.
+    final recorder = ref.read(cantiereVisitRecorderProvider);
+    final located = locateSiteVisit(ref);
+    final visitId = CantiereVisitRecorder.newVisitId();
     setState(() {
       _isLoading = true;
+      _startingVisitId = visitId;
       _errorMessage = null;
     });
 
-    final customerId = cantiere.customerId ?? widget.customerId ?? '';
-    // Fetched once, outside the try/catch below: `LocationService` never throws (see its own doc
-    // comment), and both the online call and the offline fallback need the same position.
-    final location = await ref.read(locationServiceProvider).getCurrentPosition();
-
+    String? error;
     try {
-      final client = ref.read(cantiereWorklogApiClientProvider);
-      // Online-first: the ordinary route, and the one that answers synchronously. The offline
-      // fallback below carries the same rich fields (see this file's own header comment).
-      final clockDisagreement = await client.startCantiere(
-        StartCantiereRequest(
-          cantiereId: cantiere.id,
-          customerId: customerId,
-          ticketId: widget.ticketId,
-          description: _description,
-          workOrderNumber: _workOrderNumber,
-          equipmentUsed: _equipmentUsed,
-          teamSize: _teamSize,
-          arrivalLatitude: gpsAllowedNow(ref) ? location?.lat : null,
-          arrivalLongitude: gpsAllowedNow(ref) ? location?.lng : null,
-          weatherConditions: _weatherConditions,
-          // The server records this instant and measures the gap from its own receipt time, so a
-          // phone with a wrong clock produces a flagged row rather than a silently shifted one.
-          deviceUtc: tappedAt,
-        ),
+      final outcome = await recorder.start(
+        visitId: visitId,
+        tappedAt: tappedAt,
+        cantiereId: cantiere.id,
+        customerId: cantiere.customerId ?? widget.customerId ?? '',
+        ticketId: widget.ticketId,
+        description: _description,
+        workOrderNumber: _workOrderNumber,
+        equipmentUsed: _equipmentUsed,
+        teamSize: _teamSize,
+        weatherConditions: _weatherConditions,
+        position: located.position,
       );
-      // The answer to this very request: the server measured this phone against its own receipt
-      // instant and only fills the value in when the two disagreed. Nothing to compare here.
-      if (clockDisagreement != null) {
-        ref.read(cantiereClockDisagreementProvider.notifier).record(clockDisagreement);
-      }
-      if (mounted) {
+      final location = await located.fix;
+      if (!mounted) return;
+      final sent = outcome.delivery == SiteVisitDelivery.sent;
+      if (sent) {
         await ref.read(activeCantiereLogProvider.notifier).refresh();
-        setState(() => _isLoading = false);
+        if (!mounted) return;
       }
-      // Solo check-in used to leave no feedback at all beyond the screen swapping to the
-      // active-session body — the batch-start path already toasts its result (see
-      // _handleBatchStart below); this brings the solo path to parity. Folds in a GPS warning
-      // rather than staying silent about it when `location` came back null — see this method's
-      // own GPS-purpose comment above for why a null position is allowed to proceed at all.
-      // Re-checked (not reused from above): the `refresh()` await just ran, so `mounted` needs a
-      // fresh read immediately before this `context` use.
-      if (mounted) {
-        showAppToast(
-          context,
-          message: location == null
-              ? 'Ingresso cantiere registrato senza posizione GPS.'
-              : 'Ingresso cantiere registrato con successo.',
-          tone: location == null ? ToastTone.warning : ToastTone.success,
-        );
-      }
+      setState(() {
+        _isLoading = false;
+        _startingVisitId = null;
+      });
+      // Folds in a GPS warning rather than staying silent about it when `location` came back null.
+      showAppToast(
+        context,
+        message: sent
+            ? (location == null
+                  ? 'Ingresso cantiere registrato senza posizione GPS.'
+                  : 'Ingresso cantiere registrato con successo.')
+            : (location == null
+                  ? 'Ingresso registrato offline e senza posizione GPS: verrà inviato al ritorno '
+                        'della connessione.'
+                  : 'Ingresso registrato offline: verrà inviato al ritorno della connessione.'),
+        tone: sent && location != null ? ToastTone.success : ToastTone.warning,
+      );
+      return;
     } on DioException catch (e) {
-      if (isOfflineFailure(e)) {
-        // Not reachable — queue locally instead of failing the punch outright. Since schema 51 the
-        // batch upsert this syncs through carries the clock-in rich fields too (see
-        // cantiere_worklog_api_client.dart), so the offline path no longer submits a poorer record
-        // than the online one.
-        await ref
-            .read(cantiereSessionRepositoryProvider)
-            .addEvent(
-              id: _uuid.v4(),
-              eventTime: tappedAt,
-              eventType: 'ingresso',
-              cantiereId: cantiere.id,
-              customerId: customerId,
-              ticketId: widget.ticketId,
-              description: _description,
-              latitude: gpsAllowedNow(ref) ? location?.lat : null,
-              longitude: gpsAllowedNow(ref) ? location?.lng : null,
-              workOrderNumber: _workOrderNumber,
-              equipmentUsed: _equipmentUsed,
-              teamSize: _teamSize,
-              weatherConditions: _weatherConditions,
-            );
-        unawaited(ref.read(cantiereTimbraSyncServiceProvider).syncNow());
-        if (mounted) {
-          setState(() => _isLoading = false);
-          // Contrast: chiudi_turno_screen.dart's equivalent offline clock-out already toasts this
-          // — the clock-in side used to stay silent, a real gap for a safety/payroll-relevant
-          // record that a technician has no other way of knowing was captured only locally.
-          showAppToast(
-            context,
-            message: location == null
-                ? 'Ingresso registrato offline e senza posizione GPS: verrà inviato al ritorno '
-                      'della connessione.'
-                : 'Ingresso registrato offline: verrà inviato al ritorno della connessione.',
-            tone: ToastTone.warning,
-          );
-        }
-      } else if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _errorMessage = cantiereNetworkErrorMessage(e);
-        });
-      }
+      error = cantiereNetworkErrorMessage(e);
+    } on SiteVisitAlreadyOpen {
+      error = _alreadyOnSiteMessage;
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _errorMessage = 'Errore imprevisto. Riprova.';
-        });
-      }
+      error = 'Errore imprevisto. Riprova.';
+    }
+    // `_startingVisitId` stays set: the refused row is gone, and the list this screen watches may
+    // still be about to say so.
+    if (mounted) {
+      setState(() {
+        _isLoading = false;
+        _errorMessage = error;
+      });
     }
   }
 
@@ -1034,6 +1023,7 @@ class _CantiereTimbraScreenState extends ConsumerState<CantiereTimbraScreen> {
           cantiereId: active.cantiereId,
           ticketId: ticketId,
           startTime: active.startTime,
+          workLogId: active.workLogId,
         ),
       ),
     );
@@ -1058,26 +1048,44 @@ Future<void> requestGpsPermission(WidgetRef ref) async {
   await service.requestPermission();
 }
 
-/// A network error the device cannot reach the server to answer — as opposed to one the server
-/// answered (a conflict, a lock), which must surface rather than fall back to a local queue.
-bool isOfflineFailure(DioException e) {
-  final status = e.response?.statusCode;
-  return status == null ||
-      e.type == DioExceptionType.connectionTimeout ||
-      e.type == DioExceptionType.receiveTimeout ||
-      e.type == DioExceptionType.connectionError;
+/// The position to record with a tap, found while the tap itself is already being recorded: asks
+/// for the permission if the system would, then waits for the fix. Reads everything it needs from
+/// [ref] at once, so it goes on if the screen is left.
+///
+/// `fix` is what the phone found; `position` is that, or null when the tenant has GPS turned off.
+/// Both are null after 30 seconds: the fix has a limit of its own, the permission dialog has none.
+({Future<GpsCoords?> fix, Future<SitePosition?> position}) locateSiteVisit(WidgetRef ref) {
+  final service = ref.read(locationServiceProvider);
+  final readGpsEnabled = ref.read(gpsEnabledReaderProvider);
+  Future<GpsCoords?> find() async {
+    try {
+      await requestGpsPermission(ref);
+      return await service.getCurrentPosition();
+    } catch (e) {
+      debugPrint('locateSiteVisit: no position (${e.runtimeType})');
+      return null;
+    }
+  }
+
+  final fix = find().timeout(const Duration(seconds: 30), onTimeout: () => null);
+  Future<SitePosition?> position() async {
+    final found = await fix;
+    return found != null && await readGpsEnabled() ? (lat: found.lat, lng: found.lng) : null;
+  }
+
+  return (fix: fix, position: position());
 }
+
+const _alreadyOnSiteMessage = 'Esiste già una sessione cantiere attiva. Chiudila prima.';
 
 String cantiereNetworkErrorMessage(DioException e, {bool closing = false}) {
   final status = e.response?.statusCode;
   if (ProblemDetails.bodyOf(e)?['code'] == 'payroll_period_locked') {
     return 'Il periodo paghe è chiuso: non puoi timbrare. Chiedi in ufficio.';
   }
-  // The controller refuses with a bare English sentence, and uses 400 for other things too.
-  final body = e.response?.data;
   if (status == 400) {
-    return body is String && body.contains('active cantiere work log')
-        ? 'Esiste già una sessione cantiere attiva. Chiudila prima.'
+    return isAlreadyOnSiteRefusal(e)
+        ? _alreadyOnSiteMessage
         : 'Il server ha rifiutato la timbratura. Riprova o chiedi in ufficio.';
   }
   if (status == 404) {
@@ -1099,6 +1107,18 @@ String cantiereNetworkErrorMessage(DioException e, {bool closing = false}) {
   // them their presence on site was not recorded.
   return humanErrorMessage(e);
 }
+
+/// What to say once a clock-out is recorded, wherever it got to.
+String siteVisitStopMessage(SiteVisitOutcome outcome) => switch (outcome.delivery) {
+  SiteVisitDelivery.sent => 'Uscita cantiere registrata con successo.',
+  SiteVisitDelivery.queued =>
+    'Uscita registrata offline: verrà inviata al ritorno della connessione.',
+  SiteVisitDelivery.refused =>
+    'Uscita registrata sul telefono, ma il server non l\'ha accettata: ${outcome.refusal}',
+  SiteVisitDelivery.closedElsewhere =>
+    'La visita risultava già chiusa${outcome.closedAt == null ? '' : ' alle ${outcome.closedAt}'}: '
+        'la tua uscita non è stata usata. Se l\'orario non è giusto, chiedi in ufficio.',
+};
 
 /// The backend's own error code from a JSON error body, when present — e.g. `"NotAssigned"`.
 String? cantiereErrorCode(DioException e) {
@@ -1513,18 +1533,24 @@ class _CantiereCheckInDetailsFormState extends State<_CantiereCheckInDetailsForm
             hint: 'Cosa farai in cantiere…',
             controller: _descriptionCtrl,
             maxLines: 3,
+            maxLength: CantiereTextMax.description,
+            counterText: '',
             onChanged: (v) => widget.onDescriptionChanged(_blankToNull(v)),
           ),
           const SizedBox(height: AppSpacing.base),
           AppTextField(
             label: 'N° ordine di lavoro',
             controller: _workOrderCtrl,
+            maxLength: CantiereTextMax.workOrderNumber,
+            counterText: '',
             onChanged: (v) => widget.onWorkOrderNumberChanged(_blankToNull(v)),
           ),
           const SizedBox(height: AppSpacing.base),
           AppTextField(
             label: 'Attrezzatura utilizzata',
             controller: _equipmentCtrl,
+            maxLength: CantiereTextMax.equipmentUsed,
+            counterText: '',
             onChanged: (v) => widget.onEquipmentUsedChanged(_blankToNull(v)),
           ),
           const SizedBox(height: AppSpacing.base),
@@ -1538,6 +1564,8 @@ class _CantiereCheckInDetailsFormState extends State<_CantiereCheckInDetailsForm
           AppTextField(
             label: 'Condizioni meteo',
             controller: _weatherCtrl,
+            maxLength: CantiereTextMax.weather,
+            counterText: '',
             onChanged: (v) => widget.onWeatherConditionsChanged(_blankToNull(v)),
           ),
         ],

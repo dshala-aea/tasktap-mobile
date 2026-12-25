@@ -19,8 +19,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tasktap_mobile/core/time/work_time.dart' show formatTimeSpan;
+import 'package:tasktap_mobile/core/time/business_time.dart';
 import 'package:tasktap_mobile/core/location/location_service.dart';
 import 'package:tasktap_mobile/core/router/app_router.dart';
+import 'package:tasktap_mobile/data/entitlements/entitlement_service.dart'
+    show internalUserIdPrefsKey;
 import 'package:tasktap_mobile/data/api/dio_client.dart';
 import 'package:tasktap_mobile/data/entitlements/entitlement_providers.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
@@ -109,6 +114,7 @@ void main() {
   late AppDatabase db;
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({internalUserIdPrefsKey: 'user-1'});
     db = AppDatabase(NativeDatabase.memory());
   });
 
@@ -330,6 +336,155 @@ void main() {
       }
     },
   );
+
+  // Bug: "Ferma" on a site visit started online called the end route with no time, and with no
+  // signal recorded nothing at all.
+  group('Ferma on a site visit the server has', () {
+    final start = DateTime.now().toUtc().subtract(const Duration(hours: 1));
+
+    void answer(MockDio dio, {required bool online}) {
+      Future<Response<T>> reply<T>(Invocation i) async {
+        final options = RequestOptions(path: i.positionalArguments.first as String);
+        if (!online) {
+          throw DioException(requestOptions: options, type: DioExceptionType.connectionError);
+        }
+        return Response<T>(requestOptions: options, statusCode: 200);
+      }
+
+      when(
+        () => dio.post<dynamic>(any(), data: any(named: 'data')),
+      ).thenAnswer((i) => reply<dynamic>(i));
+      when(
+        () => dio.post<Map<String, dynamic>>(any(), data: any(named: 'data')),
+      ).thenAnswer((i) => reply<Map<String, dynamic>>(i));
+      final (day, time) = BusinessTime.fallback().legacyLabelOf(start);
+      when(
+        () => dio.get<Map<String, dynamic>>(
+          '/api/cantiereworklog',
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenAnswer((i) async {
+        final sent = await reply<Map<String, dynamic>>(i);
+        return Response(
+          requestOptions: sent.requestOptions,
+          statusCode: 200,
+          data: {
+            'items': [
+              {
+                'id': 'server-1',
+                'userId': 'user-1',
+                'cantiereId': 'c1',
+                'customerId': 'u1',
+                'workDate': day.toIso8601String(),
+                'startTime': formatTimeSpan(time),
+              },
+            ],
+          },
+        );
+      });
+    }
+
+    Future<void> ferma(WidgetTester tester, MockDio dio, {required bool online}) async {
+      answer(dio, online: online);
+      await tester.pumpWidget(
+        buildStrip(
+          repo: WorkSessionRepository(db),
+          dio: dio,
+          trackers: [
+            ActiveTracker(
+              kind: ActiveTrackerKind.cantiere,
+              id: 'server-1',
+              startedAtUtc: start,
+              label: 'Cantiere Via Roma',
+              entityId: 'c1',
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.text('Ferma'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    Future<void> teardown(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(Duration.zero);
+      }
+    }
+
+    Future<List<CantierePunche>> uscite() async => (await db.select(db.cantierePunches).get())
+        .where((r) => r.eventType != 'ingresso')
+        .toList();
+
+    void expectJustNow(DateTime t) =>
+        expect(DateTime.now().toUtc().difference(t.toUtc()).inSeconds, inInclusiveRange(0, 20));
+
+    testWidgets('offline, the stop is queued with the time of the tap', (tester) async {
+      await ferma(tester, MockDio(), online: false);
+
+      expect(find.textContaining('Uscita registrata offline'), findsOneWidget);
+      final stop = (await uscite()).single;
+      expect(stop.isPendingSync, isTrue);
+      expect(stop.workLogId, 'server-1', reason: 'the visit on the row that was tapped');
+      expectJustNow(stop.eventTime);
+      await teardown(tester);
+    });
+
+    testWidgets('offline, a visit this phone started online is closed by its own id', (
+      tester,
+    ) async {
+      await db
+          .into(db.cantierePunches)
+          .insert(
+            CantierePunchesCompanion.insert(
+              id: 'v1',
+              eventTime: start,
+              eventType: 'ingresso',
+              cantiereId: const Value('c1'),
+              customerId: const Value('u1'),
+              isPendingSync: const Value(false),
+            ),
+          );
+      final dio = MockDio();
+      await ferma(tester, dio, online: false);
+
+      expectJustNow((await uscite()).single.eventTime);
+      verifyNever(() => dio.post<dynamic>(any(), data: any(named: 'data')));
+      final body =
+          verify(
+                () => dio.post<Map<String, dynamic>>(
+                  '/api/cantiereworklog/mobile/sessions',
+                  data: captureAny(named: 'data'),
+                ),
+              ).captured.first
+              as Map<String, dynamic>;
+      final session = (body['sessions'] as List).single as Map<String, dynamic>;
+      expect(session['clientId'], 'v1');
+      expectJustNow(DateTime.parse(session['endTime'] as String));
+      await teardown(tester);
+    });
+
+    testWidgets('online, the end call carries the time of the tap', (tester) async {
+      final dio = MockDio();
+      await ferma(tester, dio, online: true);
+
+      final body =
+          verify(
+                () => dio.post<dynamic>(
+                  '/api/cantiereworklog/end',
+                  data: captureAny(named: 'data'),
+                ),
+              ).captured.single
+              as Map<String, dynamic>;
+      expectJustNow(DateTime.parse(body['deviceUtc'] as String));
+      expect(body['workLogId'], 'server-1');
+      expect((await uscite()).single.isPendingSync, isFalse);
+      await teardown(tester);
+    });
+  });
 
   testWidgets('tapping Ferma still works normally and invalidates when the write succeeds', (
     tester,

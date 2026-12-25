@@ -2,6 +2,8 @@
 // the cantiere (worksite) session instead of personal attendance.
 
 import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_session_assembler.dart';
@@ -36,6 +38,7 @@ class _FakeRepo implements ICantiereSessionRepository {
     String? equipmentUsed,
     int? teamSize,
     String? weatherConditions,
+    String? workLogId,
   }) async {
     addedEventTypes.add(eventType);
     events.add(
@@ -44,12 +47,44 @@ class _FakeRepo implements ICantiereSessionRepository {
   }
 
   @override
+  Future<void> amendStop(
+    String id, {
+    String? workLogId,
+    String? description,
+    String? safetyNotes,
+  }) async {}
+
+  @override
   Stream<List<CantierePunche>> watchTodayEvents() => Stream.value(events);
 
   /// The screen's "is a session open" read — the latest punch of the whole log, not of today.
   @override
   Stream<CantierePunche?> watchLatestPunch() =>
       Stream.value(events.isEmpty ? null : events.last);
+
+  @override
+  Future<CantierePunche?> getLatestPunch() async =>
+      events.where((e) => e.notes != cantiereReconciledOrphanMarker).lastOrNull;
+
+  @override
+  Future<CantierePunche?> getOpenerOf(CantierePunche close) async {
+    final before = events
+        .where((e) => e.id != close.id && !e.eventTime.isAfter(close.eventTime))
+        .lastOrNull;
+    if (before == null || before.eventType != 'ingresso') return null;
+    return before.notes == cantiereReconciledOrphanMarker ? null : before;
+  }
+
+  @override
+  Future<void> deleteEvents(List<String> ids) async =>
+      events.removeWhere((e) => ids.contains(e.id));
+
+  @override
+  Future<void> setPosition(
+    String id, {
+    required double latitude,
+    required double longitude,
+  }) async {}
 
   @override
   Future<List<CantierePunche>> getTodayEvents() async => List.of(events);
@@ -110,9 +145,13 @@ class _FakeApiClient extends CantiereWorklogApiClient {
   Object? errorToThrow;
   int getActiveCalls = 0;
 
+  /// Runs while the request is travelling.
+  void Function()? whileAsking;
+
   @override
   Future<List<CantiereWorkLogDto>> getActive() async {
     getActiveCalls++;
+    whileAsking?.call();
     if (errorToThrow != null) throw errorToThrow!;
     return activeToReturn;
   }
@@ -136,8 +175,9 @@ CantierePunche _cp(
   notes: notes,
 );
 
-CantiereWorkLogDto _activeLog() => CantiereWorkLogDto(
+CantiereWorkLogDto _activeLog({String clientId = 'open-1'}) => CantiereWorkLogDto(
   id: 'log-1',
+  clientId: clientId,
   cantiereId: 'cant-1',
   customerId: 'cust-1',
   workDate: DateTime.utc(2026, 8, 24),
@@ -299,13 +339,98 @@ void main() {
       expect(repo.orphanedIds.length, 2);
     });
 
-    test('server still reports an active session → no correction', () async {
+    test('a visit started while the request was travelling is not closed', () async {
+      final t1 = DateTime.utc(2026, 8, 24, 8);
+      final repo = _FakeRepo([]);
+      final api = _FakeApiClient()
+        ..whileAsking = () => repo.events.add(_cp('new', 'ingresso', t1, cantiereId: 'cant-1'));
+      final reconciler = CantiereWorkLogReconciler(repo: repo, apiClient: api);
+
+      await reconciler.reconcile();
+      expect(repo.orphanedIds, isEmpty);
+
+      // Same, when an older visit was open as the request left.
+      final other = _FakeRepo([_cp('old', 'ingresso', t1, cantiereId: 'cant-1')]);
+      final otherApi = _FakeApiClient()
+        ..whileAsking = () => other.events.addAll([
+          _cp('old-out', 'uscita', t1.add(const Duration(hours: 1))),
+          _cp('new', 'ingresso', t1.add(const Duration(hours: 2)), cantiereId: 'cant-1'),
+        ]);
+      await CantiereWorkLogReconciler(repo: other, apiClient: otherApi).reconcile();
+      expect(otherApi.getActiveCalls, 1);
+      expect(other.orphanedIds, isEmpty);
+    });
+
+    test('a visit opened on an earlier day and closed by the office converges too', () async {
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repo = CantiereSessionRepository(db);
+      await repo.addEvent(
+        id: 'in',
+        eventTime: DateTime.now().toUtc().subtract(const Duration(days: 2)),
+        eventType: 'ingresso',
+        cantiereId: 'cant-1',
+        customerId: 'cust-1',
+      );
+      final reconciler = CantiereWorkLogReconciler(repo: repo, apiClient: _FakeApiClient());
+
+      await reconciler.reconcile();
+      expect((await repo.getLatestPunch())?.id, 'in', reason: 'not sent yet: nothing to correct');
+
+      await repo.markSynced(['in']);
+      await reconciler.reconcile();
+      expect(await repo.getLatestPunch(), isNull);
+    });
+
+    test('only another visit is active → the local one is over', () async {
+      final t1 = DateTime.utc(2026, 8, 24, 8);
+      final repo = _FakeRepo([_cp('open-1', 'ingresso', t1, cantiereId: 'cant-1')]);
+      final api = _FakeApiClient()..activeToReturn = [_activeLog(clientId: 'other')];
+      await CantiereWorkLogReconciler(repo: repo, apiClient: api).reconcile();
+
+      expect(repo.orphanedIds, contains('open-1'));
+    });
+
+    test('a waiting stop of a visit opened elsewhere does not hold the correction back', () async {
+      final repo = _FakeRepo([
+        CantierePunche(
+          id: 'open-1',
+          eventTime: DateTime.utc(2026, 8, 24, 8),
+          eventType: 'ingresso',
+          cantiereId: 'cant-1',
+          isPendingSync: false,
+        ),
+        CantierePunche(
+          id: 'stop',
+          eventTime: DateTime.utc(2026, 8, 24, 9),
+          eventType: siteStopEvent,
+          workLogId: 'theirs',
+          isPendingSync: true,
+        ),
+      ]);
+      await CantiereWorkLogReconciler(repo: repo, apiClient: _FakeApiClient()).reconcile();
+
+      expect(repo.orphanedIds, contains('open-1'));
+    });
+
+    test('server still reports this visit active → no correction', () async {
       final t1 = DateTime.utc(2026, 8, 24, 8);
       final repo = _FakeRepo([_cp('open-1', 'ingresso', t1, cantiereId: 'cant-1')]);
       final api = _FakeApiClient()..activeToReturn = [_activeLog()];
       final reconciler = CantiereWorkLogReconciler(repo: repo, apiClient: api);
 
       await reconciler.reconcile();
+
+      expect(repo.orphanedIds, isEmpty);
+    });
+
+    test('the user is not known yet (StateError) → no correction', () async {
+      final repo = _FakeRepo([
+        _cp('open-1', 'ingresso', DateTime.utc(2026, 8, 24, 8), cantiereId: 'cant-1'),
+      ]);
+      final api = _FakeApiClient()..errorToThrow = StateError('unknown');
+      await CantiereWorkLogReconciler(repo: repo, apiClient: api).reconcile();
 
       expect(repo.orphanedIds, isEmpty);
     });

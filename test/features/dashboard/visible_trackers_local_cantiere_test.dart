@@ -14,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart'
     show appDatabaseProvider;
+import 'package:tasktap_mobile/data/timbratura/cantiere_session_repository.dart';
+import 'package:tasktap_mobile/data/timbratura/cantiere_visit_recorder.dart';
 import 'package:tasktap_mobile/data/worklogs/active_tracker_api_client.dart';
 import 'package:tasktap_mobile/features/dashboard/active_trackers_provider.dart';
 import 'package:tasktap_mobile/features/timbra/timbra_providers.dart';
@@ -204,5 +206,96 @@ void main() {
 
     // The local row is the one the stop control can actually close.
     expect(visible, ['server-2', 'p-local']);
+  });
+
+  test('a visit stopped here and not sent yet is not listed as running from the server', () async {
+    await _insertCantiere(db, 'c1', 'Cantiere Via Roma');
+    await _punch(db, id: 'out', type: 'uscita', at: _start.add(const Duration(hours: 3)));
+    ActiveTracker visit(String id, DateTime start) => ActiveTracker(
+      kind: ActiveTrackerKind.cantiere,
+      id: id,
+      startedAtUtc: start,
+      entityId: 'c1',
+    );
+    final c = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        activeTrackersProvider.overrideWith(
+          (ref) => Stream.value([
+            visit('stopped', _start),
+            visit('newer', _start.add(const Duration(hours: 4))),
+          ]),
+        ),
+        todaySessionsProvider.overrideWith((ref) => Stream.value(const <WorkSession>[])),
+        localTicketTimersProvider.overrideWith((ref) => Stream.value(const <ActiveTracker>[])),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.listen(visibleTrackersProvider, (_, _) {});
+    await c.read(activeTrackersProvider.future);
+    await c.read(localCantiereTimersProvider.future);
+    await c.read(unsentCantiereStopProvider.future);
+
+    expect(c.read(visibleTrackersProvider).map((t) => t.id), ['newer']);
+
+    // Once refused it is the server that is right: the visit is still open there.
+    await db.update(db.cantierePunches).write(
+      const CantierePunchesCompanion(syncError: Value('rifiutata')),
+    );
+    await pumpEventQueue();
+    expect(c.read(visibleTrackersProvider).map((t) => t.id), ['stopped', 'newer']);
+  });
+
+  test('a waiting stop that names its visit hides that one only, and not the local one', () async {
+    await _insertCantiere(db, 'c1', 'Cantiere Via Roma');
+    await db
+        .into(db.cantierePunches)
+        .insert(
+          CantierePunchesCompanion.insert(
+            id: 'mine',
+            eventTime: _start,
+            eventType: 'ingresso',
+            cantiereId: const Value('c2'),
+          ),
+        );
+    await db
+        .into(db.cantierePunches)
+        .insert(
+          CantierePunchesCompanion.insert(
+            id: 'out',
+            eventTime: _start.add(const Duration(hours: 3)),
+            eventType: siteStopEvent,
+            cantiereId: const Value('c1'),
+            workLogId: const Value('stopped'),
+          ),
+        );
+    ActiveTracker visit(String id) => ActiveTracker(
+      kind: ActiveTrackerKind.cantiere,
+      id: id,
+      startedAtUtc: _start,
+      entityId: 'c1',
+    );
+    final c = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        activeTrackersProvider.overrideWith(
+          (ref) => Stream.value([visit('stopped'), visit('other')]),
+        ),
+        todaySessionsProvider.overrideWith((ref) => Stream.value(const <WorkSession>[])),
+        localTicketTimersProvider.overrideWith((ref) => Stream.value(const <ActiveTracker>[])),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.listen(visibleTrackersProvider, (_, _) {});
+    await c.read(activeTrackersProvider.future);
+    await c.read(localCantiereTimersProvider.future);
+    await c.read(unsentSiteStopsProvider.future);
+    await pumpEventQueue();
+
+    final shown = c.read(visibleTrackersProvider);
+    expect(shown.map((t) => t.id), ['other', 'mine']);
+    expect(shown.map((t) => t.onThisPhone), [false, true]);
   });
 }

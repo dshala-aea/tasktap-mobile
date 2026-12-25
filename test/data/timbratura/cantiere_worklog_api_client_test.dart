@@ -27,7 +27,7 @@ void main() {
 
   setUp(() {
     mockDio = MockDio();
-    client = CantiereWorklogApiClient(mockDio);
+    client = CantiereWorklogApiClient(mockDio, currentUserId: () async => 'me');
   });
 
   group('startCantiere', () {
@@ -138,7 +138,11 @@ void main() {
       ).thenAnswer((_) async => _okResponse(null, '/api/cantiereworklog/end'));
 
       await client.endCantiere(
-        const EndCantiereRequest(departureLatitude: 45.47, departureLongitude: 9.19),
+        const EndCantiereRequest(
+          workLogId: 'wl-1',
+          departureLatitude: 45.47,
+          departureLongitude: 9.19,
+        ),
       );
 
       final captured = verify(
@@ -146,6 +150,8 @@ void main() {
       ).captured;
 
       final body = captured.first as Map<String, dynamic>;
+      // Without the name the server would close whatever is open.
+      expect(body['workLogId'], 'wl-1');
       expect(body['departureLatitude'], 45.47);
       expect(body['departureLongitude'], 9.19);
     });
@@ -294,11 +300,53 @@ void main() {
   });
 
   group('getActive', () {
+    Map<String, dynamic> log(String user, {String? endTime}) => {
+      'id': 'log-$user',
+      'userId': user,
+      'cantiereId': 'cant-1',
+      'customerId': 'cust-1',
+      'workDate': '2026-06-23T00:00:00Z',
+      'startTime': '08:00:00',
+      'endTime': endTime,
+    };
+
+    void answer(List<Map<String, dynamic>> items) => when(
+      () => mockDio.get<Map<String, dynamic>>(
+        '/api/cantiereworklog',
+        queryParameters: any(named: 'queryParameters'),
+      ),
+    ).thenAnswer((_) async => _okResponse({'items': items}, '/api/cantiereworklog'));
+
+    test('asks nothing and throws while the user is not known', () async {
+      answer([log('me')]);
+      for (final id in [null, '']) {
+        final unknown = CantiereWorklogApiClient(mockDio, currentUserId: () async => id);
+        await expectLater(unknown.getActive(), throwsStateError);
+      }
+      verifyNever(
+        () => mockDio.get<Map<String, dynamic>>(
+          any(),
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      );
+    });
+
+    test('leaves out the logs of other people', () async {
+      answer([log('colleague'), log('ME')]);
+      expect((await client.getActive()).single.id, 'log-ME');
+    });
+
+    test('does not say "none open" when it was answered with other people', () async {
+      answer([log('colleague'), log('me', endTime: '17:00:00')]);
+      await expectLater(client.getActive(), throwsStateError);
+    });
+
     test('returns only logs with null endTime', () async {
       final paginatedResponse = {
         'items': [
           {
             'id': 'log-1',
+            'userId': 'me',
             'cantiereId': 'cant-1',
             'customerId': 'cust-1',
             'workDate': '2026-06-23T00:00:00Z',
@@ -307,6 +355,7 @@ void main() {
           },
           {
             'id': 'log-2',
+            'userId': 'me',
             'cantiereId': 'cant-2',
             'customerId': 'cust-2',
             'workDate': '2026-06-22T00:00:00Z',
@@ -328,6 +377,25 @@ void main() {
       expect(result.length, 1);
       expect(result.first.id, 'log-1');
       expect(result.first.isActive, isTrue);
+    });
+
+    test('asks for the signed-in user only: an approver would get everybody', () async {
+      when(
+        () => mockDio.get<Map<String, dynamic>>(
+          '/api/cantiereworklog',
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenAnswer((_) async => _okResponse({'items': [], 'total': 0}, '/api/cantiereworklog'));
+
+      await CantiereWorklogApiClient(mockDio, currentUserId: () async => 'me').getActive();
+
+      final sent = verify(
+        () => mockDio.get<Map<String, dynamic>>(
+          '/api/cantiereworklog',
+          queryParameters: captureAny(named: 'queryParameters'),
+        ),
+      ).captured.single as Map<String, dynamic>;
+      expect(sent['userId'], 'me');
     });
 
     test('returns empty list when backend returns empty items', () async {
@@ -359,5 +427,59 @@ void main() {
       final result = await client.getActive();
       expect(result, isEmpty);
     });
+  });
+
+  /// The server adds a Rome time of day to the visit's date. That date has a "Z" when it was read
+  /// from the database and nothing when the row is new; never an offset.
+  test('the end in a batch answer keeps its time of day, with or without a Z', () {
+    for (final end in ['2026-11-10T16:30:00Z', '2026-11-10T16:30:00']) {
+      final result = CantiereMobileSessionResult.fromJson({
+        'clientId': 'v',
+        'cantiereWorkLogId': 'w',
+        'startTime': '2026-11-10T08:00:00Z',
+        'endTime': end,
+        'isActive': false,
+      });
+      expect((result.endTime!.hour, result.endTime!.minute), (16, 30));
+    }
+  });
+
+  test('texts are cut to what the server can store, in every request', () {
+    final long = 'x' * 3000;
+    final start = StartCantiereRequest(
+      cantiereId: 'c',
+      customerId: 'u',
+      description: long,
+      workOrderNumber: long,
+      equipmentUsed: long,
+      weatherConditions: long,
+    ).toJson();
+    final end = EndCantiereRequest(description: long, safetyNotes: long).toJson();
+    final batch = CantiereMobileSessionDto(
+      clientId: 'v',
+      cantiereId: 'c',
+      customerId: 'u',
+      startTime: DateTime.utc(2026),
+      description: long,
+      safetyNotes: long,
+      workOrderNumber: long,
+      equipmentUsed: long,
+      weatherConditions: long,
+    ).toJson();
+    const limits = {
+      'description': 2000,
+      'safetyNotes': 1000,
+      'equipmentUsed': 500,
+      'workOrderNumber': 100,
+      'weatherConditions': 100,
+    };
+    for (final json in [start, end, batch]) {
+      for (final MapEntry(:key, :value) in limits.entries) {
+        if (json[key] case final String text) expect(text, hasLength(value), reason: key);
+      }
+    }
+    expect(batch.keys, containsAll(limits.keys));
+    // Never half an emoji, which would not be valid text at all.
+    expect(CantiereTextMax.clip('ab\u{1F600}', 3), 'ab');
   });
 }
