@@ -98,6 +98,42 @@ void main() {
     expect(find.text('Salvato'), findsNothing);
   });
 
+  testWidgets('sits above the keyboard when one is open', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    addTearDown(tester.view.reset);
+    late BuildContext ctx;
+    await tester.pumpWidget(_buildApp((c) => ctx = c));
+    showAppToast(ctx, message: 'Manca il titolo', duration: const Duration(milliseconds: 500));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(tester.getRect(find.byType(Dismissible)).bottom, lessThanOrEqualTo(844 - 320));
+    // Just above the keyboard, not lifted by the hidden nav's clearance as well.
+    expect(tester.getRect(find.byType(Dismissible)).bottom, greaterThan(844 - 320 - 40));
+
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('is flat: a hairline border and no shadow', (tester) async {
+    late BuildContext ctx;
+    await tester.pumpWidget(_buildApp((c) => ctx = c));
+    showAppToast(ctx, message: 'Salvato', duration: const Duration(milliseconds: 100));
+    await tester.pump();
+
+    final sheet = tester.widget<Container>(
+      find.ancestor(of: find.text('Salvato'), matching: find.byType(Container)).first,
+    );
+    final decoration = sheet.decoration! as BoxDecoration;
+    expect(decoration.boxShadow, isNull);
+    expect(decoration.border, isNotNull);
+
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pumpAndSettle();
+  });
+
   group('tone colors come from AppVetroPalette, not AppPalette', () {
     // Regression coverage: app_toast.dart's tone → color mapping was briefly (and wrongly)
     // repointed from AppVetroPalette to AppPalette's green/amber/red fields before being reverted.

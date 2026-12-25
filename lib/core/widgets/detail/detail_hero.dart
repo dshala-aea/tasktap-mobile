@@ -107,7 +107,7 @@ class DetailHeroData {
   /// Muted lines under the title (up to two).
   final String? subtitle;
 
-  /// The line under the state label / timer row. Rendered 11.5 muted; wrap emphasis in a bold
+  /// The line under the state label / timer row. Rendered 12 muted; wrap emphasis in a bold
   /// [TextSpan] / `Text.rich`.
   final Widget? heroCopy;
 
@@ -142,7 +142,7 @@ class DetailHero extends StatelessWidget {
     }
     final colors = context.colors;
     final kickerStyle = AppTextStyles.docCode.copyWith(
-      fontSize: 9,
+      fontSize: 11,
       fontWeight: FontWeight.w600,
       letterSpacing: 0.9,
       color: colors.inkMuted,
@@ -168,7 +168,14 @@ class DetailHero extends StatelessWidget {
               child: Text('·', style: kickerStyle),
             ),
           if (data.kickerContext != null)
-            Text(data.kickerContext!.toUpperCase(), style: kickerStyle),
+            Flexible(
+              child: Text(
+                data.kickerContext!.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: kickerStyle,
+              ),
+            ),
         ],
       ),
     );
@@ -202,7 +209,7 @@ class DetailHero extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: AppTextStyles.bodySmall.copyWith(
-              fontSize: 11.5,
+              fontSize: 12,
               height: 1.45,
               color: colors.inkMuted,
             ),
@@ -215,30 +222,30 @@ class DetailHero extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
+              // Wraps rather than truncating: on a narrow phone with large text the state and the
+              // live value do not fit on one line.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.sm,
                 children: [
                   Text(
                     data.status.label.toUpperCase(),
                     style: AppTextStyles.docCode.copyWith(
-                      fontSize: 9,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.9,
                       color: colors.inkMuted,
                     ),
                   ),
                   if (showLive)
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: DefaultTextStyle.merge(
-                          textAlign: TextAlign.right,
-                          style: AppTextStyles.bodySmall.copyWith(
-                            fontSize: 11.5,
-                            color: colors.inkMuted,
-                          ),
-                          child: data.liveValue!,
-                        ),
+                    DefaultTextStyle.merge(
+                      textAlign: TextAlign.right,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        fontSize: 12,
+                        color: colors.inkMuted,
                       ),
+                      child: data.liveValue!,
                     ),
                 ],
               ),
@@ -246,7 +253,7 @@ class DetailHero extends StatelessWidget {
                 const SizedBox(height: 6),
                 DefaultTextStyle.merge(
                   style: AppTextStyles.bodySmall.copyWith(
-                    fontSize: 11.5,
+                    fontSize: 12,
                     color: colors.inkMuted,
                   ),
                   child: data.heroCopy!,
@@ -292,7 +299,7 @@ class DetailHero extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.docCode.copyWith(
-                          fontSize: 8,
+                          fontSize: 11,
                           fontWeight: FontWeight.w500,
                           letterSpacing: 0.64,
                           color: colors.inkMuted,
@@ -330,7 +337,7 @@ class DetailHero extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.bodySmall.copyWith(
-                    fontSize: 9.5,
+                    fontSize: 12,
                     height: 1.4,
                     color: colors.inkMuted,
                   ),
@@ -340,7 +347,7 @@ class DetailHero extends StatelessWidget {
                 const SizedBox(height: 6),
                 DefaultTextStyle.merge(
                   style: AppTextStyles.bodySmall.copyWith(
-                    fontSize: 9.5,
+                    fontSize: 12,
                     height: 1.4,
                     color: colors.inkMuted,
                   ),
@@ -436,7 +443,7 @@ class _SecondaryActions extends StatelessWidget {
 enum DetailHeroButtonVariant { primary, secondary, ghost }
 
 /// The hero's own button: the mockup's `.btn` — 2px radius, Archivo 12/600 (11 in the secondary
-/// row), flat fill. `AppButton` rounds at 16 and sets Archivo Narrow, which is not this design.
+/// row), flat fill. `AppButton` sets Archivo Narrow, which is not this design.
 class DetailHeroButton extends StatelessWidget {
   const DetailHeroButton({
     super.key,

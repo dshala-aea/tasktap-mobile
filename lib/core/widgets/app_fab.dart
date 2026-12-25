@@ -7,9 +7,8 @@ import '../theme/app_palette.dart';
 ///
 /// Same flat `AppColors.Y` fill `AppButton.primary`/`AppBottomNav`'s active tab use — the one
 /// accent in the app means the same thing everywhere. Retired: the flat orange fill, the "ledge"
-/// bottom-edge border (a van-racking cue — the FAB is no longer part of that metaphor). Keeps its
-/// shadow — unlike a static in-flow surface, this is a genuinely floating control (see
-/// `AppButton`'s doc comment distinguishing the two).
+/// bottom-edge border (a van-racking cue — the FAB is no longer part of that metaphor). No shadow:
+/// DESIGN.md keeps every surface flat, and the solid accent already stands off the page.
 ///
 /// ```dart
 /// AppFab(onPressed: () {});
@@ -47,13 +46,6 @@ class AppFab extends StatelessWidget {
               // promised one; AppRack.freeShape (the app's general card-corner radius) never
               // delivered it at this size.
               shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: context.colors.accent.withAlpha(90),
-                  offset: const Offset(0, 4),
-                  blurRadius: 16,
-                ),
-              ],
             ),
             child: Icon(icon, size: 24, color: context.colors.brandOn),
           ),

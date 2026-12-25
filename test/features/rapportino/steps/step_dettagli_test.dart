@@ -192,7 +192,8 @@ void main() {
 
       expect(find.text('TICK-042'), findsOneWidget);
       expect(find.byIcon(LucideIcons.check), findsOneWidget);
-      expect(find.byIcon(LucideIcons.x), findsNothing);
+      // The tick only reports the link; the separate X is what removes it.
+      expect(find.byTooltip('Rimuovi collegamento'), findsOneWidget);
     });
 
     testWidgets('Cantiere field shows the resolved check icon when cantiereId is set', (
@@ -210,7 +211,8 @@ void main() {
 
       expect(find.text('Cantiere Via Roma'), findsOneWidget);
       expect(find.byIcon(LucideIcons.check), findsOneWidget);
-      expect(find.byIcon(LucideIcons.x), findsNothing);
+      // The tick only reports the link; the separate X is what removes it.
+      expect(find.byTooltip('Rimuovi collegamento'), findsOneWidget);
     });
   });
 
