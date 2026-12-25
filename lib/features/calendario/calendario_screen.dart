@@ -16,6 +16,7 @@ import 'views/giorno_view.dart';
 import 'views/lista_view.dart';
 import 'views/mese_view.dart';
 import 'views/settimana_view.dart';
+import 'widgets/calendario_empty.dart';
 import 'widgets/schedule_info_sheet.dart';
 
 import 'package:tasktap_mobile/core/theme/app_palette.dart';
@@ -419,7 +420,7 @@ class _WeekDayScroller extends ConsumerWidget {
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
                               color: isSelected
-                                  ? Colors.white
+                                  ? context.colors.brandOn
                                   : context.colors.ink,
                             ),
                           ),
@@ -531,9 +532,14 @@ class _CalendarioBody extends ConsumerWidget {
 // the whole view to a bare spinner and back on every tap. A crossfade doesn't remove that beat, but
 // it stops it reading as the screen breaking and rebuilding itself each time.
 class _AsyncViewSwitcher<T> extends StatelessWidget {
-  const _AsyncViewSwitcher({required this.async, required this.builder});
+  const _AsyncViewSwitcher({
+    required this.async,
+    required this.builder,
+    required this.onRetry,
+  });
 
   final AsyncValue<T> async;
+  final VoidCallback onRetry;
   final Widget Function(T data) builder;
 
   @override
@@ -545,9 +551,13 @@ class _AsyncViewSwitcher<T> extends StatelessWidget {
         key: ValueKey('loading'),
         child: CircularProgressIndicator(strokeWidth: 2),
       ),
-      error: (e, _) => const Center(
-        key: ValueKey('error'),
-        child: Text('Errore nel caricamento'),
+      error: (e, _) => PullableFill(
+        key: const ValueKey('error'),
+        child: ErrorState(
+          titolo: 'Impossibile caricare il calendario',
+          motivo: 'Non è stato possibile leggere gli interventi salvati su questo telefono.',
+          onRetry: onRetry,
+        ),
       ),
     );
 
@@ -588,6 +598,7 @@ class _GiornoBody extends ConsumerWidget {
 
     return _AsyncViewSwitcher(
       async: async,
+      onRetry: () => ref.invalidate(schedulesInRangeProvider(range)),
       builder: (schedules) => GiornoView(
         schedules: schedules,
         onTapTicket: onTapTicket,
@@ -622,6 +633,7 @@ class _SettimanaBody extends ConsumerWidget {
 
     return _AsyncViewSwitcher(
       async: async,
+      onRetry: () => ref.invalidate(schedulesInRangeProvider(range)),
       builder: (schedules) => SettimanaView(
         weekStart: weekStart,
         schedules: schedules,
@@ -650,6 +662,7 @@ class _MeseBody extends ConsumerWidget {
 
     return _AsyncViewSwitcher(
       async: async,
+      onRetry: () => ref.invalidate(schedulesInRangeProvider(range)),
       builder: (schedules) => MeseView(
         month: selectedDate,
         selectedDate: selectedDate,
@@ -678,6 +691,7 @@ class _ListaBody extends ConsumerWidget {
 
     return _AsyncViewSwitcher(
       async: async,
+      onRetry: () => ref.invalidate(schedulesInRangeProvider(range)),
       builder: (schedules) =>
           ListaView(schedules: schedules, onTapTicket: onTapTicket),
     );

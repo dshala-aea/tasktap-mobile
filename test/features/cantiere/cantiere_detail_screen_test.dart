@@ -617,6 +617,12 @@ void main() {
       expect(ticketsY, lessThan(dettagliY));
       expect(dettagliY, lessThan(mapY));
 
+      // A colleague the mirror does not know is named as such, never by their id, and the header
+      // carries no dead overflow dots.
+      expect(find.text('Nome non ancora scaricato'), findsOneWidget);
+      expect(find.text('user-1'), findsNothing);
+      expect(find.text('···'), findsNothing);
+
       await db.close();
     });
   });

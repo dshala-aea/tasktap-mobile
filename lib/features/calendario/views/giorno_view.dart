@@ -1,4 +1,6 @@
 // lib/features/calendario/views/giorno_view.dart
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
@@ -8,19 +10,12 @@ import '../../../core/theme/status_colors.dart';
 import '../../../data/local/app_database.dart';
 import '../../../presentation/providers/schedule_providers.dart';
 import '../calendario_providers.dart';
+import '../widgets/calendario_empty.dart';
+import 'giorno_layout.dart';
 
 import 'package:tasktap_mobile/core/theme/app_palette.dart';
 import 'package:tasktap_mobile/core/theme/app_rack.dart';
 import 'package:tasktap_mobile/core/theme/app_spacing.dart';
-
-/// First hour shown in the day grid.
-const int _kStartHour = 7;
-
-/// Last hour shown (exclusive) — rows from 7:00 to 20:00.
-const int _kEndHour = 21;
-
-/// Height in logical pixels for one hour row.
-const double _kHourHeight = 64.0;
 
 /// Width reserved for the hour labels column.
 const double _kLabelWidth = 48.0;
@@ -32,11 +27,17 @@ const double _kTitleLineHeight = 15;
 const double _kMetaLineHeight = 13;
 const double _kBlockPadding = AppSpacing.xs * 2; // vertical padding, both sides
 
+/// Height of an all-day job in the band above the grid.
+const double _kAllDayHeight = 56;
+
+/// Narrowest column a colliding job is squeezed to; past that the grid scrolls sideways.
+const double _kMinColumnWidth = 88;
+
 /// The customer/site lines a block of [height] can hold, or none.
 ///
 /// A 30-minute job is 44dp tall and a two-hour one 128dp, so these lines are shown only when they
 /// fit, and folded onto one line when only one fits — rather than drawn always and clipped. A
-/// block too short for even one line still has both in `_ScheduleInfoSheet` and in the Lista row.
+/// block too short for even one line still has both in `ScheduleInfoSheet` and in the Lista row.
 List<String> _placeLines(
   ScheduleWhere? where,
   double height, {
@@ -76,86 +77,152 @@ class GiornoView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final totalHeight = (_kEndHour - _kStartHour) * _kHourHeight;
+    if (schedules.isEmpty) {
+      return const CalendarioEmpty(
+        title: 'Nessun intervento',
+        body: 'Non ci sono interventi pianificati per questo giorno.',
+      );
+    }
+
     final teamScheduleIds =
         ref.watch(teamAssignedScheduleIdsProvider).value ?? const {};
+    // An all-day job's minutes are placeholder bounds: it sits above the grid instead of
+    // stretching it and narrowing everything else.
+    final allDay = schedules.where((s) => s.allDay).toList();
+    final timed = schedules.where((s) => !s.allDay).toList();
+    final layout = layoutDay([
+      for (final s in timed)
+        (start: s.timeStartMinutes, end: s.timeEndMinutes),
+    ]);
+
+    Widget block(Schedule s, double height) => _EventBlock(
+      schedule: s,
+      height: height,
+      onTapTicket: onTapTicket,
+      onTapSchedule: onTapSchedule,
+      isTeam: teamScheduleIds.contains(s.id),
+    );
 
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(0, AppSpacing.sm, 0, context.navClearance),
-      child: SizedBox(
-        height: totalHeight + 8,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── Hour labels ──────────────────────────────────────────────────
-            SizedBox(
-              width: _kLabelWidth,
-              height: totalHeight,
-              child: Column(
-                children: [
-                  for (int h = _kStartHour; h < _kEndHour; h++)
-                    SizedBox(
-                      height: _kHourHeight,
-                      child: Align(
-                        alignment: Alignment.topRight,
-                        child: Padding(
-                          padding: const EdgeInsets.only(
-                            right: AppSpacing.sm,
-                            top: AppSpacing.xs,
-                          ),
-                          child: Text(
-                            '${h.toString().padLeft(2, '0')}:00',
-                            style: TextStyle(
-                              fontFamily: 'Archivo',
-                              fontSize: 10,
-                              fontWeight: FontWeight.w500,
-                              color: context.colors.inkMuted,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+      child: Column(
+        children: [
+          for (final s in allDay)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                _kLabelWidth + 4,
+                0,
+                12,
+                AppSpacing.xs,
+              ),
+              child: SizedBox(
+                height: _kAllDayHeight,
+                width: double.infinity,
+                child: block(s, _kAllDayHeight),
               ),
             ),
-
-            // ── Hour grid + event blocks ─────────────────────────────────────
-            Expanded(
-              child: Stack(
-                children: [
-                  // Grid lines
-                  Column(
+          SizedBox(
+            height: layout.height + 8,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── Hour labels ────────────────────────────────────────────
+                SizedBox(
+                  width: _kLabelWidth,
+                  child: Column(
                     children: [
-                      for (int h = _kStartHour; h < _kEndHour; h++)
-                        Container(
-                          height: _kHourHeight,
-                          decoration: BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(
-                                color: context.colors.borderLight,
-                                width: 1,
+                      for (int h = layout.startHour; h < layout.endHour; h++)
+                        SizedBox(
+                          height: kHourHeight,
+                          child: Align(
+                            alignment: Alignment.topRight,
+                            child: Padding(
+                              padding: const EdgeInsets.only(
+                                right: AppSpacing.sm,
+                                top: AppSpacing.xs,
+                              ),
+                              child: Text(
+                                '${h.toString().padLeft(2, '0')}:00',
+                                style: TextStyle(
+                                  fontFamily: 'Archivo',
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w500,
+                                  color: context.colors.inkMuted,
+                                ),
                               ),
                             ),
                           ),
                         ),
                     ],
                   ),
+                ),
 
-                  // Event blocks
-                  for (final s in schedules)
-                    _EventBlock(
-                      schedule: s,
-                      onTapTicket: onTapTicket,
-                      onTapSchedule: onTapSchedule,
-                      isTeam: teamScheduleIds.contains(s.id),
-                    ),
-                ],
-              ),
+                // ── Hour grid + event blocks ───────────────────────────────
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final width = math.max(
+                        constraints.maxWidth,
+                        layout.maxColumns * _kMinColumnWidth,
+                      );
+                      final grid = SizedBox(
+                        width: width,
+                        height: layout.height,
+                        child: Stack(
+                          children: [
+                            // Grid lines
+                            Column(
+                              children: [
+                                for (
+                                  int h = layout.startHour;
+                                  h < layout.endHour;
+                                  h++
+                                )
+                                  Container(
+                                    height: kHourHeight,
+                                    decoration: BoxDecoration(
+                                      border: Border(
+                                        bottom: BorderSide(
+                                          color: context.colors.borderLight,
+                                          width: 1,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+
+                            // Event blocks
+                            for (final (i, s) in timed.indexed)
+                              Positioned(
+                                top: layout.slots[i].top,
+                                height: layout.slots[i].height,
+                                left:
+                                    width /
+                                        layout.slots[i].columns *
+                                        layout.slots[i].column +
+                                    4,
+                                width: width / layout.slots[i].columns - 8,
+                                child: block(s, layout.slots[i].height),
+                              ),
+                          ],
+                        ),
+                      );
+                      if (width <= constraints.maxWidth) return grid;
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: grid,
+                      );
+                    },
+                  ),
+                ),
+
+                const SizedBox(width: 8),
+              ],
             ),
-
-            const SizedBox(width: 8),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -164,12 +231,14 @@ class GiornoView extends ConsumerWidget {
 class _EventBlock extends ConsumerWidget {
   const _EventBlock({
     required this.schedule,
+    required this.height,
     this.onTapTicket,
     this.onTapSchedule,
     this.isTeam = false,
   });
 
   final Schedule schedule;
+  final double height;
   final void Function(String ticketId)? onTapTicket;
   final void Function(Schedule schedule)? onTapSchedule;
 
@@ -189,42 +258,14 @@ class _EventBlock extends ConsumerWidget {
           )),
         )
         .value;
-    final startMin = schedule.timeStartMinutes;
-    final endMin = schedule.timeEndMinutes;
-    final clampedStart = startMin
-        .clamp(_kStartHour * 60, _kEndHour * 60)
-        .toDouble();
-    final clampedEnd = endMin
-        .clamp(_kStartHour * 60, _kEndHour * 60)
-        .toDouble();
-
-    final top = (clampedStart - _kStartHour * 60) / 60 * _kHourHeight;
-    // 44dp floor, not 24: at 64dp/hour a half-hour job painted 32dp and a quarter-hour one
-    // clamped to 24 — both under the minimum target for a gloved thumb, on the view a technician
-    // uses standing at a van door.
-    //
-    // The cost is that a short block now runs 12dp past its own end time and can overlap whatever
-    // follows it. That overlap already existed here (nothing lays these out for collisions — they
-    // are absolutely positioned by time in a plain Stack, so concurrent jobs stack today), and a
-    // 12dp band at the bottom edge is a better failure than a target nothing can hit reliably.
-    final height = ((clampedEnd - clampedStart) / 60 * _kHourHeight).clamp(
-      44.0,
-      double.infinity,
-    );
-
     final statusName = scheduleStatusName(schedule.statusId);
     final pair = statusColor(context, statusName);
     final placeLines = _placeLines(where, height, withTime: !schedule.allDay);
 
-    return Positioned(
-      top: top,
-      left: 4,
-      right: 4,
-      height: height,
-      // AppTappable, not GestureDetector + AnimatedContainer: the 200ms colour morph only ran when
-      // a job's stato changed under the user, while the missing press feedback was felt on every
-      // single tap. Feedback wins the trade.
-      child: AppTappable(
+    // AppTappable, not GestureDetector + AnimatedContainer: the 200ms colour morph only ran when
+    // a job's stato changed under the user, while the missing press feedback was felt on every
+    // single tap. Feedback wins the trade.
+    return AppTappable(
         onTap: () {
           if (schedule.ticketId != null && onTapTicket != null) {
             onTapTicket!(schedule.ticketId!);
@@ -312,7 +353,6 @@ class _EventBlock extends ConsumerWidget {
               ),
           ],
         ),
-      ),
     );
   }
 }

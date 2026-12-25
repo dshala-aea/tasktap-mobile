@@ -214,7 +214,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('Cerca cantiere, cliente, indirizzo o codice…'),
+      find.text('Cerca cantiere, cliente o indirizzo…'),
       findsOneWidget,
     );
     // Summary counts derive from the filtered set.
