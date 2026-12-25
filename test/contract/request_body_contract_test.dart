@@ -359,7 +359,8 @@ void main() {
       return capture(
         () => client.endCantiere(
           // `workLogId` is sent too, but the snapshot predates it: add it here at the next resync.
-          const EndCantiereRequest(
+          EndCantiereRequest(
+            clientId: _id(14),
             description: 'lavoro concluso',
             departureLatitude: 45.4,
             departureLongitude: 9.1,

@@ -139,6 +139,7 @@ void main() {
 
       await client.endCantiere(
         const EndCantiereRequest(
+          clientId: 'v-1',
           workLogId: 'wl-1',
           departureLatitude: 45.47,
           departureLongitude: 9.19,
@@ -150,6 +151,8 @@ void main() {
       ).captured;
 
       final body = captured.first as Map<String, dynamic>;
+      // Without these names the server would close whatever is open.
+      expect(body['clientId'], 'v-1');
       expect(body['workLogId'], 'wl-1');
       expect(body['departureLatitude'], 45.47);
       expect(body['departureLongitude'], 9.19);

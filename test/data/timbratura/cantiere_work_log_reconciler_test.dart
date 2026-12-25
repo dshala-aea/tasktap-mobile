@@ -394,6 +394,16 @@ void main() {
       expect(repo.orphanedIds, isEmpty);
     });
 
+    test('the user is not known yet (StateError) → no correction', () async {
+      final repo = _FakeRepo([
+        _cp('open-1', 'ingresso', DateTime.utc(2026, 8, 24, 8), cantiereId: 'cant-1'),
+      ]);
+      final api = _FakeApiClient()..errorToThrow = StateError('unknown');
+      await CantiereWorkLogReconciler(repo: repo, apiClient: api).reconcile();
+
+      expect(repo.orphanedIds, isEmpty);
+    });
+
     test('network error is swallowed — offline is normal, not a crash', () async {
       final t1 = DateTime.utc(2026, 8, 24, 8);
       final repo = _FakeRepo([_cp('open-1', 'ingresso', t1, cantiereId: 'cant-1')]);
