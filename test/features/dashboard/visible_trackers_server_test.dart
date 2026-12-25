@@ -31,6 +31,7 @@ Future<List<ActiveTracker>> _visible({
       // real Drift database.
       localTicketTimersProvider.overrideWith((ref) => Stream.value(const <ActiveTracker>[])),
       localCantiereTimersProvider.overrideWith((ref) => Stream.value(const <ActiveTracker>[])),
+      unsentCantiereStopProvider.overrideWith((ref) => Stream.value(null)),
     ],
   );
   addTearDown(c.dispose);

@@ -476,8 +476,9 @@ class CantiereTimbraSyncService {
   /// batch carries it. An 'uscita' with nothing open before it closes a visit this device has no
   /// row for (see the header) and was recorded with no signal. The assembler can only pair events
   /// it has, so such a row used to be invisible to the upload: it stayed pending forever while the
-  /// server kept the shift open, and the hours were lost at payroll. It is also why the row cannot simply be batched: the batch matches on a
-  /// clientId the server-created punch was never given, so it would open a second, empty shift.
+  /// server kept the shift open, and the hours were lost at payroll. It cannot simply be batched:
+  /// the batch matches on a clientId the server-created punch was never given, so it would open a
+  /// second, empty shift.
   List<CantierePunche> _orphanCloses(List<CantierePunche> day) {
     final orphans = <CantierePunche>[];
     var open = false;

@@ -4,8 +4,8 @@ import '../../data/timbratura/gps_enabled_flag.dart';
 //
 // The clock-out flow as a bottom sheet on the cantiere detail, per the "Il giorno" redesign. The
 // session-ending call is intentionally the same sequence as ChiudiTurnoScreen: GPS-purpose
-// confirmation, CantiereVisitRecorder, and the same error humanising. Keeping it here lets the technician close the visit without leaving the day's
-// ledger they are looking at.
+// confirmation, CantiereVisitRecorder, and the same error humanising. Keeping it here lets the
+// technician close the visit without leaving the day's ledger they are looking at.
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
