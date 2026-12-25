@@ -246,6 +246,7 @@ class StartCantiereRequest {
 /// Mirrors EndCantiereWorkLogRequest (backend — all fields optional).
 class EndCantiereRequest {
   const EndCantiereRequest({
+    this.workLogId,
     this.description,
     this.departureLatitude,
     this.departureLongitude,
@@ -253,6 +254,10 @@ class EndCantiereRequest {
     this.deviceUtc,
   });
 
+  /// The visit to end ([CantiereWorkLogDto.id]). The server then ends that one and no other: 200
+  /// also when it was already closed, 404 when there is no such visit, and nothing is closed.
+  /// Without it the server ends whatever is open.
+  final String? workLogId;
   final String? description;
   final double? departureLatitude;
   final double? departureLongitude;
@@ -265,6 +270,7 @@ class EndCantiereRequest {
   final DateTime? deviceUtc;
 
   Map<String, dynamic> toJson() => {
+    'workLogId': ?workLogId,
     'description': ?CantiereTextMax.clip(description, CantiereTextMax.description),
     if (departureLatitude != null) 'departureLatitude': departureLatitude,
     if (departureLongitude != null) 'departureLongitude': departureLongitude,
@@ -300,7 +306,8 @@ class CantiereWorkLogDto {
   final String? ticketId;
   final String userId;
 
-  /// The key the device that opened the visit gave it, or null (see [StartCantiereRequest]).
+  /// The visit's key: the id its phone gave it (see [StartCantiereRequest]) or the one the server
+  /// gave a visit opened by a lead. Null for a badge scan or a row written in the office.
   final String? clientId;
   final DateTime workDate;
 
@@ -510,8 +517,8 @@ class CantiereWorklogApiClient {
 
   /// POST /api/cantiereworklog/end
   ///
-  /// Closes the current user's open cantiere session.
-  /// Throws [DioException] on error (404 = no active session).
+  /// Closes the visit [EndCantiereRequest.workLogId] names. Throws [DioException] on error, a 404
+  /// included: nothing was closed.
   Future<int?> endCantiere([EndCantiereRequest? request]) async {
     final response = await _dio.post<dynamic>(
       '/api/cantiereworklog/end',

@@ -18,8 +18,11 @@ import 'package:tasktap_mobile/core/location/location_service.dart';
 import 'package:tasktap_mobile/core/time/business_time.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart';
+import 'package:tasktap_mobile/data/timbratura/cantiere_timbra_sync_service.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_worklog_api_client.dart';
 import 'package:tasktap_mobile/data/timbratura/gps_enabled_flag.dart';
+import 'package:tasktap_mobile/features/timbra/cantiere_timbra_screen.dart'
+    show cantiereNetworkErrorMessage;
 import 'package:tasktap_mobile/features/timbra/chiudi_turno_screen.dart';
 
 // ── Fakes ─────────────────────────────────────────────────────────────────────
@@ -361,15 +364,26 @@ void main() {
     'a server-answered error (not a reachability failure) surfaces inline instead of queueing',
     (tester) async {
       await seedCantiere(db);
-      final api = _FakeApiClient(endShouldThrow: true, endErrorStatusCode: 404);
+      final api = _FakeApiClient(endShouldThrow: true, endErrorStatusCode: 403);
       await tester.pumpWidget(_buildHarness(db: db, apiClient: api));
       await _openChiudiTurno(tester);
 
       await tester.tap(find.text('Conferma uscita'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Nessuna sessione cantiere attiva trovata.'), findsOneWidget);
-      // Stayed on screen — a 404 is a real answer, not a reachability failure to queue past.
+      expect(
+        find.text(
+          cantiereNetworkErrorMessage(
+            DioException(
+              requestOptions: RequestOptions(),
+              response: Response(requestOptions: RequestOptions(), statusCode: 403),
+            ),
+            closing: true,
+          ),
+        ),
+        findsOneWidget,
+      );
+      // Stayed on screen — a 403 is a real answer, not a reachability failure to queue past.
       expect(find.text('apri'), findsNothing);
       expect(find.text('Conferma uscita'), findsOneWidget);
 
@@ -379,6 +393,26 @@ void main() {
       await _teardown(tester);
     },
   );
+
+  testWidgets('a visit the server does not have: the stop is kept, and the screen says so', (
+    tester,
+  ) async {
+    await seedCantiere(db);
+    final api = _FakeApiClient(endShouldThrow: true, endErrorStatusCode: 404);
+    await tester.pumpWidget(_buildHarness(db: db, apiClient: api));
+    await _openChiudiTurno(tester);
+
+    await tester.tap(find.text('Conferma uscita'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.textContaining(siteVisitUnknownMessage), findsOneWidget);
+    final stop = (await db.select(db.cantierePunches).get()).single;
+    expect(stop.isPendingSync, isTrue);
+    expect(stop.syncError, siteVisitUnknownMessage);
+
+    await _teardown(tester);
+  });
 
   testWidgets('a tenant with GPS off gets no departure position, whichever route is used', (
     tester,

@@ -25,6 +25,7 @@ class _Row {
   final String? clientId;
   final String cantiereId;
   final DateTime start;
+  late final id = 'row-${identityHashCode(this)}';
   DateTime? end;
   String? description;
 }
@@ -50,6 +51,9 @@ class _Server extends CantiereWorklogApiClient {
 
   /// Fails every batch holding a visit on this site, as a text too long for its column does.
   String? breakSite;
+
+  /// What happens on the server right after it has said what is open.
+  void Function()? afterQuestion;
 
   /// Refuses to say what is open.
   bool refuseQuestions = false;
@@ -113,11 +117,11 @@ class _Server extends CantiereWorklogApiClient {
   Future<List<CantiereWorkLogDto>> getActive() async {
     _reach();
     if (refuseQuestions) throw _fail(DioExceptionType.badResponse, 403);
-    return [
+    final answer = [
       for (final r in rows)
         if (r.end == null)
           CantiereWorkLogDto(
-            id: 'row',
+            id: r.id,
             clientId: r.clientId,
             cantiereId: r.cantiereId,
             customerId: 'customer',
@@ -125,6 +129,8 @@ class _Server extends CantiereWorklogApiClient {
             startTime: formatTimeSpan(_label(r.start).$2),
           ),
     ];
+    afterQuestion?.call();
+    return answer;
   }
 
   /// The server keeps and answers Rome wall-clock times.
@@ -137,8 +143,10 @@ class _Server extends CantiereWorklogApiClient {
     if (endAnswer case (final status, final body)) {
       throw _fail(DioExceptionType.badResponse, status, body);
     }
-    final row = open;
+    final target = request?.workLogId;
+    final row = target == null ? open : rows.where((r) => r.id == target).firstOrNull;
     if (row == null) throw _fail(DioExceptionType.badResponse, 404);
+    if (row.end != null) return null;
     row.end = (request?.deviceUtc ?? clock()).toUtc();
     row.description = request?.description ?? row.description;
     _reply();
@@ -514,6 +522,97 @@ void main() {
     expect((await stop()).delivery, SiteVisitDelivery.sent);
     expect(server.rows.single.end, now);
     expect(await pending(), isEmpty);
+  });
+
+  group('a visit opened by somebody else is ended by name', () {
+    final began = DateTime.utc(2026, 11, 10, 6);
+
+    test('with a key (a lead), through the batch, at the time of the tap', () async {
+      server.rows.add(_Row('lead-key', 'site-a', began));
+      expect((await stop()).delivery, SiteVisitDelivery.sent);
+      expect(server.ops, ['batch']);
+      expect(server.sent.single.clientId, 'lead-key');
+      expect(server.rows.single.end, now);
+      expect(await pending(), isEmpty);
+    });
+
+    test('with a key, stopped without signal: still the time of the tap, no warning', () async {
+      server
+        ..rows.add(_Row('lead-key', 'site-a', began))
+        ..offline = true;
+      final tapped = now;
+      expect((await stop()).delivery, SiteVisitDelivery.queued);
+      await settle();
+      now = now.add(const Duration(hours: 5));
+      server.offline = false;
+      await sync.syncNow();
+      expect(server.ops, ['batch']);
+      expect(server.rows.single.end, tapped);
+      expect(clockWarnings, isEmpty);
+      expect(await pending(), isEmpty);
+    });
+
+    test('without a key (a badge), through end, naming the row', () async {
+      server.rows.add(_Row(null, 'site-a', began));
+      expect((await stop()).delivery, SiteVisitDelivery.sent);
+      expect(server.ops, ['end']);
+      expect(server.rows.single.end, now);
+    });
+
+    for (final key in [null, 'lead-key']) {
+      test('closed and replaced while being asked about: the new one stays open '
+          '(key: $key)', () async {
+        final old = _Row(key, 'site-a', began);
+        final closed = now.subtract(const Duration(minutes: 30));
+        server
+          ..rows.add(old)
+          ..afterQuestion = () {
+            server.afterQuestion = null;
+            old.end = closed;
+            server.rows.add(_Row('new', 'site-b', now.subtract(const Duration(minutes: 20))));
+          };
+        final outcome = await stop();
+        expect(old.end, closed);
+        expect(server.open?.clientId, 'new');
+        // Only the batch answers with the end the visit has.
+        expect(
+          outcome.delivery,
+          key == null ? SiteVisitDelivery.sent : SiteVisitDelivery.closedElsewhere,
+        );
+        expect(outcome.closedAt, key == null ? isNull : '07:30');
+      });
+    }
+
+    test('gone meanwhile (404): the tap is kept for the office, nothing else closed', () async {
+      final old = _Row(null, 'site-a', began);
+      server
+        ..rows.add(old)
+        ..afterQuestion = () {
+          server.rows
+            ..remove(old)
+            ..add(_Row('new', 'site-b', began));
+        };
+      final outcome = await stop();
+      expect(outcome.delivery, SiteVisitDelivery.refused);
+      expect(outcome.refusal, siteVisitUnknownMessage);
+      expect((await pending()).single.eventTime.toUtc(), now);
+      expect(server.open?.clientId, 'new');
+    });
+
+    test('gone meanwhile (404), from the queue: not taken as delivered', () async {
+      server
+        ..rows.add(_Row(null, 'site-a', began))
+        ..offline = true;
+      await stop();
+      await settle();
+      now = now.add(const Duration(hours: 1));
+      server
+        ..offline = false
+        ..endAnswer = (404, null);
+      await sync.syncNow();
+      expect((await pending()).single.syncError, siteVisitUnknownMessage);
+      expect(await sync.heldForOffice(), hasLength(1));
+    });
   });
 
   test('stopping another site online, with both open, says so and closes neither', () async {

@@ -36,10 +36,9 @@
 //
 // Orphan closes: an 'uscita' with no local 'ingresso' in front of it closes a visit this device
 // did not open (a lead's batch start, another phone) or opened with an app version that kept no
-// local row. The batch cannot carry it — the server's visit has no clientId to match — so it is
-// drained through the online `end` route instead, before the batch, while the session it belongs
-// to is still the one the server has open. That route takes the time but no visit id: it closes
-// whatever is open. So it is called only after asking what that is; see [openVisitAt].
+// local row. This phone does not know which visit that is on the server, so it asks what is open
+// (see [openVisitAt]) and ends that one by name (see [endVisit]). It does so before the batch,
+// while the visit the close belongs to is still the one the server has open.
 // ══════════════════════════════════════════════════════════════════════════════
 
 import 'package:dio/dio.dart';
@@ -103,6 +102,18 @@ enum SiteOpenVisit {
 /// Said when the office has to close a visit because the phone cannot name it to the server.
 const siteStopForOfficeMessage =
     'Sul server risulta aperta un\'altra visita. Chiedi in ufficio.';
+
+/// Said when the server does not have the visit a clock-out names.
+const siteVisitUnknownMessage = 'Il server non trova la visita da chiudere. Chiedi in ufficio.';
+
+/// A clock-out that closed nothing, because the server cannot be told which visit it ends or does
+/// not have that visit.
+class SiteVisitNotEnded implements Exception {
+  const SiteVisitNotEnded(this.message);
+
+  /// In words for the technician.
+  final String message;
+}
 
 /// How sending one day or one close ended. [stop]: no answer, or something left unsent that must
 /// stay ahead of the later days. [refused]: the server said no to all it was asked.
@@ -184,17 +195,90 @@ class CantiereTimbraSyncService {
   void release(String id) => _held.remove(id);
 
   /// What the server says is open, for a stop made at [at] on [cantiereId] (null when not known).
-  Future<SiteOpenVisit> openVisitAt(DateTime at, {String? cantiereId}) async {
+  /// The visit comes with [SiteOpenVisit.theOne] only.
+  Future<(SiteOpenVisit, CantiereWorkLogDto?)> openVisitAt(
+    DateTime at, {
+    String? cantiereId,
+  }) async {
     final open = await _apiClient.getActive();
-    if (open.isEmpty) return SiteOpenVisit.none;
+    if (open.isEmpty) return (SiteOpenVisit.none, null);
     bool isNewer(CantiereWorkLogDto log) => log.startedAt(_businessTime)?.isAfter(at) ?? false;
-    if (open.every(isNewer)) return SiteOpenVisit.onlyNewer;
+    if (open.every(isNewer)) return (SiteOpenVisit.onlyNewer, null);
     final visit = open.first;
     return open.length == 1 &&
             visit.startedAt(_businessTime) != null &&
             (cantiereId == null || visit.cantiereId == cantiereId)
-        ? SiteOpenVisit.theOne
-        : SiteOpenVisit.unclear;
+        ? (SiteOpenVisit.theOne, visit)
+        : (SiteOpenVisit.unclear, null);
+  }
+
+  /// Ends [visit] (from [openVisitAt]) at [EndCantiereRequest.deviceUtc], by name: another visit
+  /// opened or closed since the question was asked is not touched.
+  ///
+  /// A visit with a key goes through the batch, as this phone's own do: it takes the time of the
+  /// tap apart from the time of sending, and answers with the end the visit has. Only one without
+  /// (a badge scan) needs `end`.
+  ///
+  /// `closedAt` is the time ("HH:mm") the visit had already been closed at, if somebody was faster.
+  /// Throws [SiteVisitNotEnded] when the server does not have the visit.
+  Future<({int? clockDisagreement, String? closedAt})> endVisit(
+    CantiereWorkLogDto visit,
+    EndCantiereRequest request,
+  ) async {
+    final key = visit.clientId;
+    try {
+      if (key == null || key.isEmpty) {
+        final seconds = await _apiClient.endCantiere(
+          EndCantiereRequest(
+            workLogId: visit.id,
+            description: request.description,
+            departureLatitude: request.departureLatitude,
+            departureLongitude: request.departureLongitude,
+            safetyNotes: request.safetyNotes,
+            deviceUtc: request.deviceUtc,
+          ),
+        );
+        return (clockDisagreement: seconds, closedAt: null);
+      }
+      final end = request.deviceUtc!;
+      final results = await _apiClient.upsertSessions([
+        CantiereMobileSessionDto(
+          clientId: key,
+          cantiereId: visit.cantiereId,
+          customerId: visit.customerId,
+          startTime: visit.startedAt(_businessTime)!,
+          endTime: end,
+          description: request.description,
+          departureLatitude: request.departureLatitude,
+          departureLongitude: request.departureLongitude,
+          safetyNotes: request.safetyNotes,
+          deviceUtc: _clock().toUtc(),
+        ),
+      ]);
+      final result = results.where((r) => r.clientId == key).firstOrNull;
+      return (
+        clockDisagreement: result?.clockDisagreementSeconds,
+        closedAt: _otherEnd(end, result?.endTime),
+      );
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) throw const SiteVisitNotEnded(siteVisitUnknownMessage);
+      rethrow;
+    }
+  }
+
+  /// [serverEnd] as "HH:mm" when it is not [end], the one that was sent; null when it is. Time of
+  /// day only: the server's end carries the day the visit began.
+  String? _otherEnd(DateTime end, DateTime? serverEnd) {
+    if (serverEnd == null) return null;
+    final ours = _businessTime.legacyLabelOf(end).$2;
+    final theirs = Duration(
+      hours: serverEnd.hour,
+      minutes: serverEnd.minute,
+      seconds: serverEnd.second,
+    );
+    if ((ours - theirs).abs() <= const Duration(seconds: 1)) return null;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(serverEnd.hour)}:${two(serverEnd.minute)}';
   }
 
   /// The time ("HH:mm") the server already had for the visit that clock-out [id] was meant to end,
@@ -207,8 +291,9 @@ class CantiereTimbraSyncService {
   /// previous permanent refusal, so they are tried again, except those of [heldForOffice].
   ///
   /// While a clock-out with no clock-in is waiting behind a backoff, a manual sync does nothing:
-  /// `end` takes no visit id, so a newer visit sent ahead of that close would leave it with no way
-  /// to say which one it ends. The automatic sweep retries in order, as it would have.
+  /// this phone knows the visit it ends only as the one the server has open, so a newer visit sent
+  /// ahead of that close would leave it with no way to say which one it ends. The automatic sweep
+  /// retries in order, as it would have.
   ///
   /// A permanent refusal stops an automatic run; a manual one, or the one after a tap (see
   /// [syncAfterTap]), goes on to the later days, unless the refused day still has a close that a
@@ -323,7 +408,7 @@ class CantiereTimbraSyncService {
   }
 
   /// Holds for the office every clock-out with no clock-in that a newer visit has overtaken: the
-  /// server has that newer visit open, and the end route would close it instead.
+  /// server has that newer visit open, and it would be taken for the one to close.
   Future<void> _holdOvertakenCloses() async {
     final queue = await _openUploadQueue();
     for (final close in _orphanCloses(queue)) {
@@ -347,8 +432,8 @@ class CantiereTimbraSyncService {
     }
   }
 
-  /// Refused clock-outs with no clock-in in this phone's queue. The end route takes no visit id:
-  /// sending one again could close whatever visit is open now.
+  /// Refused clock-outs with no clock-in in this phone's queue. Sent again, one could close
+  /// whatever visit is open by then.
   /// They are never released; the office has to close the visit.
   Future<List<CantierePunche>> heldForOffice() async => _officeCloses(await _openUploadQueue());
 
@@ -448,9 +533,9 @@ class CantiereTimbraSyncService {
     final orphanCloses = _orphanCloses(day);
     final orphanIds = {for (final c in orphanCloses) c.id};
 
-    // BEFORE the batch, deliberately. The end route closes "the current user's open session", and
-    // the batch below may open a newer one for a later visit: draining this first means the end
-    // lands on the shift it belongs to instead of the one just created.
+    // BEFORE the batch, deliberately. The visit such a close ends is the one the server has open,
+    // and the batch below may open a newer one: draining this first means the end lands on the
+    // shift it belongs to instead of the one just created.
     for (final close in orphanCloses) {
       final outcome = await _pushOrphanClose(close);
       if (outcome == _Push.ok) continue;
@@ -549,14 +634,14 @@ class CantiereTimbraSyncService {
     return _Push.ok;
   }
 
-  /// The clock-outs in [day] the server ignored, each with the end it has instead. It answers 200
+  /// The clock-outs in [day] the server ignored, each with the end it has ("HH:mm"). It answers 200
   /// for a visit that is already closed and leaves it as it is.
-  Map<CantierePunche, DateTime> _overruledCloses(
+  Map<CantierePunche, String> _overruledCloses(
     List<CantierePunche> day,
     List<CantiereWorkInterval> intervals,
     List<CantiereMobileSessionResult> results,
   ) {
-    final overruled = <CantierePunche, DateTime>{};
+    final overruled = <CantierePunche, String>{};
     for (final i in intervals) {
       final serverEnd = results.where((r) => r.clientId == i.clientId).firstOrNull?.endTime;
       final end = i.endTime;
@@ -564,15 +649,8 @@ class CantiereTimbraSyncService {
       final close = day
           .where((e) => e.eventType == 'uscita' && e.isPendingSync && e.eventTime == end)
           .firstOrNull;
-      if (close == null) continue;
-      // Time of day only: the server's end carries the day the visit began.
-      final ours = _businessTime.legacyLabelOf(end).$2;
-      final theirs = Duration(
-        hours: serverEnd.hour,
-        minutes: serverEnd.minute,
-        seconds: serverEnd.second,
-      );
-      if ((ours - theirs).abs() > const Duration(seconds: 1)) overruled[close] = serverEnd;
+      final other = _otherEnd(end, serverEnd);
+      if (close != null && other != null) overruled[close] = other;
     }
     return overruled;
   }
@@ -584,19 +662,17 @@ class CantiereTimbraSyncService {
   ///
   /// Until this is settled the row stays pending: the next run sends the visit again, gets the same
   /// answer and comes back here.
-  Future<_Push> _settleOverruled(CantierePunche close, DateTime serverEnd) async {
+  Future<_Push> _settleOverruled(CantierePunche close, String serverEnd) async {
     try {
-      final open = await openVisitAt(close.eventTime);
-      if (open == SiteOpenVisit.unclear) {
-        await _repo.markSyncError(close.id, siteStopForOfficeMessage);
-        return _Push.ok;
-      }
-      if (open == SiteOpenVisit.theOne) {
-        await _apiClient.endCantiere(_endRequestFor(close));
-      } else {
-        String two(int n) => n.toString().padLeft(2, '0');
-        _closedElsewhere[close.id] = '${two(serverEnd.hour)}:${two(serverEnd.minute)}';
-      }
+      final (open, visit) = await openVisitAt(close.eventTime);
+      if (open == SiteOpenVisit.unclear) throw const SiteVisitNotEnded(siteStopForOfficeMessage);
+      final closedAt = open == SiteOpenVisit.theOne
+          ? (await endVisit(visit!, _endRequestFor(close))).closedAt
+          : serverEnd;
+      if (closedAt != null) _closedElsewhere[close.id] = closedAt;
+    } on SiteVisitNotEnded catch (e) {
+      await _repo.markSyncError(close.id, e.message);
+      return _Push.ok;
     } catch (e) {
       if (_updateLatch.trip(e)) return _Push.stop;
       if (_isPermanent(e)) {
@@ -644,9 +720,9 @@ class CantiereTimbraSyncService {
   /// batch carries it. An 'uscita' with nothing open before it closes a visit this device has no
   /// row for (see the header) and was recorded with no signal. The assembler can only pair events
   /// it has, so such a row used to be invisible to the upload: it stayed pending forever while the
-  /// server kept the shift open, and the hours were lost at payroll. It cannot simply be batched:
-  /// the batch matches on a clientId the server-created punch was never given, so it would open a
-  /// second, empty shift.
+  /// server kept the shift open, and the hours were lost at payroll. It cannot simply be batched
+  /// with the rest: this phone does not know the visit's key, and with one of its own the batch
+  /// would open a second, empty shift.
   List<CantierePunche> _orphanCloses(List<CantierePunche> day) {
     final orphans = <CantierePunche>[];
     var open = false;
@@ -668,29 +744,32 @@ class CantiereTimbraSyncService {
     return orphans;
   }
 
-  /// Drains one close through the online `end` route, with the time it was made, if the visit the
-  /// server has open can be the one it ends; otherwise it is held for the office.
+  /// Ends the visit the server has open, at the time of [close], if it can be the one [close] was
+  /// for; otherwise [close] is held for the office. So it is when the server then says it has no
+  /// such visit: that closed nothing.
   ///
-  /// A 404 is the desired end state, not a failure: the server has no open session left (the
-  /// office closed it, or an earlier attempt landed and only the reply was lost). It marks the row
-  /// synced like a success.
+  /// Nothing open at all is the desired end state: the office closed the visit, or an earlier
+  /// attempt landed and only the reply was lost. The row is marked synced like a success.
   Future<_Push> _pushOrphanClose(CantierePunche close) async {
     var asked = false;
     try {
-      final open = await openVisitAt(close.eventTime, cantiereId: close.cantiereId);
+      final (open, visit) = await openVisitAt(close.eventTime, cantiereId: close.cantiereId);
       if (open == SiteOpenVisit.onlyNewer || open == SiteOpenVisit.unclear) {
-        await _repo.markSyncError(close.id, siteStopForOfficeMessage);
-        return _Push.ok;
+        throw const SiteVisitNotEnded(siteStopForOfficeMessage);
       }
       asked = true;
-      // The clock disagreement in the reply is not passed on: for a queued close it is how long the
-      // close waited, not how wrong the phone's clock is.
-      if (open == SiteOpenVisit.theOne) await _apiClient.endCantiere(_endRequestFor(close));
+      // The clock disagreement in the reply is not passed on: from `end`, for a queued close, it is
+      // how long the close waited, not how wrong the phone's clock is.
+      if (open == SiteOpenVisit.theOne) {
+        final closedAt = (await endVisit(visit!, _endRequestFor(close))).closedAt;
+        if (closedAt != null) _closedElsewhere[close.id] = closedAt;
+      }
+    } on SiteVisitNotEnded catch (e) {
+      await _repo.markSyncError(close.id, e.message);
+      return _Push.ok;
     } catch (e) {
       if (_updateLatch.trip(e)) {
         return _Push.stop; // the close stays queued and unmarked (see the batch catch above)
-      } else if (e is DioException && e.response?.statusCode == 404) {
-        // Nothing open on the server any more — the visit is closed either way.
       } else if (_isPermanent(e)) {
         await _repo.markSyncError(
           close.id,

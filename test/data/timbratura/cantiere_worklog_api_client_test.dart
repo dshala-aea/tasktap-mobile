@@ -138,7 +138,11 @@ void main() {
       ).thenAnswer((_) async => _okResponse(null, '/api/cantiereworklog/end'));
 
       await client.endCantiere(
-        const EndCantiereRequest(departureLatitude: 45.47, departureLongitude: 9.19),
+        const EndCantiereRequest(
+          workLogId: 'wl-1',
+          departureLatitude: 45.47,
+          departureLongitude: 9.19,
+        ),
       );
 
       final captured = verify(
@@ -146,6 +150,7 @@ void main() {
       ).captured;
 
       final body = captured.first as Map<String, dynamic>;
+      expect(body['workLogId'], 'wl-1');
       expect(body['departureLatitude'], 45.47);
       expect(body['departureLongitude'], 9.19);
     });

@@ -650,9 +650,9 @@ void main() {
       final t2 = DateTime.utc(2026, 6, 23, 17);
 
       /// Clocked in through the online `start` route (no local row), clocked out with no signal.
-      /// The batch cannot carry this: it matches on a clientId the server-created punch was never
-      /// given, so upserting would open a second, empty shift. The row used to stay pending
-      /// forever while the server kept the visit open.
+      /// The server's visit has no key here, so the batch cannot carry it: upserting would open a
+      /// second, empty shift. The row used to stay pending forever while the server kept the visit
+      /// open.
       test('is closed through the online end route, not the batch', () async {
         final events = [
           _cp(
@@ -677,13 +677,14 @@ void main() {
         expect(ended.description, 'finito');
         expect(ended.safetyNotes, 'area recintata');
         expect(ended.departureLatitude, 45.4660);
+        expect(ended.workLogId, 'open');
+        expect(ended.deviceUtc, t2);
         expect(repo.markedSynced, contains('id-close'));
         expect(repo.syncErrors['id-close'], isNull);
       });
 
-      /// The server answering 404 means it has no open session left: the office closed it, or an
-      /// earlier attempt landed and only the reply was lost. Either way the visit is closed.
-      test('a 404 from the end route still counts as delivered', () async {
+      /// The visit is named, so a 404 is not "nothing left open": it closed nothing.
+      test('a 404 from the end route is held for the office', () async {
         final api = _FakeApiClient()
           ..endErrorToThrow = DioException(
             requestOptions: RequestOptions(path: '/api/cantiereworklog/end'),
@@ -698,8 +699,17 @@ void main() {
 
         await svc.syncNow();
 
+        expect(repo.markedSynced, isEmpty);
+        expect(repo.syncErrors['id-close'], siteVisitUnknownMessage);
+      });
+
+      test('nothing open on the server any more counts as delivered', () async {
+        final api = _FakeApiClient()..active = [];
+        final repo = _FakeRepo([_cp('id-close', 'uscita', t2)]);
+        await CantiereTimbraSyncService(repo: repo, apiClient: api).syncNow();
+
+        expect(api.endedCalls, isEmpty);
         expect(repo.markedSynced, contains('id-close'));
-        expect(repo.syncErrors['id-close'], isNull);
       });
 
       /// A close the server refuses outright is a decision, not a delivery: held with a message so

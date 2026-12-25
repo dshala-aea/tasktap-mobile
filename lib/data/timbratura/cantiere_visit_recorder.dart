@@ -11,9 +11,8 @@
 // - A visit has one id from the start: the local 'ingresso' row's. The server stores it as the
 //   visit's clientId, so sending the same start twice finds the first one instead of opening a
 //   second visit.
-// - A visit this phone opened is closed by that id, through the batch. The `end` route takes no id
-//   and closes whatever visit is open. It is used only for a visit this phone has no row for, and
-//   only after the server has said that this visit, and no other, is open.
+// - A visit is always closed by name. One this phone opened has that id. For any other the server
+//   is asked what is open, and it is closed only when that is one visit and can be the one meant.
 // ══════════════════════════════════════════════════════════════════════════════
 
 import 'dart:async';
@@ -29,6 +28,8 @@ import '../local/app_database.dart' show CantierePunche;
 import 'cantiere_session_repository.dart';
 import 'cantiere_timbra_sync_service.dart';
 import 'cantiere_worklog_api_client.dart';
+
+export 'cantiere_timbra_sync_service.dart' show SiteVisitNotEnded;
 
 const _uuid = Uuid();
 
@@ -57,15 +58,6 @@ class SiteVisitOutcome {
 
   /// For [SiteVisitDelivery.closedElsewhere], when the server had it closed ("HH:mm"), if known.
   final String? closedAt;
-}
-
-/// A clock-out that could be neither sent nor kept: the server cannot be told which visit it ends,
-/// and this phone has another one open.
-class SiteVisitNotEnded implements Exception {
-  const SiteVisitNotEnded(this.message);
-
-  /// In words for the technician.
-  final String message;
 }
 
 typedef SitePosition = ({double lat, double lng});
@@ -237,7 +229,8 @@ class CantiereVisitRecorder {
   ///
   /// Throws the server's [DioException] when the visit is one this phone has no row for and the
   /// server refuses to end it; nothing is recorded then. Also when the clock-in it belongs to was
-  /// still being sent and is refused.
+  /// still being sent and is refused. Throws [SiteVisitNotEnded] when the clock-out can be neither
+  /// sent nor kept, because this phone has another visit open.
   Future<SiteVisitOutcome> stop({
     required DateTime tappedAt,
     required DateTime visitStart,
@@ -314,7 +307,7 @@ class CantiereVisitRecorder {
     );
   }
 
-  /// Ends a visit this phone has no clock-in for, through the `end` route.
+  /// Ends a visit this phone has no clock-in for: the one the server has open.
   ///
   /// [recorded] is the row of an earlier tap the server did not accept, tried again with its own
   /// time. Not [canQueue]: this phone has another visit open, which a row written now would close.
@@ -341,10 +334,12 @@ class CantiereVisitRecorder {
         );
       }
       final fix = await _addPosition(id, position);
-      switch (await _sync.openVisitAt(at, cantiereId: cantiereId)) {
+      final (open, visit) = await _sync.openVisitAt(at, cantiereId: cantiereId);
+      switch (open) {
         case SiteOpenVisit.theOne:
           asked = true;
-          final clockDisagreement = await _apiClient.endCantiere(
+          final reply = await _sync.endVisit(
+            visit!,
             EndCantiereRequest(
               description: request.description,
               safetyNotes: request.safetyNotes,
@@ -354,22 +349,24 @@ class CantiereVisitRecorder {
             ),
           );
           await _repo.markSynced([id]);
+          if (reply.closedAt case final closedAt?) {
+            return SiteVisitOutcome(SiteVisitDelivery.closedElsewhere, closedAt: closedAt);
+          }
           // Not for an earlier tap: the gap is then how long ago that was.
-          if (clockDisagreement != null && recorded == null) {
-            _onClockDisagreement?.call(clockDisagreement);
+          if (reply.clockDisagreement case final seconds? when recorded == null) {
+            _onClockDisagreement?.call(seconds);
           }
           return const SiteVisitOutcome(SiteVisitDelivery.sent);
         case SiteOpenVisit.none:
           await _repo.deleteEvents([id]);
           return const SiteVisitOutcome(SiteVisitDelivery.closedElsewhere);
         case SiteOpenVisit.onlyNewer || SiteOpenVisit.unclear:
-          if (!canQueue) throw const SiteVisitNotEnded(siteStopForOfficeMessage);
-          await _repo.markSyncError(id, siteStopForOfficeMessage);
-          return const SiteVisitOutcome(
-            SiteVisitDelivery.refused,
-            refusal: siteStopForOfficeMessage,
-          );
+          throw const SiteVisitNotEnded(siteStopForOfficeMessage);
       }
+    } on SiteVisitNotEnded catch (e) {
+      if (!canQueue) rethrow;
+      await _repo.markSyncError(id, e.message);
+      return SiteVisitOutcome(SiteVisitDelivery.refused, refusal: e.message);
     } catch (e) {
       if (!canQueue) rethrow;
       // Refused by `end` itself. A refusal of the question before it decides nothing about the
