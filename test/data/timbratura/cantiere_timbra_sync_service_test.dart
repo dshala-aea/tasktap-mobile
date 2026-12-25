@@ -8,6 +8,7 @@ import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tasktap_mobile/core/time/business_time.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_session_assembler.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_session_repository.dart';
@@ -70,7 +71,15 @@ class _FakeRepo implements ICantiereSessionRepository {
   }
 
   @override
-  Future<void> deleteEvent(String id) async => events.removeWhere((e) => e.id == id);
+  Future<void> deleteEvents(List<String> ids) async =>
+      events.removeWhere((e) => ids.contains(e.id));
+
+  @override
+  Future<void> setPosition(
+    String id, {
+    required double latitude,
+    required double longitude,
+  }) async {}
 
   @override
   Future<List<CantierePunche>> getTodayEvents() async => events;
@@ -158,6 +167,20 @@ class _FakeApiClient extends CantiereWorklogApiClient {
   Object? endErrorToThrow;
   Completer<void>? endGate;
 
+  /// What the server has open: a visit begun before anything here.
+  List<CantiereWorkLogDto> active = [
+    CantiereWorkLogDto(
+      id: 'open',
+      cantiereId: 'cant-1',
+      customerId: 'u',
+      workDate: DateTime.utc(2020),
+      startTime: '08:00:00',
+    ),
+  ];
+
+  @override
+  Future<List<CantiereWorkLogDto>> getActive() async => active;
+
   /// What reached the server, in order.
   final List<String> ops = [];
 
@@ -195,13 +218,19 @@ class _FakeApiClient extends CantiereWorklogApiClient {
             clientId: s.clientId,
             cantiereWorkLogId: 'wl-${s.clientId}',
             startTime: s.startTime,
-            endTime: s.endTime,
+            endTime: s.endTime == null ? null : _serverLabel(s.endTime!),
             isActive: s.endTime == null,
             clockDisagreementSeconds: clockDisagreementSeconds,
           ),
         )
         .toList();
   }
+}
+
+/// The server answers times as Rome wall-clock on a bare date, not as instants.
+DateTime _serverLabel(DateTime instant) {
+  final (date, time) = BusinessTime.fallback().legacyLabelOf(instant);
+  return date.add(time);
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

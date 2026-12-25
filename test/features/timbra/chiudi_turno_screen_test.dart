@@ -46,8 +46,25 @@ class _FakeApiClient extends CantiereWorklogApiClient {
   // network call — with no baseUrl configured that hangs for a very long default timeout instead
   // of failing fast, which is what made this fake necessary in the original
   // cantiere_timbra_screen_test.dart's own `_FakeApiClient` too.
+  /// The visit being closed is open on the server, as long as the server can be reached.
   @override
-  Future<List<CantiereWorkLogDto>> getActive() async => [];
+  Future<List<CantiereWorkLogDto>> getActive() async {
+    if (endShouldThrow && endErrorStatusCode == null) {
+      throw DioException(
+        requestOptions: RequestOptions(path: '/api/cantiereworklog'),
+        type: DioExceptionType.connectionError,
+      );
+    }
+    return [
+      CantiereWorkLogDto(
+        id: 'open',
+        cantiereId: 'cant-1',
+        customerId: 'cust-1',
+        workDate: DateTime.utc(2020),
+        startTime: '08:00:00',
+      ),
+    ];
+  }
 
   @override
   Future<int?> endCantiere([EndCantiereRequest? request]) async {
@@ -213,6 +230,15 @@ void main() {
     expect(find.text('Conferma uscita'), findsOneWidget);
     expect(find.text('Esci senza aggiungere note'), findsOneWidget);
 
+    await _teardown(tester);
+  });
+
+  testWidgets('the notes stop at the length the server can store', (tester) async {
+    await seedCantiere(db);
+    await tester.pumpWidget(_buildHarness(db: db, apiClient: _FakeApiClient()));
+    await _openChiudiTurno(tester);
+    final limits = tester.widgetList<TextField>(find.byType(TextField)).map((f) => f.maxLength);
+    expect(limits, [2000, 1000]);
     await _teardown(tester);
   });
 

@@ -1,4 +1,3 @@
-import '../../data/timbratura/gps_enabled_flag.dart';
 // dart format width=100
 // lib/features/cantiere/cantiere_close_sheet.dart
 //
@@ -11,16 +10,16 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/location/location_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/timbratura/cantiere_visit_recorder.dart';
+import '../../data/timbratura/cantiere_worklog_api_client.dart' show CantiereTextMax;
 import '../timbra/cantiere_timbra_screen.dart'
     show
         TimbraErrorBanner,
         activeCantiereLogProvider,
         cantiereNetworkErrorMessage,
-        requestGpsPermission,
+        locateSiteVisit,
         siteVisitStopMessage;
 import '../timbra/gps_status_indicator.dart';
 import 'cantiere_day.dart';
@@ -81,15 +80,13 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
   String? _blankToNull(String v) => v.trim().isEmpty ? null : v.trim();
 
   Future<void> _confirm({bool skipNotes = false}) async {
-    // The tap is the event: read before the permission dialog, the GPS fix and the network.
+    // The tap is the event, so it is recorded before the permission dialog, the GPS fix and the
+    // network.
     final tappedAt = DateTime.now().toUtc();
     // Read before the first await: the technician may leave while the phone is still trying, and
     // the punch must be recorded all the same.
     final recorder = ref.read(cantiereVisitRecorderProvider);
-    final locationService = ref.read(locationServiceProvider);
-    final readGpsEnabled = ref.read(gpsEnabledReaderProvider);
-    await requestGpsPermission(ref);
-    if (!mounted) return;
+    final located = locateSiteVisit(ref);
 
     setState(() {
       if (skipNotes) {
@@ -103,10 +100,6 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
     final description = skipNotes ? null : _blankToNull(_descriptionCtrl.text);
     final safetyNotes = skipNotes ? null : _blankToNull(_safetyNotesCtrl.text);
 
-    // `LocationService` never throws (see its own doc comment).
-    final location = await locationService.getCurrentPosition();
-    final gpsAllowed = await readGpsEnabled();
-
     String error;
     try {
       final outcome = await recorder.stop(
@@ -115,8 +108,7 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
         cantiereId: widget.cantiereId,
         description: description,
         safetyNotes: safetyNotes,
-        departureLatitude: gpsAllowed ? location?.lat : null,
-        departureLongitude: gpsAllowed ? location?.lng : null,
+        position: located.position,
       );
       _onEnded(outcome);
       return;
@@ -153,6 +145,7 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
     );
     return InputDecoration(
       hintText: hint,
+      counterText: '',
       hintStyle: cantiereBody(context, 10.5, color: c.inkMuted),
       filled: true,
       fillColor: c.bg2,
@@ -223,6 +216,7 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
                   controller: _descriptionCtrl,
                   minLines: 1,
                   maxLines: 3,
+                  maxLength: CantiereTextMax.description,
                   textCapitalization: TextCapitalization.sentences,
                   style: cantiereBody(context, 10.5),
                   decoration: _fieldDecoration(context, 'Lavoro svolto…'),
@@ -232,6 +226,7 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
                   controller: _safetyNotesCtrl,
                   minLines: 1,
                   maxLines: 3,
+                  maxLength: CantiereTextMax.safetyNotes,
                   textCapitalization: TextCapitalization.sentences,
                   style: cantiereBody(context, 10.5),
                   decoration: _fieldDecoration(context, 'Note di sicurezza…'),

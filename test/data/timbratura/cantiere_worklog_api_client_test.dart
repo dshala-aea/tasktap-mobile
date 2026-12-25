@@ -379,4 +379,43 @@ void main() {
       expect(result, isEmpty);
     });
   });
+
+  test('texts are cut to what the server can store, in every request', () {
+    final long = 'x' * 3000;
+    final start = StartCantiereRequest(
+      cantiereId: 'c',
+      customerId: 'u',
+      description: long,
+      workOrderNumber: long,
+      equipmentUsed: long,
+      weatherConditions: long,
+    ).toJson();
+    final end = EndCantiereRequest(description: long, safetyNotes: long).toJson();
+    final batch = CantiereMobileSessionDto(
+      clientId: 'v',
+      cantiereId: 'c',
+      customerId: 'u',
+      startTime: DateTime.utc(2026),
+      description: long,
+      safetyNotes: long,
+      workOrderNumber: long,
+      equipmentUsed: long,
+      weatherConditions: long,
+    ).toJson();
+    const limits = {
+      'description': 2000,
+      'safetyNotes': 1000,
+      'equipmentUsed': 500,
+      'workOrderNumber': 100,
+      'weatherConditions': 100,
+    };
+    for (final json in [start, end, batch]) {
+      for (final MapEntry(:key, :value) in limits.entries) {
+        if (json[key] case final String text) expect(text, hasLength(value), reason: key);
+      }
+    }
+    expect(batch.keys, containsAll(limits.keys));
+    // Never half an emoji, which would not be valid text at all.
+    expect(CantiereTextMax.clip('ab\u{1F600}', 3), 'ab');
+  });
 }

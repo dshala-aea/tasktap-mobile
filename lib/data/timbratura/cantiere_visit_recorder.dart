@@ -11,14 +11,15 @@
 // - A visit has one id from the start: the local 'ingresso' row's. The server stores it as the
 //   visit's clientId, so sending the same start twice finds the first one instead of opening a
 //   second visit.
-// - A visit this phone opened is closed by that id, through the batch, which takes the time of the
-//   event. The `end` route takes neither: it closes whatever visit is open, at the time of the
-//   call. It is used only for a visit this phone has no row for.
+// - A visit this phone opened is closed by that id, through the batch. The `end` route takes no id
+//   and closes whatever visit is open. It is used only for a visit this phone has no row for, and
+//   only after the server has said that this visit, and no other, is open.
 // ══════════════════════════════════════════════════════════════════════════════
 
-import 'dart:async' show unawaited;
+import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -39,17 +40,40 @@ enum SiteVisitDelivery {
   /// Still to be sent; the sync does it.
   queued,
 
-  /// The server answered no. Kept on this phone, in the sync queue, for a manual retry.
+  /// The server answered no. Kept on this phone, in the sync queue.
   refused,
+
+  /// The visit had already been closed elsewhere, at another time, and that time stands.
+  closedElsewhere,
 }
 
 class SiteVisitOutcome {
-  const SiteVisitOutcome(this.delivery, {this.refusal});
+  const SiteVisitOutcome(this.delivery, {this.refusal, this.closedAt});
 
   final SiteVisitDelivery delivery;
 
   /// What the server's refusal means, in words for the technician.
   final String? refusal;
+
+  /// For [SiteVisitDelivery.closedElsewhere], when the server had it closed ("HH:mm"), if known.
+  final String? closedAt;
+}
+
+typedef SitePosition = ({double lat, double lng});
+
+/// A clock-in between its tap and the server's answer.
+class _Starting {
+  _Starting(this.visitId);
+
+  final String visitId;
+
+  /// Completes once the row is written, or will not be.
+  final written = Completer<void>();
+  late final Future<SiteVisitOutcome> outcome;
+
+  /// The clock-out tapped meanwhile. A refused clock-in takes it along: alone, it would end
+  /// some other visit.
+  String? stopId;
 }
 
 /// A clock-in tapped while this phone already has a visit open.
@@ -73,11 +97,14 @@ class CantiereVisitRecorder {
   final CantiereTimbraSyncService _sync;
   final void Function(int seconds)? _onClockDisagreement;
 
-  Future<SiteVisitOutcome>? _starting;
+  _Starting? _starting;
 
   static String newVisitId() => _uuid.v4();
 
   /// Records a clock-in made at [tappedAt] as visit [visitId] (see [newVisitId]).
+  ///
+  /// [position] is still being found when this is called: the row is written first and the position
+  /// added to it when it comes. Null when there is none.
   ///
   /// Throws the server's [DioException] when it refuses the clock-in, which is then not recorded
   /// anywhere, and [SiteVisitAlreadyOpen] when this phone has a visit open.
@@ -92,80 +119,79 @@ class CantiereVisitRecorder {
     String? equipmentUsed,
     int? teamSize,
     String? weatherConditions,
-    double? latitude,
-    double? longitude,
+    Future<SitePosition?>? position,
   }) async {
+    position?.ignore();
     if (_starting != null) throw const SiteVisitAlreadyOpen();
-    final run = _start(
-      StartCantiereRequest(
-        clientId: visitId,
-        cantiereId: cantiereId,
-        customerId: customerId,
-        ticketId: ticketId,
-        description: description,
-        workOrderNumber: workOrderNumber,
-        equipmentUsed: equipmentUsed,
-        teamSize: teamSize,
-        arrivalLatitude: latitude,
-        arrivalLongitude: longitude,
-        weatherConditions: weatherConditions,
-        // The server records this instant and measures the gap from its own receipt time, so a
-        // phone with a wrong clock produces a flagged row rather than a silently shifted one.
-        deviceUtc: tappedAt,
-      ),
-      visitId: visitId,
-      tappedAt: tappedAt,
-    );
-    _starting = run;
+    final starting = _starting = _Starting(visitId);
+
+    Future<SiteVisitOutcome> run() async {
+      final SiteVisitDelivery delivery;
+      _sync.hold(visitId);
+      try {
+        try {
+          if (_isOpen(await _repo.getLatestPunch())) throw const SiteVisitAlreadyOpen();
+          await _repo.addEvent(
+            id: visitId,
+            eventTime: tappedAt,
+            eventType: 'ingresso',
+            cantiereId: cantiereId,
+            customerId: customerId,
+            ticketId: ticketId,
+            description: description,
+            workOrderNumber: workOrderNumber,
+            equipmentUsed: equipmentUsed,
+            teamSize: teamSize,
+            weatherConditions: weatherConditions,
+          );
+        } finally {
+          starting.written.complete();
+        }
+        final fix = await _addPosition(visitId, position);
+        // An older clock-out still on this phone goes first: the server would refuse this start
+        // while that visit is open, and an old close sent later could not say which one it ends.
+        if (await _sync.hasUnsent()) await _sync.syncAfterTap();
+        delivery = await _sync.hasUnsent()
+            ? SiteVisitDelivery.queued
+            : await _sendStart(
+                StartCantiereRequest(
+                  clientId: visitId,
+                  cantiereId: cantiereId,
+                  customerId: customerId,
+                  ticketId: ticketId,
+                  description: description,
+                  workOrderNumber: workOrderNumber,
+                  equipmentUsed: equipmentUsed,
+                  teamSize: teamSize,
+                  arrivalLatitude: fix?.lat,
+                  arrivalLongitude: fix?.lng,
+                  weatherConditions: weatherConditions,
+                  // The server records this instant and measures the gap from its own receipt time,
+                  // so a phone with a wrong clock produces a flagged row rather than a silently
+                  // shifted one.
+                  deviceUtc: tappedAt,
+                ),
+                starting,
+              );
+      } finally {
+        _sync.release(visitId);
+      }
+      if (delivery == SiteVisitDelivery.queued) unawaited(_sync.syncNow());
+      return SiteVisitOutcome(delivery);
+    }
+
+    starting.outcome = run();
     try {
-      return await run;
+      return await starting.outcome;
     } finally {
       _starting = null;
     }
   }
 
-  Future<SiteVisitOutcome> _start(
-    StartCantiereRequest request, {
-    required String visitId,
-    required DateTime tappedAt,
-  }) async {
-    if (_isOpen(await _repo.getLatestPunch())) throw const SiteVisitAlreadyOpen();
-
-    final SiteVisitDelivery delivery;
-    _sync.holdStart(visitId);
-    try {
-      await _repo.addEvent(
-        id: visitId,
-        eventTime: tappedAt,
-        eventType: 'ingresso',
-        cantiereId: request.cantiereId,
-        customerId: request.customerId,
-        ticketId: request.ticketId,
-        description: request.description,
-        latitude: request.arrivalLatitude,
-        longitude: request.arrivalLongitude,
-        workOrderNumber: request.workOrderNumber,
-        equipmentUsed: request.equipmentUsed,
-        teamSize: request.teamSize,
-        weatherConditions: request.weatherConditions,
-      );
-      // An older clock-out still on this phone goes first: the server would refuse this start while
-      // that visit is open, and an old close sent later could end this visit.
-      if (await _sync.hasUnsent()) await _sync.syncAfterTap();
-      delivery = await _sync.hasUnsent()
-          ? SiteVisitDelivery.queued
-          : await _sendStart(request, visitId);
-    } finally {
-      _sync.releaseStart(visitId);
-    }
-    if (delivery == SiteVisitDelivery.queued) unawaited(_sync.syncNow());
-    return SiteVisitOutcome(delivery);
-  }
-
-  Future<SiteVisitDelivery> _sendStart(StartCantiereRequest request, String visitId) async {
+  Future<SiteVisitDelivery> _sendStart(StartCantiereRequest request, _Starting starting) async {
     try {
       final clockDisagreement = await _apiClient.startCantiere(request);
-      await _repo.markSynced([visitId]);
+      await _repo.markSynced([starting.visitId]);
       if (clockDisagreement != null) _onClockDisagreement?.call(clockDisagreement);
       return SiteVisitDelivery.sent;
     } on DioException catch (e) {
@@ -174,13 +200,25 @@ class CantiereVisitRecorder {
       if (isAlreadyOnSiteRefusal(e) && await _openVisitIsStoppedHere()) {
         return SiteVisitDelivery.queued;
       }
-      await _repo.deleteEvent(visitId);
+      await _repo.deleteEvents([starting.visitId, ?starting.stopId]);
       rethrow;
     }
   }
 
+  /// Waits for [position] and adds it to the row [id]. A punch without a position is still a punch.
+  Future<SitePosition?> _addPosition(String id, Future<SitePosition?>? position) async {
+    try {
+      final fix = await position;
+      if (fix != null) await _repo.setPosition(id, latitude: fix.lat, longitude: fix.lng);
+      return fix;
+    } catch (e) {
+      debugPrint('CantiereVisitRecorder: position not recorded (${e.runtimeType})');
+      return null;
+    }
+  }
+
   /// Records a clock-out made at [tappedAt] for the visit on [cantiereId] that began at
-  /// [visitStart].
+  /// [visitStart]. [position] as in [start].
   ///
   /// Throws the server's [DioException] when the visit is one this phone has no row for and the
   /// server refuses to end it; nothing is recorded then. Also when the clock-in it belongs to was
@@ -191,70 +229,142 @@ class CantiereVisitRecorder {
     String? cantiereId,
     String? description,
     String? safetyNotes,
-    double? departureLatitude,
-    double? departureLongitude,
+    Future<SitePosition?>? position,
   }) async {
-    await _starting;
+    position?.ignore();
+    final starting = _starting;
+    await starting?.written.future;
 
     final latest = await _repo.getLatestPunch();
-    final openHere = _isOpen(latest) ? latest : null;
+    final openHere = latest != null && _isOpen(latest) ? latest : null;
     if (openHere != null && (cantiereId == null || openHere.cantiereId == cantiereId)) {
       final id = _uuid.v4();
-      await _repo.addEvent(
-        id: id,
-        eventTime: tappedAt,
-        eventType: 'uscita',
-        description: description,
-        safetyNotes: safetyNotes,
-        departureLatitude: departureLatitude,
-        departureLongitude: departureLongitude,
-      );
+      final ofStarting = openHere.id == starting?.visitId;
+      _sync.hold(id);
+      try {
+        if (ofStarting) starting!.stopId = id;
+        await _repo.addEvent(
+          id: id,
+          eventTime: tappedAt,
+          eventType: 'uscita',
+          description: description,
+          safetyNotes: safetyNotes,
+        );
+        await _addPosition(id, position);
+        if (ofStarting) {
+          try {
+            await starting!.outcome;
+          } catch (_) {
+            final last = await _repo.getLatestPunch();
+            if (last?.id != id || await _repo.getOpenerOf(last!) == null) {
+              // Refused. Again, in case that happened while this row was being written.
+              await _repo.deleteEvents([id]);
+              rethrow;
+            }
+          }
+        }
+      } finally {
+        _sync.release(id);
+      }
       await _sync.syncAfterTap();
       return _outcomeOf(id);
     }
 
     // Already stopped here and not sent yet: a second tap must not end it again, later.
-    if (latest != null &&
-        latest.eventType == 'uscita' &&
-        latest.isPendingSync &&
-        !visitStart.isAfter(latest.eventTime)) {
-      if (latest.syncError == null) {
-        await _sync.syncAfterTap();
-        return _outcomeOf(latest.id);
-      }
-      if (await _repo.getOpenerOf(latest) != null) {
-        await _sync.syncNow(manual: true);
-        return _outcomeOf(latest.id);
+    final stopped =
+        latest != null &&
+            latest.eventType == 'uscita' &&
+            latest.isPendingSync &&
+            !visitStart.isAfter(latest.eventTime)
+        ? latest
+        : null;
+    if (stopped != null) {
+      final refused = await _refusalOf(stopped) != null;
+      if (!refused || await _repo.getOpenerOf(stopped) != null) {
+        await (refused ? _sync.syncNow(manual: true) : _sync.syncAfterTap());
+        return _outcomeOf(stopped.id);
       }
     }
 
+    return _stopUnknown(
+      EndCantiereRequest(
+        description: description ?? stopped?.description,
+        safetyNotes: safetyNotes ?? stopped?.safetyNotes,
+        deviceUtc: stopped?.eventTime ?? tappedAt,
+      ),
+      cantiereId: cantiereId,
+      position: stopped == null ? position : null,
+      recorded: stopped?.id,
+      canQueue: openHere == null,
+    );
+  }
+
+  /// Ends a visit this phone has no clock-in for, through the `end` route.
+  ///
+  /// [recorded] is the row of an earlier tap the server did not accept, tried again with its own
+  /// time. Not [canQueue]: this phone has another visit open, which a row written now would close.
+  Future<SiteVisitOutcome> _stopUnknown(
+    EndCantiereRequest request, {
+    required String? cantiereId,
+    required Future<SitePosition?>? position,
+    required String? recorded,
+    required bool canQueue,
+  }) async {
+    final id = recorded ?? _uuid.v4();
+    final at = request.deviceUtc!;
+    _sync.hold(id);
     try {
-      final clockDisagreement = await _apiClient.endCantiere(
-        EndCantiereRequest(
-          description: description,
-          departureLatitude: departureLatitude,
-          departureLongitude: departureLongitude,
-          safetyNotes: safetyNotes,
-          deviceUtc: tappedAt,
-        ),
-      );
-      if (clockDisagreement != null) _onClockDisagreement?.call(clockDisagreement);
-      return const SiteVisitOutcome(SiteVisitDelivery.sent);
-    } on DioException catch (e) {
-      // Queued behind this phone's own open visit, the row would close that one instead.
-      if (!isOfflineFailure(e) || openHere != null) rethrow;
-      await _repo.addEvent(
-        id: _uuid.v4(),
-        eventTime: tappedAt,
-        eventType: 'uscita',
-        description: description,
-        safetyNotes: safetyNotes,
-        departureLatitude: departureLatitude,
-        departureLongitude: departureLongitude,
-      );
-      unawaited(_sync.syncNow());
-      return const SiteVisitOutcome(SiteVisitDelivery.queued);
+      if (canQueue && recorded == null) {
+        await _repo.addEvent(
+          id: id,
+          eventTime: at,
+          eventType: 'uscita',
+          cantiereId: cantiereId,
+          description: request.description,
+          safetyNotes: request.safetyNotes,
+        );
+      }
+      final fix = await _addPosition(id, position);
+      switch (await _sync.openVisitAt(at, cantiereId: cantiereId)) {
+        case SiteOpenVisit.theOne:
+          final clockDisagreement = await _apiClient.endCantiere(
+            EndCantiereRequest(
+              description: request.description,
+              safetyNotes: request.safetyNotes,
+              departureLatitude: fix?.lat,
+              departureLongitude: fix?.lng,
+              deviceUtc: at,
+            ),
+          );
+          await _repo.markSynced([id]);
+          // Not for an earlier tap: the gap is then how long ago that was.
+          if (clockDisagreement != null && recorded == null) {
+            _onClockDisagreement?.call(clockDisagreement);
+          }
+          return const SiteVisitOutcome(SiteVisitDelivery.sent);
+        case SiteOpenVisit.none:
+          await _repo.deleteEvents([id]);
+          return const SiteVisitOutcome(SiteVisitDelivery.closedElsewhere);
+        case SiteOpenVisit.onlyNewer || SiteOpenVisit.unclear:
+          if (!canQueue) throw StateError(siteStopForOfficeMessage);
+          await _repo.markSyncError(id, siteStopForOfficeMessage);
+          return const SiteVisitOutcome(
+            SiteVisitDelivery.refused,
+            refusal: siteStopForOfficeMessage,
+          );
+      }
+    } catch (e) {
+      if (!canQueue) rethrow;
+      if (CantiereTimbraSyncService.isRefusal(e)) {
+        // An earlier tap keeps its row and its message: it is the only record of that time.
+        if (recorded == null) await _repo.deleteEvents([id]);
+        rethrow;
+      }
+    } finally {
+      _sync.release(id);
     }
+    unawaited(_sync.syncNow());
+    return _outcomeOf(id);
   }
 
   static bool _isOpen(CantierePunche? latest) =>
@@ -279,12 +389,21 @@ class CantiereVisitRecorder {
   Future<SiteVisitOutcome> _outcomeOf(String id) async {
     for (final e in await _repo.getPendingEvents()) {
       if (e.id != id) continue;
-      return e.syncError == null
+      final refusal = await _refusalOf(e);
+      return refusal == null
           ? const SiteVisitOutcome(SiteVisitDelivery.queued)
-          : SiteVisitOutcome(SiteVisitDelivery.refused, refusal: e.syncError);
+          : SiteVisitOutcome(SiteVisitDelivery.refused, refusal: refusal);
     }
-    return const SiteVisitOutcome(SiteVisitDelivery.sent);
+    final closedAt = _sync.takeClosedElsewhere(id);
+    return closedAt == null
+        ? const SiteVisitOutcome(SiteVisitDelivery.sent)
+        : SiteVisitOutcome(SiteVisitDelivery.closedElsewhere, closedAt: closedAt);
   }
+
+  /// Why [close] is not being sent: refused itself, or held with the clock-in it ends, which the
+  /// server refused.
+  Future<String?> _refusalOf(CantierePunche close) async =>
+      close.syncError ?? (await _repo.getOpenerOf(close))?.syncError;
 }
 
 final cantiereVisitRecorderProvider = Provider<CantiereVisitRecorder>((ref) {

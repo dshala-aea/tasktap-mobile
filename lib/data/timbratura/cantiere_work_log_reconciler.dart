@@ -12,7 +12,7 @@
 // (the office web, or the online endCantiere path succeeding on a retry after this device already
 // queued its own local close), local state can be left believing a session is still open. This
 // service compares GET /api/cantiereworklog (filtered to active) against local state and, when
-// local thinks a site visit is open but the server does not, appends a local 'uscita' event so the
+// local thinks a site visit is open but the server has not, appends a local 'uscita' event so the
 // derived state converges — mirroring WorkLogReconciler's 'fine' correction.
 //
 // Triggered the same way as WorkLogReconciler: app resume, reconnect, and the 60s foreground poll
@@ -62,7 +62,8 @@ class CantiereWorkLogReconciler {
       final open = await _findCorrectable();
       if (open == null) return;
       final active = await _apiClient.getActive();
-      if (active.isNotEmpty) return;
+      // This visit, not just any: whoever closed it (a lead, the badge) may have opened another.
+      if (active.any((log) => log.clientId == open.id)) return;
       final still = await _findCorrectable();
       if (still?.id == open.id) await _closeLocally(open);
     } catch (_) {

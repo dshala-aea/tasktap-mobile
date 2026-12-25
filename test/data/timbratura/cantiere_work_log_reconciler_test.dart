@@ -67,7 +67,15 @@ class _FakeRepo implements ICantiereSessionRepository {
   }
 
   @override
-  Future<void> deleteEvent(String id) async => events.removeWhere((e) => e.id == id);
+  Future<void> deleteEvents(List<String> ids) async =>
+      events.removeWhere((e) => ids.contains(e.id));
+
+  @override
+  Future<void> setPosition(
+    String id, {
+    required double latitude,
+    required double longitude,
+  }) async {}
 
   @override
   Future<List<CantierePunche>> getTodayEvents() async => List.of(events);
@@ -158,8 +166,9 @@ CantierePunche _cp(
   notes: notes,
 );
 
-CantiereWorkLogDto _activeLog() => CantiereWorkLogDto(
+CantiereWorkLogDto _activeLog({String clientId = 'open-1'}) => CantiereWorkLogDto(
   id: 'log-1',
+  clientId: clientId,
   cantiereId: 'cant-1',
   customerId: 'cust-1',
   workDate: DateTime.utc(2026, 8, 24),
@@ -365,7 +374,16 @@ void main() {
       expect(await repo.getLatestPunch(), isNull);
     });
 
-    test('server still reports an active session → no correction', () async {
+    test('only another visit is active → the local one is over', () async {
+      final t1 = DateTime.utc(2026, 8, 24, 8);
+      final repo = _FakeRepo([_cp('open-1', 'ingresso', t1, cantiereId: 'cant-1')]);
+      final api = _FakeApiClient()..activeToReturn = [_activeLog(clientId: 'other')];
+      await CantiereWorkLogReconciler(repo: repo, apiClient: api).reconcile();
+
+      expect(repo.orphanedIds, contains('open-1'));
+    });
+
+    test('server still reports this visit active → no correction', () async {
       final t1 = DateTime.utc(2026, 8, 24, 8);
       final repo = _FakeRepo([_cp('open-1', 'ingresso', t1, cantiereId: 'cant-1')]);
       final api = _FakeApiClient()..activeToReturn = [_activeLog()];

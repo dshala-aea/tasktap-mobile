@@ -36,6 +36,8 @@ abstract interface class ICantiereSessionRepository {
   /// [cantiereId]/[customerId]/[ticketId]/[description]/[latitude]/[longitude] are the site
   /// context — meaningful only on 'ingresso' (interval-opening); left null on 'uscita', which
   /// inherits the opener's context for the whole interval (see cantiere_session_assembler.dart).
+  /// Except [cantiereId] on an 'uscita' that ends a visit this device has no 'ingresso' for: it is
+  /// then the only record of which visit was meant.
   ///
   /// [safetyNotes]/[departureLatitude]/[departureLongitude] are the reverse: clock-out screen
   /// fields, meaningful only on 'uscita'. [description] carries the clock-out screen's own note
@@ -63,6 +65,10 @@ abstract interface class ICantiereSessionRepository {
     int? teamSize,
     String? weatherConditions,
   });
+
+  /// Adds the position to an event already recorded: arrival on an 'ingresso', departure on an
+  /// 'uscita'. The event is written at the tap, the GPS fix comes seconds later.
+  Future<void> setPosition(String id, {required double latitude, required double longitude});
 
   /// Stream of today's events in chronological order.
   Stream<List<CantierePunche>> watchTodayEvents();
@@ -132,8 +138,9 @@ abstract interface class ICantiereSessionRepository {
   /// elsewhere. See [cantiereReconciledOrphanMarker].
   Future<void> markReconciledOrphan(String id);
 
-  /// Removes one event: a clock-in the server refused, which therefore never happened.
-  Future<void> deleteEvent(String id);
+  /// Removes events at once: a clock-in the server refused, which therefore never happened, with
+  /// the clock-out tapped meanwhile.
+  Future<void> deleteEvents(List<String> ids);
 
   /// Delete all events for today (tests / reset).
   Future<void> clearToday();
@@ -191,6 +198,27 @@ class CantiereSessionRepository implements ICantiereSessionRepository {
             weatherConditions: Value(weatherConditions),
           ),
         );
+  }
+
+  @override
+  Future<void> setPosition(
+    String id, {
+    required double latitude,
+    required double longitude,
+  }) async {
+    await (_db.update(
+      _db.cantierePunches,
+    )..where((t) => t.id.equals(id) & t.eventType.equals('uscita'))).write(
+      CantierePunchesCompanion(
+        departureLatitude: Value(latitude),
+        departureLongitude: Value(longitude),
+      ),
+    );
+    await (_db.update(
+      _db.cantierePunches,
+    )..where((t) => t.id.equals(id) & t.eventType.equals('ingresso'))).write(
+      CantierePunchesCompanion(latitude: Value(latitude), longitude: Value(longitude)),
+    );
   }
 
   /// The one definition of "today": the tenant business day as a half-open UTC window.
@@ -346,8 +374,8 @@ class CantiereSessionRepository implements ICantiereSessionRepository {
   }
 
   @override
-  Future<void> deleteEvent(String id) async {
-    await (_db.delete(_db.cantierePunches)..where((t) => t.id.equals(id))).go();
+  Future<void> deleteEvents(List<String> ids) async {
+    await (_db.delete(_db.cantierePunches)..where((t) => t.id.isIn(ids))).go();
   }
 
   @override

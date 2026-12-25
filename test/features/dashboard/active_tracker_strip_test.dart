@@ -19,6 +19,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tasktap_mobile/core/time/work_time.dart' show formatTimeSpan;
+import 'package:tasktap_mobile/core/time/business_time.dart';
 import 'package:tasktap_mobile/core/location/location_service.dart';
 import 'package:tasktap_mobile/core/router/app_router.dart';
 import 'package:tasktap_mobile/data/api/dio_client.dart';
@@ -109,6 +112,7 @@ void main() {
   late AppDatabase db;
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     db = AppDatabase(NativeDatabase.memory());
   });
 
@@ -351,6 +355,30 @@ void main() {
       when(
         () => dio.post<Map<String, dynamic>>(any(), data: any(named: 'data')),
       ).thenAnswer((i) => reply<Map<String, dynamic>>(i));
+      final (day, time) = BusinessTime.fallback().legacyLabelOf(start);
+      when(
+        () => dio.get<Map<String, dynamic>>(
+          '/api/cantiereworklog',
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenAnswer((i) async {
+        final sent = await reply<Map<String, dynamic>>(i);
+        return Response(
+          requestOptions: sent.requestOptions,
+          statusCode: 200,
+          data: {
+            'items': [
+              {
+                'id': 'server-1',
+                'cantiereId': 'c1',
+                'customerId': 'u1',
+                'workDate': day.toIso8601String(),
+                'startTime': formatTimeSpan(time),
+              },
+            ],
+          },
+        );
+      });
     }
 
     Future<void> ferma(WidgetTester tester, MockDio dio, {required bool online}) async {
@@ -448,7 +476,7 @@ void main() {
               ).captured.single
               as Map<String, dynamic>;
       expectJustNow(DateTime.parse(body['deviceUtc'] as String));
-      expect(await uscite(), isEmpty);
+      expect((await uscite()).single.isPendingSync, isFalse);
       await teardown(tester);
     });
   });

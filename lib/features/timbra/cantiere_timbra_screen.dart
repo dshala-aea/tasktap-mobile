@@ -751,8 +751,8 @@ class _CantiereTimbraScreenState extends ConsumerState<CantiereTimbraScreen> {
       session.visitId != null && session.visitId == _startingVisitId;
 
   Future<void> _handleStartCantiere() async {
-    // The tap is the event. Read before the permission dialog, the GPS fix and the network, any of
-    // which can take most of a minute in weak signal.
+    // The tap is the event. It is recorded before the permission dialog, the GPS fix and the
+    // network, any of which can take most of a minute in weak signal.
     final tappedAt = DateTime.now().toUtc();
     final cantiere = _effectiveCantiere;
     if (cantiere == null) {
@@ -762,24 +762,13 @@ class _CantiereTimbraScreenState extends ConsumerState<CantiereTimbraScreen> {
     // Read before the first await: the technician may leave this screen while the phone is still
     // trying, and the punch must be recorded all the same.
     final recorder = ref.read(cantiereVisitRecorderProvider);
-    final locationService = ref.read(locationServiceProvider);
-    final readGpsEnabled = ref.read(gpsEnabledReaderProvider);
-    // Asked before the spinner goes up, not underneath it: a system dialog appearing over a
-    // half-started clock-in reads as the app malfunctioning, and the technician cannot tell whether
-    // their timbratura went through while they decide.
-    await requestGpsPermission(ref);
-    if (!mounted) return;
-
+    final located = locateSiteVisit(ref);
     final visitId = CantiereVisitRecorder.newVisitId();
     setState(() {
       _isLoading = true;
       _startingVisitId = visitId;
       _errorMessage = null;
     });
-
-    // `LocationService` never throws (see its own doc comment).
-    final location = await locationService.getCurrentPosition();
-    final gpsAllowed = await readGpsEnabled();
 
     String? error;
     try {
@@ -794,9 +783,9 @@ class _CantiereTimbraScreenState extends ConsumerState<CantiereTimbraScreen> {
         equipmentUsed: _equipmentUsed,
         teamSize: _teamSize,
         weatherConditions: _weatherConditions,
-        latitude: gpsAllowed ? location?.lat : null,
-        longitude: gpsAllowed ? location?.lng : null,
+        position: located.position,
       );
+      final location = await located.fix;
       if (!mounted) return;
       final sent = outcome.delivery == SiteVisitDelivery.sent;
       if (sent) {
@@ -1042,6 +1031,33 @@ Future<void> requestGpsPermission(WidgetRef ref) async {
   await service.requestPermission();
 }
 
+/// The position to record with a tap, found while the tap itself is already being recorded: asks
+/// for the permission if the system would, then waits for the fix. Reads everything it needs from
+/// [ref] at once, so it goes on if the screen is left.
+///
+/// `fix` is what the phone found; `position` is that, or null when the tenant has GPS turned off.
+({Future<GpsCoords?> fix, Future<SitePosition?> position}) locateSiteVisit(WidgetRef ref) {
+  final service = ref.read(locationServiceProvider);
+  final readGpsEnabled = ref.read(gpsEnabledReaderProvider);
+  Future<GpsCoords?> find() async {
+    try {
+      await requestGpsPermission(ref);
+      return await service.getCurrentPosition();
+    } catch (e) {
+      debugPrint('locateSiteVisit: no position (${e.runtimeType})');
+      return null;
+    }
+  }
+
+  final fix = find();
+  Future<SitePosition?> position() async {
+    final found = await fix;
+    return found != null && await readGpsEnabled() ? (lat: found.lat, lng: found.lng) : null;
+  }
+
+  return (fix: fix, position: position());
+}
+
 const _alreadyOnSiteMessage = 'Esiste già una sessione cantiere attiva. Chiudila prima.';
 
 String cantiereNetworkErrorMessage(DioException e, {bool closing = false}) {
@@ -1081,6 +1097,9 @@ String siteVisitStopMessage(SiteVisitOutcome outcome) => switch (outcome.deliver
     'Uscita registrata offline: verrà inviata al ritorno della connessione.',
   SiteVisitDelivery.refused =>
     'Uscita registrata sul telefono, ma il server non l\'ha accettata: ${outcome.refusal}',
+  SiteVisitDelivery.closedElsewhere =>
+    'La visita risultava già chiusa${outcome.closedAt == null ? '' : ' alle ${outcome.closedAt}'}: '
+        'la tua uscita non è stata usata. Se l\'orario non è giusto, chiedi in ufficio.',
 };
 
 /// The backend's own error code from a JSON error body, when present — e.g. `"NotAssigned"`.
@@ -1496,18 +1515,24 @@ class _CantiereCheckInDetailsFormState extends State<_CantiereCheckInDetailsForm
             hint: 'Cosa farai in cantiere…',
             controller: _descriptionCtrl,
             maxLines: 3,
+            maxLength: CantiereTextMax.description,
+            counterText: '',
             onChanged: (v) => widget.onDescriptionChanged(_blankToNull(v)),
           ),
           const SizedBox(height: AppSpacing.base),
           AppTextField(
             label: 'N° ordine di lavoro',
             controller: _workOrderCtrl,
+            maxLength: CantiereTextMax.workOrderNumber,
+            counterText: '',
             onChanged: (v) => widget.onWorkOrderNumberChanged(_blankToNull(v)),
           ),
           const SizedBox(height: AppSpacing.base),
           AppTextField(
             label: 'Attrezzatura utilizzata',
             controller: _equipmentCtrl,
+            maxLength: CantiereTextMax.equipmentUsed,
+            counterText: '',
             onChanged: (v) => widget.onEquipmentUsedChanged(_blankToNull(v)),
           ),
           const SizedBox(height: AppSpacing.base),
@@ -1521,6 +1546,8 @@ class _CantiereCheckInDetailsFormState extends State<_CantiereCheckInDetailsForm
           AppTextField(
             label: 'Condizioni meteo',
             controller: _weatherCtrl,
+            maxLength: CantiereTextMax.weather,
+            counterText: '',
             onChanged: (v) => widget.onWeatherConditionsChanged(_blankToNull(v)),
           ),
         ],

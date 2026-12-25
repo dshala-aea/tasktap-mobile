@@ -21,6 +21,8 @@ import '../../../data/sync/connectivity_provider.dart';
 import '../../../data/sync/sync_service.dart';
 import '../../../data/tickets/ticket_attachment_upload_queue_watcher.dart';
 import '../../../data/tickets/ticket_creation_queue_watcher.dart';
+import '../../../data/timbratura/cantiere_timbra_sync_service.dart'
+    show cantiereTimbraSyncServiceProvider;
 import '../../../data/timbratura/cantiere_timbra_sync_watcher.dart';
 import '../../../data/timbratura/cantiere_work_log_reconcile_watcher.dart';
 import '../../../data/timbratura/cantiere_work_log_reconciler.dart';
@@ -174,6 +176,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
     _reconcilePoll?.cancel();
     _reconcilePoll = Timer.periodic(const Duration(seconds: 60), (_) {
       ref.read(workLogRefreshCoordinatorProvider).refreshNow();
+      // Site hours still on the phone go out by themselves: a request can fail without the phone
+      // ever losing its network, and then no reconnect comes to try again.
+      ref.read(cantiereTimbraSyncServiceProvider).syncNow();
       ref.read(cantiereWorkLogReconcilerProvider).reconcile();
       ref.read(syncProvider.notifier).performSync();
     });
@@ -188,6 +193,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
       // be the thing that shows them a stale board.
       ref.read(syncProvider.notifier).performSync();
       ref.read(workLogRefreshCoordinatorProvider).refreshNow();
+      ref.read(cantiereTimbraSyncServiceProvider).syncNow();
       ref.read(cantiereWorkLogReconcilerProvider).reconcile();
       // The tenant's timbratura mode (and modules, seat type) are decided by the office, not this
       // device: an admin switching the tenant to QrOnly, or overriding this user, produced a phone

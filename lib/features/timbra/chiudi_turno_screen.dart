@@ -17,16 +17,15 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../data/timbratura/gps_enabled_flag.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 
-import '../../core/location/location_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/time/business_time_providers.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/timbratura/cantiere_visit_recorder.dart';
+import '../../data/timbratura/cantiere_worklog_api_client.dart' show CantiereTextMax;
 import '../../presentation/providers/schedule_providers.dart';
 import '../cantiere/cantiere_providers.dart';
 import 'cantiere_timbra_screen.dart'
@@ -35,7 +34,7 @@ import 'cantiere_timbra_screen.dart'
         activeCantiereLogProvider,
         cantiereNetworkErrorMessage,
         clampedElapsedSinceMidnight,
-        requestGpsPermission,
+        locateSiteVisit,
         formatHoursMinutes,
         siteVisitStopMessage;
 import 'gps_status_indicator.dart';
@@ -87,15 +86,13 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
   /// than just happening to submit it empty, a deliberate fast path distinct from "Conferma
   /// uscita" with blank fields.
   Future<void> _confirm({bool skipNotes = false}) async {
-    // The tap is the event: read before the permission dialog, the GPS fix and the network.
+    // The tap is the event, so it is recorded before the permission dialog, the GPS fix and the
+    // network.
     final tappedAt = DateTime.now().toUtc();
     // Read before the first await: the technician may leave while the phone is still trying, and
     // the punch must be recorded all the same.
     final recorder = ref.read(cantiereVisitRecorderProvider);
-    final locationService = ref.read(locationServiceProvider);
-    final readGpsEnabled = ref.read(gpsEnabledReaderProvider);
-    await requestGpsPermission(ref);
-    if (!mounted) return;
+    final located = locateSiteVisit(ref);
 
     setState(() {
       if (skipNotes) {
@@ -109,10 +106,6 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
     final description = skipNotes ? null : _blankToNull(_descriptionCtrl.text);
     final safetyNotes = skipNotes ? null : _blankToNull(_safetyNotesCtrl.text);
 
-    // `LocationService` never throws (see its own doc comment).
-    final location = await locationService.getCurrentPosition();
-    final gpsAllowed = await readGpsEnabled();
-
     String error;
     try {
       final outcome = await recorder.stop(
@@ -121,8 +114,7 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
         cantiereId: widget.cantiereId,
         description: description,
         safetyNotes: safetyNotes,
-        departureLatitude: gpsAllowed ? location?.lat : null,
-        departureLongitude: gpsAllowed ? location?.lng : null,
+        position: located.position,
       );
       _onEnded(outcome);
       return;
@@ -242,6 +234,8 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
                       hint: 'Cosa hai fatto in cantiere…',
                       controller: _descriptionCtrl,
                       maxLines: 3,
+                      maxLength: CantiereTextMax.description,
+                      counterText: '',
                     ),
                     const SizedBox(height: AppSpacing.base),
                     AppTextField.multiline(
@@ -249,6 +243,8 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
                       hint: 'Eventuali anomalie o incidenti…',
                       controller: _safetyNotesCtrl,
                       maxLines: 3,
+                      maxLength: CantiereTextMax.safetyNotes,
+                      counterText: '',
                     ),
 
                     const SizedBox(height: 16),

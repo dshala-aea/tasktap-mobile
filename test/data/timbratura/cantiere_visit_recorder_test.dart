@@ -12,18 +12,21 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasktap_mobile/core/time/business_time.dart';
+import 'package:tasktap_mobile/core/time/work_time.dart' show formatTimeSpan;
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_session_repository.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_timbra_sync_service.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_visit_recorder.dart';
+import 'package:tasktap_mobile/data/timbratura/cantiere_work_log_reconciler.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_worklog_api_client.dart';
 
 class _Row {
-  _Row(this.clientId, this.cantiereId, this.start, [this.end]);
+  _Row(this.clientId, this.cantiereId, this.start, [this.end, this.description]);
   final String? clientId;
   final String cantiereId;
   final DateTime start;
   DateTime? end;
+  String? description;
 }
 
 class _Server extends CantiereWorklogApiClient {
@@ -44,6 +47,17 @@ class _Server extends CantiereWorklogApiClient {
 
   /// Refuses a batch holding a visit on this site.
   String? refuseSite;
+
+  /// Fails every batch holding a visit on this site, as a text too long for its column does.
+  String? breakSite;
+
+  /// A ticket deleted since.
+  String? deletedTicket;
+
+  /// What the next `end` answers instead of closing anything.
+  (int, Object?)? endAnswer;
+
+  final List<CantiereMobileSessionDto> sent = [];
 
   /// Holds a start until completed.
   Completer<void>? startGate;
@@ -93,28 +107,40 @@ class _Server extends CantiereWorklogApiClient {
   }
 
   @override
-  Future<List<CantiereWorkLogDto>> getActive() async => [
-    for (final r in rows)
-      if (r.end == null)
-        CantiereWorkLogDto(
-          id: 'row',
-          clientId: r.clientId,
-          cantiereId: r.cantiereId,
-          customerId: 'customer',
-          workDate: r.start,
-          startTime: '08:00:00',
-        ),
-  ];
+  Future<List<CantiereWorkLogDto>> getActive() async {
+    _reach();
+    return [
+      for (final r in rows)
+        if (r.end == null)
+          CantiereWorkLogDto(
+            id: 'row',
+            clientId: r.clientId,
+            cantiereId: r.cantiereId,
+            customerId: 'customer',
+            workDate: _label(r.start).$1,
+            startTime: formatTimeSpan(_label(r.start).$2),
+          ),
+    ];
+  }
+
+  /// The server keeps and answers Rome wall-clock times.
+  (DateTime, Duration) _label(DateTime t) => BusinessTime.fallback().legacyLabelOf(t);
 
   @override
   Future<int?> endCantiere([EndCantiereRequest? request]) async {
     _reach();
     ops.add('end');
+    if (endAnswer case (final status, final body)) {
+      throw _fail(DioExceptionType.badResponse, status, body);
+    }
     final row = open;
     if (row == null) throw _fail(DioExceptionType.badResponse, 404);
-    row.end = request?.deviceUtc ?? clock();
+    row.end = (request?.deviceUtc ?? clock()).toUtc();
+    row.description = request?.description ?? row.description;
     _reply();
-    return null;
+    // Measured from the receipt, so a close that waited looks like a wrong clock.
+    final gap = row.end!.difference(clock()).inSeconds;
+    return gap.abs() > 600 ? gap : null;
   }
 
   @override
@@ -126,16 +152,37 @@ class _Server extends CantiereWorklogApiClient {
     if (sessions.any((s) => s.cantiereId == refuseSite)) {
       throw _fail(DioExceptionType.badResponse, 409);
     }
+    if (sessions.any((s) => s.cantiereId == breakSite)) {
+      throw _fail(DioExceptionType.badResponse, 500);
+    }
+    if (deletedTicket != null && sessions.any((s) => s.ticketId == deletedTicket)) {
+      throw _fail(DioExceptionType.badResponse, 404);
+    }
+    sent.addAll(sessions);
     for (final s in sessions) {
       final row = rows.where((r) => r.clientId == s.clientId).firstOrNull;
       if (row == null) {
-        rows.add(_Row(s.clientId, s.cantiereId, s.startTime.toUtc(), s.endTime?.toUtc()));
-      } else {
-        row.end ??= s.endTime?.toUtc();
+        rows.add(
+          _Row(s.clientId, s.cantiereId, s.startTime.toUtc(), s.endTime?.toUtc(), s.description),
+        );
+      } else if (row.end == null && s.endTime != null) {
+        row.end = s.endTime!.toUtc();
+        row.description = s.description ?? row.description;
       }
     }
     _reply();
-    return const [];
+    return [
+      for (final s in sessions)
+        for (final r in rows.where((r) => r.clientId == s.clientId))
+          CantiereMobileSessionResult(
+            clientId: s.clientId,
+            cantiereWorkLogId: 'row',
+            startTime: _label(r.start).$1.add(_label(r.start).$2),
+            // The start's day, whenever the visit ended.
+            endTime: r.end == null ? null : _label(r.start).$1.add(_label(r.end!).$2),
+            isActive: r.end == null,
+          ),
+    ];
   }
 }
 
@@ -146,6 +193,7 @@ void main() {
   late CantiereSessionRepository repo;
   late CantiereTimbraSyncService sync;
   late CantiereVisitRecorder recorder;
+  late List<int> clockWarnings;
 
   DateTime clock() => now;
 
@@ -158,8 +206,14 @@ void main() {
       apiClient: server,
       clock: clock,
       businessTime: businessTime,
+      onClockDisagreement: clockWarnings.add,
     );
-    recorder = CantiereVisitRecorder(repo: repo, apiClient: server, sync: sync);
+    recorder = CantiereVisitRecorder(
+      repo: repo,
+      apiClient: server,
+      sync: sync,
+      onClockDisagreement: clockWarnings.add,
+    );
   }
 
   setUp(() {
@@ -167,21 +221,38 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     now = DateTime.utc(2026, 11, 10, 7);
     server = _Server(clock);
+    clockWarnings = [];
     launch();
   });
   tearDown(() => db.close());
 
-  Future<SiteVisitOutcome> start(String id, {String site = 'site-a'}) => recorder.start(
+  Future<SiteVisitOutcome> start(
+    String id, {
+    String site = 'site-a',
+    String? ticketId,
+    String? description,
+    Future<SitePosition?>? position,
+  }) => recorder.start(
     visitId: id,
     tappedAt: now,
     cantiereId: site,
     customerId: 'customer',
+    ticketId: ticketId,
+    description: description,
+    position: position,
   );
 
-  Future<SiteVisitOutcome> stop({DateTime? visitStart, String site = 'site-a'}) => recorder.stop(
+  Future<SiteVisitOutcome> stop({
+    DateTime? visitStart,
+    String site = 'site-a',
+    String? description,
+    Future<SitePosition?>? position,
+  }) => recorder.stop(
     tappedAt: now,
     visitStart: visitStart ?? now.subtract(const Duration(hours: 1)),
     cantiereId: site,
+    description: description,
+    position: position,
   );
 
   Future<List<CantierePunche>> pending() => repo.getPendingEvents();
@@ -333,8 +404,9 @@ void main() {
       await sync.syncNow();
 
       expect(server.ops, ['end', 'batch']);
-      expect(server.rows.first.end, isNotNull);
+      expect(server.rows.first.end, DateTime.utc(2026, 11, 10, 10));
       expect(server.open?.clientId, 'v2');
+      expect(clockWarnings, isEmpty, reason: 'the close waited, the clock is right');
     });
 
     test('with no clock-in on this phone, overtaken by a visit the server has open: held', () async {
@@ -447,20 +519,31 @@ void main() {
     expect((await repo.getLatestPunch())?.id, 'v1');
   });
 
-  test('a clock-out is sent at once even after the automatic retries gave up', () async {
+  test('hours without signal do not use up the automatic retries', () async {
     await start('v1');
     server.offline = true;
     now = DateTime.utc(2026, 11, 10, 15);
     await stop();
-    for (var i = 0; i < 6; i++) {
-      now = now.add(const Duration(hours: 1));
+    for (var i = 0; i < 60; i++) {
+      now = now.add(const Duration(minutes: 1));
       await sync.syncNow();
     }
     server.offline = false;
-    await sync.syncNow();
-    expect(server.open, isNotNull, reason: 'the automatic sweep is spent');
-
     now = now.add(const Duration(minutes: 1));
+    await sync.syncNow();
+    expect(server.rows.single.end, DateTime.utc(2026, 11, 10, 15));
+  });
+
+  test('a clock-out is sent at once by the next tap, whatever the backoff', () async {
+    await start('v1');
+    server.breakSite = 'site-a';
+    now = DateTime.utc(2026, 11, 10, 15);
+    await stop();
+    server.breakSite = null;
+    await sync.syncNow();
+    expect(server.open, isNotNull, reason: 'the automatic sweep is waiting');
+
+    now = now.add(const Duration(seconds: 1));
     expect((await start('v2')).delivery, SiteVisitDelivery.sent);
     expect(server.rows.first.end, DateTime.utc(2026, 11, 10, 15));
   });
@@ -534,5 +617,329 @@ void main() {
     expect(server.rows.single.clientId, 'good');
     expect(server.rows.single.end, now);
     expect((await pending()).map((e) => e.id), contains('bad'));
+  });
+
+  group('a visit somebody else has already closed', () {
+    final closed = DateTime.utc(2026, 11, 10, 9);
+
+    test('and opened another: the stop ends the one the technician is on', () async {
+      await start('v1');
+      server.rows.single.end = closed;
+      server.rows.add(_Row(null, 'site-b', closed));
+      now = DateTime.utc(2026, 11, 10, 15);
+
+      expect((await stop()).delivery, SiteVisitDelivery.sent);
+
+      expect(server.rows.first.end, closed);
+      expect(server.rows.last.end, now);
+      expect(await pending(), isEmpty);
+    });
+
+    test('the same, sent hours later and after a failure in between', () async {
+      await start('v1');
+      server.offline = true;
+      now = DateTime.utc(2026, 11, 10, 15);
+      await stop();
+      server
+        ..offline = false
+        ..rows.single.end = closed
+        ..rows.add(_Row(null, 'site-b', closed))
+        ..endAnswer = (503, null);
+      now = DateTime.utc(2026, 11, 10, 18);
+      await sync.syncNow();
+      expect(await pending(), hasLength(1));
+
+      server.endAnswer = null;
+      now = DateTime.utc(2026, 11, 10, 19);
+      await sync.syncNow();
+      expect(server.rows.last.end, DateTime.utc(2026, 11, 10, 15));
+      expect(clockWarnings, isEmpty);
+      expect(await pending(), isEmpty);
+    });
+
+    test('and nothing else open: not reported as recorded', () async {
+      await start('v1');
+      server.rows.single.end = closed;
+      now = DateTime.utc(2026, 11, 10, 15);
+      final outcome = await stop();
+      expect(outcome.delivery, SiteVisitDelivery.closedElsewhere);
+      expect(outcome.closedAt, '10:00');
+      expect(server.rows.single.end, closed);
+    });
+
+    test('a visit begun after the tap is left open', () async {
+      await start('v1');
+      server.offline = true;
+      now = DateTime.utc(2026, 11, 10, 15);
+      await stop();
+      server
+        ..offline = false
+        ..rows.single.end = closed
+        ..rows.add(_Row(null, 'site-b', DateTime.utc(2026, 11, 10, 16)));
+      now = DateTime.utc(2026, 11, 10, 17);
+      await sync.syncNow();
+      expect(server.open?.cantiereId, 'site-b');
+      expect(await pending(), isEmpty);
+    });
+
+    test('several still open: none is guessed at, and the tap is kept', () async {
+      await start('v1');
+      server
+        ..rows.single.end = closed
+        ..rows.add(_Row(null, 'site-b', closed))
+        ..rows.add(_Row(null, 'site-c', closed));
+      now = DateTime.utc(2026, 11, 10, 15);
+      final outcome = await stop();
+      expect(outcome.delivery, SiteVisitDelivery.refused);
+      expect(outcome.refusal, siteStopForOfficeMessage);
+      expect(server.rows.where((r) => r.end == null), hasLength(2));
+      expect((await pending()).single.eventTime.toUtc(), now);
+    });
+
+    test('an overnight visit closed by this phone is not taken for one', () async {
+      now = DateTime.utc(2026, 11, 10, 21);
+      await start('v1');
+      now = DateTime.utc(2026, 11, 11, 5);
+      final outcome = await stop(visitStart: DateTime.utc(2026, 11, 10, 21));
+      expect(outcome.delivery, SiteVisitDelivery.sent);
+      expect(server.ops, ['start', 'batch']);
+    });
+
+    test('the phone lets go of it even while another visit is open', () async {
+      await start('v1');
+      server.rows.single.end = closed;
+      server.rows.add(_Row('other', 'site-b', closed));
+      await CantiereWorkLogReconciler(repo: repo, apiClient: server).reconcile();
+      expect(await repo.getLatestPunch(), isNull);
+    });
+  });
+
+  group('a stop with no clock-in on this phone', () {
+    /// Tapped at 10:00 with no signal, for a visit the lead opened at 06:00.
+    Future<void> queued() async {
+      server.rows.add(_Row(null, 'site-a', DateTime.utc(2026, 11, 10, 6)));
+      server.offline = true;
+      now = DateTime.utc(2026, 11, 10, 10);
+      await stop();
+      await pumpEventQueue();
+      server.offline = false;
+      now = DateTime.utc(2026, 11, 10, 18);
+    }
+
+    test('is held when the server only has a visit begun after it', () async {
+      await queued();
+      server.rows.single.end = DateTime.utc(2026, 11, 10, 11);
+      server.rows.add(_Row(null, 'site-a', DateTime.utc(2026, 11, 10, 12)));
+      await sync.syncNow();
+      expect(server.ops, isNot(contains('end')));
+      expect(server.open, isNotNull);
+      expect((await sync.heldForOffice()).single.eventTime.toUtc(), DateTime.utc(2026, 11, 10, 10));
+    });
+
+    test('is held when the visit open is on another site', () async {
+      await queued();
+      server.rows.single.end = DateTime.utc(2026, 11, 10, 9);
+      server.rows.add(_Row(null, 'site-b', DateTime.utc(2026, 11, 10, 9)));
+      await sync.syncNow();
+      expect(server.open?.cantiereId, 'site-b');
+      expect(await sync.heldForOffice(), hasLength(1));
+    });
+
+    test('online: nothing is closed when two visits are open, and the time is kept', () async {
+      server.rows
+        ..add(_Row(null, 'site-a', DateTime.utc(2026, 11, 10, 6)))
+        ..add(_Row(null, 'site-b', DateTime.utc(2026, 11, 10, 6)));
+      now = DateTime.utc(2026, 11, 10, 10);
+      expect((await stop()).delivery, SiteVisitDelivery.refused);
+      expect(server.ops, isEmpty);
+      expect((await pending()).single.eventTime.toUtc(), now);
+
+      // The office closes the other one: the next tap still ends the visit at the first time.
+      server.rows.last.end = now;
+      now = DateTime.utc(2026, 11, 10, 11);
+      expect((await stop()).delivery, SiteVisitDelivery.sent);
+      expect(server.rows.first.end, DateTime.utc(2026, 11, 10, 10));
+      expect(await pending(), isEmpty);
+    });
+
+    test('online: already closed by somebody else is said, and leaves nothing behind', () async {
+      expect((await stop()).delivery, SiteVisitDelivery.closedElsewhere);
+      expect(await repo.getLatestPunch(), isNull);
+    });
+
+    test('online: a refusal leaves nothing behind', () async {
+      server
+        ..rows.add(_Row(null, 'site-a', DateTime.utc(2026, 11, 10, 6)))
+        ..endAnswer = (409, <String, dynamic>{'code': 'payroll_period_locked'});
+      await expectLater(stop(), throwsA(isA<DioException>()));
+      expect(await repo.getLatestPunch(), isNull);
+    });
+
+    test('online: the row is there before the server is asked', () async {
+      server.rows.add(_Row(null, 'site-a', DateTime.utc(2026, 11, 10, 6)));
+      final fix = Completer<SitePosition?>();
+      final abandoned = stop(position: fix.future);
+      await pumpEventQueue();
+      expect((await pending()).single.eventTime.toUtc(), now);
+
+      // The app is killed here and opened again an hour later.
+      launch();
+      final tapped = now;
+      now = now.add(const Duration(hours: 1));
+      await sync.syncNow();
+      expect(server.rows.single.end, tapped);
+      fix.complete(null);
+      await abandoned;
+    });
+  });
+
+  test('two writes at once (409 concurrency_conflict) are tried again', () async {
+    server
+      ..rows.add(_Row(null, 'site-a', DateTime.utc(2026, 11, 10, 6)))
+      ..endAnswer = (409, <String, dynamic>{'code': 'concurrency_conflict'});
+    expect((await stop()).delivery, SiteVisitDelivery.queued);
+    await pumpEventQueue();
+    server.endAnswer = null;
+    final tapped = now;
+    now = now.add(const Duration(hours: 1));
+    await sync.syncNow();
+    expect(server.rows.single.end, tapped);
+  });
+
+  test('a visit the server keeps failing on does not hold back the others', () async {
+    server
+      ..offline = true
+      ..breakSite = 'site-bad';
+    for (final site in ['site-bad', 'site-good']) {
+      await start(site, site: site);
+      await pumpEventQueue();
+      now = now.add(const Duration(hours: 1));
+      await stop(site: site);
+      now = now.add(const Duration(hours: 1));
+    }
+    server.offline = false;
+
+    for (var i = 0; i < 4; i++) {
+      await sync.syncNow();
+      now = now.add(const Duration(minutes: 5));
+    }
+    expect(server.rows.single.cantiereId, 'site-good');
+    expect((await pending()).map((e) => e.syncError), [null, null]);
+
+    // Nor is it given up.
+    server.breakSite = null;
+    now = now.add(const Duration(hours: 1));
+    await sync.syncNow();
+    expect(server.rows, hasLength(2));
+    expect(await pending(), isEmpty);
+  });
+
+  test('a ticket deleted during the visit does not block its clock-out', () async {
+    await start('v1', ticketId: 't1');
+    server.deletedTicket = 't1';
+    now = now.add(const Duration(hours: 1));
+    expect((await stop()).delivery, SiteVisitDelivery.sent);
+    expect(server.rows.single.end, now);
+  });
+
+  group('the arrival note', () {
+    test('is not sent again as the closing one', () async {
+      await start('v1', description: 'arrivo');
+      server.rows.single.description = 'corretta in ufficio';
+      now = now.add(const Duration(hours: 1));
+      await stop();
+      expect(server.rows.single.description, 'corretta in ufficio');
+    });
+
+    test('is sent when the server has not seen the clock-in', () async {
+      server.offline = true;
+      await start('v1', description: 'arrivo');
+      await pumpEventQueue();
+      now = now.add(const Duration(hours: 1));
+      await stop();
+      server.offline = false;
+      now = now.add(const Duration(hours: 1));
+      await sync.syncNow();
+      expect(server.rows.single.description, 'arrivo');
+    });
+  });
+
+  group('while the position is being found', () {
+    test('both taps are already on this phone, and the position is added after', () async {
+      final arrival = Completer<SitePosition?>();
+      final starting = start('v1', position: arrival.future);
+      await pumpEventQueue();
+      expect((await pending()).single.id, 'v1');
+      await sync.syncNow();
+      expect(server.ops, isEmpty);
+      arrival.complete((lat: 45.0, lng: 9.0));
+      await starting;
+
+      now = now.add(const Duration(hours: 1));
+      final departure = Completer<SitePosition?>();
+      final stopping = stop(position: departure.future);
+      await pumpEventQueue();
+      expect((await pending()).single.eventTime.toUtc(), now);
+      departure.complete((lat: 46.0, lng: 10.0));
+      await stopping;
+
+      expect((server.sent.single.latitude, server.sent.single.departureLatitude), (45, 46));
+      expect(server.rows.single.end, now);
+    });
+
+    test('a position that fails does not cost the punch', () async {
+      final outcome = await start('v1', position: Future.error(StateError('gps')));
+      expect(outcome.delivery, SiteVisitDelivery.sent);
+    });
+  });
+
+  group('a stop tapped while its clock-in is still being sent', () {
+    test('is on this phone at once, with its own time', () async {
+      server.startGate = Completer<void>();
+      final starting = start('v1');
+      await pumpEventQueue();
+      now = now.add(const Duration(minutes: 1));
+      final stopping = stop();
+      await pumpEventQueue();
+      expect((await pending()).map((e) => e.eventType), ['ingresso', 'uscita']);
+
+      server.startGate!.complete();
+      await starting;
+      expect((await stopping).delivery, SiteVisitDelivery.sent);
+      expect(server.rows.single.end, now);
+    });
+
+    test('goes with it when it is refused', () async {
+      server
+        ..startGate = Completer<void>()
+        ..refuseStart = 403;
+      final refused = expectLater(start('v1'), throwsA(isA<DioException>()));
+      await pumpEventQueue();
+      now = now.add(const Duration(minutes: 1));
+      final stopped = expectLater(stop(), throwsA(isA<DioException>()));
+      await pumpEventQueue();
+      server.startGate!.complete();
+      await refused;
+      await stopped;
+      await settle();
+      expect(await repo.getLatestPunch(), isNull);
+      expect(server.ops, ['start']);
+    });
+  });
+
+  test('a stop held with its refused clock-in is reported as refused', () async {
+    server
+      ..offline = true
+      ..refuseSite = 'site-a';
+    await start('v1');
+    await pumpEventQueue();
+    server.offline = false;
+    now = now.add(const Duration(hours: 1));
+    await sync.syncNow();
+    expect((await pending()).single.syncError, isNotNull);
+
+    final outcome = await stop();
+    expect(outcome.delivery, SiteVisitDelivery.refused);
+    expect(outcome.refusal, isNotNull);
   });
 }

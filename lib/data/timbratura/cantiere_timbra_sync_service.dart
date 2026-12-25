@@ -13,9 +13,11 @@
 //   earlier day, one POST per business day (see _byBusinessDay). A site check-in
 //   recorded offline before midnight used to be dropped on the floor.
 // - Failures are classified, never swallowed blindly:
-//     * transient (no response, timeout, 5xx, 401, 408, 429) → the events stay
-//       pending and the next attempt backs off in memory (30s, 60s, 120s…, capped
-//       at _maxBatchAttempts per app session, or immediately after a manual sync).
+//     * transient (no response, timeout, 5xx, 401, 408, 429, a write conflict) →
+//       the events stay pending and the next attempt backs off in memory (30s, 60s,
+//       120s… up to 32 minutes; a flat 30s while there is no signal, or none at all
+//       after a tap or a manual sync). It never gives up: these are paid hours.
+//       A visit the server keeps failing on by itself waits alone (see [_setAside]).
 //     * any other 4xx is PERMANENT: the server has answered and will answer the
 //       same way to the same bytes. The day's events stay `isPendingSync` (so they
 //       still count as unsent, still show the pending indicator, and the reconciler
@@ -36,8 +38,8 @@
 // did not open (a lead's batch start, another phone) or opened with an app version that kept no
 // local row. The batch cannot carry it — the server's visit has no clientId to match — so it is
 // drained through the online `end` route instead, before the batch, while the session it belongs
-// to is still the one the server has open. That route takes no time and no visit id, so the
-// server records the moment it is SENT. See [_pushOrphanClose].
+// to is still the one the server has open. That route takes the time but no visit id: it closes
+// whatever is open. So it is called only after asking what that is; see [openVisitAt].
 // ══════════════════════════════════════════════════════════════════════════════
 
 import 'package:dio/dio.dart';
@@ -50,6 +52,7 @@ import '../../core/update/update_required_state.dart';
 import '../../core/utils/error_message.dart';
 import '../../presentation/providers/clock_disagreement_provider.dart'
     show cantiereClockDisagreementProvider;
+import '../api/problem_details.dart' show ProblemDetails;
 import '../local/app_database.dart' show CantierePunche;
 import '../sync/sync_service.dart' show appDatabaseProvider;
 import 'cantiere_session_assembler.dart';
@@ -80,6 +83,26 @@ final cantiereTimbraSyncServiceProvider = Provider<CantiereTimbraSyncService>((r
 });
 
 // ── Service ───────────────────────────────────────────────────────────────────
+
+/// What the `end` route would close if called for a stop made at a given time.
+enum SiteOpenVisit {
+  /// The visit meant, and only that.
+  theOne,
+
+  /// Nothing: the visit has already been closed elsewhere.
+  none,
+
+  /// Only visits begun after the stop. Closing one with an end before its start would record
+  /// almost 24 hours.
+  onlyNewer,
+
+  /// Several visits, or one on another site: the server would pick, and nobody could tell which.
+  unclear,
+}
+
+/// Said when the office has to close a visit because the phone cannot name it to the server.
+const siteStopForOfficeMessage =
+    'Sul server risulta aperta un\'altra visita. Chiedi in ufficio.';
 
 /// How sending one day or one close ended. [stop]: no answer, or something left unsent that must
 /// stay ahead of the later days. [refused]: the server said no to all it was asked.
@@ -121,11 +144,19 @@ class CantiereTimbraSyncService {
 
   // ── Backoff ─────────────────────────────────────────────────────────────────
   // A refused batch may carry the technician's only record of a site visit, so it is never
-  // discarded. To avoid hammering the server we back off in memory and stop after
-  // [_maxBatchAttempts] until the next app start or a manual sync.
-  static const _maxBatchAttempts = 5;
+  // discarded. To avoid hammering the server we back off in memory. There is no last attempt: the
+  // sync also runs every minute, and would use up any fixed number in one stretch without signal.
   int _batchFailures = 0;
   DateTime? _batchRetryAt;
+
+  /// Visits (by the id of their first row) the server answers with a fault: how many times in this
+  /// session, and until when each is left out of the queue. See [_setAside].
+  final Map<String, int> _faults = {};
+  final Map<String, DateTime> _asideUntil = {};
+
+  /// Clock-outs the server had no use for, because the visit was already closed: the time of day
+  /// it has instead. Read once, by whoever recorded the tap. See [takeClosedElsewhere].
+  final Map<String, String> _closedElsewhere = {};
 
   /// Trips on a 426 (this build is below the minimum). A 426 is the server refusing the BUILD, not
   /// the punches: nothing is marked refused, no backoff slot is spent, and sending stops until the
@@ -140,16 +171,35 @@ class CantiereTimbraSyncService {
   bool _manualPending = false;
   bool _tapPending = false;
 
-  // ── Clock-ins being sent right now ──────────────────────────────────────────
-  // CantiereVisitRecorder writes the 'ingresso' before it asks the online `start` route, which can
-  // still refuse it. The batch has none of that route's checks, so the row, and whatever follows
-  // it, stays out of the queue until the answer is in. In memory only: after a restart nobody is
-  // waiting for the answer any more and the batch is the right way to send it.
-  final Set<String> _heldStarts = {};
+  // ── Taps being recorded right now ───────────────────────────────────────────
+  // CantiereVisitRecorder writes a row at the tap, then waits for the GPS fix and asks the online
+  // routes itself: `start` can still refuse a clock-in (the batch has none of its checks), and two
+  // calls to `end` could close two visits. So the row, and whatever follows it, stays out of the
+  // queue until then. In memory only: after a restart nobody is waiting any more and the queue is
+  // the right way to send it.
+  final Set<String> _held = {};
 
-  void holdStart(String id) => _heldStarts.add(id);
+  void hold(String id) => _held.add(id);
 
-  void releaseStart(String id) => _heldStarts.remove(id);
+  void release(String id) => _held.remove(id);
+
+  /// What the server says is open, for a stop made at [at] on [cantiereId] (null when not known).
+  Future<SiteOpenVisit> openVisitAt(DateTime at, {String? cantiereId}) async {
+    final open = await _apiClient.getActive();
+    if (open.isEmpty) return SiteOpenVisit.none;
+    bool isNewer(CantiereWorkLogDto log) => log.startedAt(_businessTime)?.isAfter(at) ?? false;
+    if (open.every(isNewer)) return SiteOpenVisit.onlyNewer;
+    final visit = open.first;
+    return open.length == 1 &&
+            visit.startedAt(_businessTime) != null &&
+            (cantiereId == null || visit.cantiereId == cantiereId)
+        ? SiteOpenVisit.theOne
+        : SiteOpenVisit.unclear;
+  }
+
+  /// The time ("HH:mm") the server already had for the visit that clock-out [id] was meant to end,
+  /// or null when the clock-out counted.
+  String? takeClosedElsewhere(String id) => _closedElsewhere.remove(id);
 
   /// Pushes every cantiere event this device still owes the server.
   ///
@@ -157,8 +207,8 @@ class CantiereTimbraSyncService {
   /// previous permanent refusal, so they are tried again, except those of [heldForOffice].
   ///
   /// While a clock-out with no clock-in is waiting behind a backoff, a manual sync does nothing:
-  /// `end` takes no visit id, so sending that close now, or a newer visit ahead of it, could end
-  /// the wrong one. The automatic sweep retries in order, as it would have.
+  /// `end` takes no visit id, so a newer visit sent ahead of that close would leave it with no way
+  /// to say which one it ends. The automatic sweep retries in order, as it would have.
   ///
   /// A permanent refusal stops an automatic run; a manual one, or the one after a tap (see
   /// [syncAfterTap]), goes on to the later days, unless the refused day still has a close that a
@@ -218,6 +268,7 @@ class CantiereTimbraSyncService {
         }
         _batchFailures = 0;
         _batchRetryAt = null;
+        _asideUntil.clear();
         _updateLatch.release();
         await _clearSyncErrors();
       } else if (tap &&
@@ -226,6 +277,7 @@ class CantiereTimbraSyncService {
         _batchFailures = 0;
         _batchRetryAt = null;
       }
+      if (tap) _asideUntil.clear();
       await _holdOvertakenCloses();
       final queue = await _openUploadQueue();
       // Left out altogether, so that they do not hold back the rest of their day.
@@ -245,10 +297,14 @@ class CantiereTimbraSyncService {
 
   /// The visits of [day] that have something to send: not the ones the server already has whole,
   /// and not the ones holding a permanent refusal, which wait for a human (a manual sync re-arms
-  /// them). A visit is kept or left out as one piece, so half of one is never posted.
+  /// them), and not the ones set aside for now. A visit is kept or left out as one piece, so half
+  /// of one is never posted.
   List<CantierePunche> _sendable(List<CantierePunche> day) => [
     for (final visit in _visits(day))
-      if (visit.any((e) => e.isPendingSync) && visit.every((e) => e.syncError == null)) ...visit,
+      if (visit.any((e) => e.isPendingSync) &&
+          visit.every((e) => e.syncError == null) &&
+          !(_asideUntil[visit.first.id]?.isAfter(_clock()) ?? false))
+        ...visit,
   ];
 
   /// [events] split into visits: a clock-in with the clock-out that follows it, or either alone.
@@ -291,8 +347,8 @@ class CantiereTimbraSyncService {
     }
   }
 
-  /// Refused clock-outs with no clock-in in this phone's queue. The end route takes neither a
-  /// visit id nor, from here, a time: sending one again would close whatever visit is open now.
+  /// Refused clock-outs with no clock-in in this phone's queue. The end route takes no visit id:
+  /// sending one again could close whatever visit is open now.
   /// They are never released; the office has to close the visit.
   Future<List<CantierePunche>> heldForOffice() async => _officeCloses(await _openUploadQueue());
 
@@ -322,7 +378,7 @@ class CantiereTimbraSyncService {
     // Resurrection guard — see class doc comment above.
     final queue = byId.values.where((e) => e.notes != cantiereReconciledOrphanMarker).toList()
       ..sort((a, b) => a.eventTime.compareTo(b.eventTime));
-    final held = queue.indexWhere((e) => _heldStarts.contains(e.id));
+    final held = queue.indexWhere((e) => _held.contains(e.id));
     return held == -1 ? queue : queue.sublist(0, held);
   }
 
@@ -351,9 +407,35 @@ class CantiereTimbraSyncService {
   }
 
   bool _batchHeld() {
-    if (_batchFailures >= _maxBatchAttempts) return true;
     final at = _batchRetryAt;
     return at != null && _clock().isBefore(at);
+  }
+
+  static Duration _backoffAfter(int failures) =>
+      Duration(seconds: 30 * (1 << (failures - 1).clamp(0, 6)));
+
+  void _backOff(Object error, String what) {
+    // No signal says nothing about the server, and must not make the return of signal wait.
+    final offline = error is DioException && error.response == null;
+    _batchFailures = offline ? 1 : _batchFailures + 1;
+    _batchRetryAt = _clock().add(_backoffAfter(_batchFailures));
+    debugPrint(
+      'CantiereTimbraSyncService: transient failure (${_describe(error)}); $what, '
+      'attempt $_batchFailures',
+    );
+  }
+
+  /// Whether the visit starting with row [id], just answered with a fault while sent alone, is to
+  /// be left out of the queue for a while instead of holding up everything behind it.
+  ///
+  /// Only from the third time: until then the fault is as likely the server's as the visit's, and
+  /// the whole queue waits. Never marked refused, because nothing was decided.
+  bool _setAside(String id, Object error) {
+    if (error is! DioException || (error.response?.statusCode ?? 0) < 500) return false;
+    final faults = _faults[id] = (_faults[id] ?? 0) + 1;
+    if (faults < 3) return false;
+    _asideUntil[id] = _clock().add(_backoffAfter(faults));
+    return true;
   }
 
   /// Assembles and POSTs one business day's events. See [_Push] for what the caller does next.
@@ -379,14 +461,21 @@ class CantiereTimbraSyncService {
 
     final intervals = assembleCantiereIntervals(day, businessDateOf: _businessTime.businessDateOf);
     if (intervals.isNotEmpty) {
+      // Clock-ins the server already has, so what goes out is only the close. It checks a ticket
+      // even then, and one deleted since would block the close for good; and it takes a
+      // description as the closing note, so the arrival's would overwrite an office correction.
+      final known = {
+        for (final e in day)
+          if (e.eventType == 'ingresso' && !e.isPendingSync) e.id: e,
+      };
       final dtos = intervals
           .map(
             (i) => CantiereMobileSessionDto(
               clientId: i.clientId,
               cantiereId: i.cantiereId,
               customerId: i.customerId,
-              ticketId: i.ticketId,
-              description: i.description,
+              ticketId: known.containsKey(i.clientId) ? null : i.ticketId,
+              description: i.description == known[i.clientId]?.description ? null : i.description,
               startTime: i.startTime,
               endTime: i.endTime,
               latitude: i.latitude,
@@ -404,8 +493,11 @@ class CantiereTimbraSyncService {
           )
           .toList();
 
+      // Without the orphan closes, which landed above; the in-memory rows still read pending.
+      final visits = _visits(day.where((p) => !orphanIds.contains(p.id)).toList());
+      final List<CantiereMobileSessionResult> results;
       try {
-        final results = await _apiClient.upsertSessions(dtos);
+        results = await _apiClient.upsertSessions(dtos);
         // The server answers per session, already filtered: it only fills the field in when the
         // two clocks actually disagreed. One report per batch — every session in it carried the
         // same device reading (see the `deviceUtc` above), so repeating it would say the same
@@ -424,37 +516,113 @@ class CantiereTimbraSyncService {
         // unmarked, and the run stops without touching the backoff counters.
         if (_updateLatch.trip(e)) return _Push.stop;
         if (_isPermanent(e)) {
-          // The orphan closes landed above; the in-memory rows still read pending.
-          final visits = _visits(day.where((p) => !orphanIds.contains(p.id)).toList());
           if (visits.length > 1) return _pushOneByOne(visits);
-          await _handleRefusedBatch(day.where((p) => !orphanIds.contains(p.id)).toList(), e);
+          await _handleRefusedBatch(visits.single, e);
           return _Push.refused;
         }
-        _batchFailures++;
-        final backoff = Duration(seconds: 30 * (1 << (_batchFailures - 1).clamp(0, 6)));
-        _batchRetryAt = _clock().add(backoff);
-        debugPrint(
-          'CantiereTimbraSyncService: transient failure (${_describe(e)}); '
-          '${day.where((p) => p.isPendingSync).length} pending event(s) held, '
-          'attempt $_batchFailures/$_maxBatchAttempts',
-        );
+        if (visits.length > 1 && e is DioException && (e.response?.statusCode ?? 0) >= 500) {
+          return _pushOneByOne(visits);
+        }
+        if (visits.length == 1 && _setAside(visits.single.first.id, e)) return _Push.ok;
+        _backOff(e, '${day.where((p) => p.isPendingSync).length} pending event(s) held');
         return _Push.stop;
       }
+      for (final visit in visits) {
+        _faults.remove(visit.first.id);
+      }
 
+      final overruled = _overruledCloses(day, intervals, results);
       // Mark every local event of this day as synced (by event id, which is the clientId of the
       // interval it opened; the matching 'uscita' event shares the interval and is marked too).
       // The orphan closes are excluded: they were marked by [_pushOrphanClose] when their own
       // call landed, and the in-memory rows still read `isPendingSync`.
-      await _repo.markSynced(
-        day.where((e) => e.isPendingSync && !orphanIds.contains(e.id)).map((e) => e.id).toList(),
-      );
+      await _repo.markSynced([
+        for (final e in day)
+          if (e.isPendingSync && !orphanIds.contains(e.id) && !overruled.containsKey(e)) e.id,
+      ]);
+      for (final MapEntry(key: close, value: serverEnd) in overruled.entries) {
+        final outcome = await _settleOverruled(close, serverEnd);
+        if (outcome != _Push.ok) return outcome;
+      }
     }
 
     return _Push.ok;
   }
 
-  /// The server refuses a batch whole for the sake of one visit in it, so after a refusal each is
-  /// sent alone: only the one at fault is held, and the others' hours go through.
+  /// The clock-outs in [day] the server ignored, each with the end it has instead. It answers 200
+  /// for a visit that is already closed and leaves it as it is.
+  Map<CantierePunche, DateTime> _overruledCloses(
+    List<CantierePunche> day,
+    List<CantiereWorkInterval> intervals,
+    List<CantiereMobileSessionResult> results,
+  ) {
+    final overruled = <CantierePunche, DateTime>{};
+    for (final i in intervals) {
+      final serverEnd = results.where((r) => r.clientId == i.clientId).firstOrNull?.endTime;
+      final end = i.endTime;
+      if (serverEnd == null || end == null) continue;
+      final close = day
+          .where((e) => e.eventType == 'uscita' && e.isPendingSync && e.eventTime == end)
+          .firstOrNull;
+      if (close == null) continue;
+      // Time of day only: the server's end carries the day the visit began.
+      final ours = _businessTime.legacyLabelOf(end).$2;
+      final theirs = Duration(
+        hours: serverEnd.hour,
+        minutes: serverEnd.minute,
+        seconds: serverEnd.second,
+      );
+      if ((ours - theirs).abs() > const Duration(seconds: 1)) overruled[close] = serverEnd;
+    }
+    return overruled;
+  }
+
+  /// [close] ended a visit that somebody else (a lead, the badge) had already closed at
+  /// [serverEnd]. If they opened another one before the tap, that is the visit the technician was
+  /// on and meant to stop, so it is ended with the time of the tap. Otherwise the server's end
+  /// stands.
+  ///
+  /// Until this is settled the row stays pending: the next run sends the visit again, gets the same
+  /// answer and comes back here.
+  Future<_Push> _settleOverruled(CantierePunche close, DateTime serverEnd) async {
+    try {
+      final open = await openVisitAt(close.eventTime);
+      if (open == SiteOpenVisit.unclear) {
+        await _repo.markSyncError(close.id, siteStopForOfficeMessage);
+        return _Push.ok;
+      }
+      if (open == SiteOpenVisit.theOne) {
+        await _apiClient.endCantiere(_endRequestFor(close));
+      } else {
+        String two(int n) => n.toString().padLeft(2, '0');
+        _closedElsewhere[close.id] = '${two(serverEnd.hour)}:${two(serverEnd.minute)}';
+      }
+    } catch (e) {
+      if (_updateLatch.trip(e)) return _Push.stop;
+      if (_isPermanent(e)) {
+        await _repo.markSyncError(
+          close.id,
+          humanErrorMessage(e, azione: 'chiudere la timbratura cantiere'),
+        );
+        return _Push.refused;
+      }
+      _backOff(e, 'a clock-out of a visit closed elsewhere held');
+      return _Push.stop;
+    }
+    await _repo.markSynced([close.id]);
+    return _Push.ok;
+  }
+
+  static EndCantiereRequest _endRequestFor(CantierePunche close) => EndCantiereRequest(
+    description: close.description,
+    departureLatitude: close.departureLatitude,
+    departureLongitude: close.departureLongitude,
+    safetyNotes: close.safetyNotes,
+    deviceUtc: close.eventTime,
+  );
+
+  /// The server refuses a batch whole for the sake of one visit in it, or fails on it, so then each
+  /// is sent alone: only the one at fault is held, and the others' hours go through.
   Future<_Push> _pushOneByOne(List<List<CantierePunche>> visits) async {
     var outcome = _Push.ok;
     for (final visit in visits) {
@@ -500,28 +668,24 @@ class CantiereTimbraSyncService {
     return orphans;
   }
 
-  /// Drains one close through the online `end` route — exactly the call the clock-out screen would
-  /// have made with signal, which closes the current user's open session.
+  /// Drains one close through the online `end` route, with the time it was made, if the visit the
+  /// server has open can be the one it ends; otherwise it is held for the office.
   ///
   /// A 404 is the desired end state, not a failure: the server has no open session left (the
   /// office closed it, or an earlier attempt landed and only the reply was lost). It marks the row
   /// synced like a success.
   Future<_Push> _pushOrphanClose(CantierePunche close) async {
+    var asked = false;
     try {
-      final clockDisagreement = await _apiClient.endCantiere(
-        EndCantiereRequest(
-          description: close.description,
-          departureLatitude: close.departureLatitude,
-          departureLongitude: close.departureLongitude,
-          safetyNotes: close.safetyNotes,
-        ),
-      );
-      // This route records no device clock (the close's instant is the queued event's, not the
-      // send time), so the server normally measures nothing here — but if it does answer with a
-      // disagreement, the technician should hear it like any other.
-      if (clockDisagreement != null) {
-        _onClockDisagreement?.call(clockDisagreement);
+      final open = await openVisitAt(close.eventTime, cantiereId: close.cantiereId);
+      if (open == SiteOpenVisit.onlyNewer || open == SiteOpenVisit.unclear) {
+        await _repo.markSyncError(close.id, siteStopForOfficeMessage);
+        return _Push.ok;
       }
+      asked = true;
+      // The clock disagreement in the reply is not passed on: for a queued close it is how long the
+      // close waited, not how wrong the phone's clock is.
+      if (open == SiteOpenVisit.theOne) await _apiClient.endCantiere(_endRequestFor(close));
     } catch (e) {
       if (_updateLatch.trip(e)) {
         return _Push.stop; // the close stays queued and unmarked (see the batch catch above)
@@ -534,17 +698,15 @@ class CantiereTimbraSyncService {
         );
         return _Push.refused;
       } else {
-        _batchFailures++;
-        final backoff = Duration(seconds: 30 * (1 << (_batchFailures - 1).clamp(0, 6)));
-        _batchRetryAt = _clock().add(backoff);
-        debugPrint(
-          'CantiereTimbraSyncService: transient failure closing an orphan punch '
-          '(${_describe(e)}); attempt $_batchFailures/$_maxBatchAttempts',
-        );
+        // Only once the server has answered the question before it: with the server down, a later
+        // visit must not overtake this close.
+        if (asked && _setAside(close.id, e)) return _Push.ok;
+        _backOff(e, 'a clock-out with no clock-in held');
         return _Push.stop;
       }
     }
 
+    _faults.remove(close.id);
     await _repo.markSynced([close.id]);
     return _Push.ok;
   }
@@ -584,14 +746,15 @@ class CantiereTimbraSyncService {
   static bool _isPermanent(Object e) => e is DioException && e.response != null && !_isTransient(e);
 
   /// Whether retrying the same request unattended could plausibly succeed: no response at all
-  /// (radio/timeout), a server fault (5xx), or explicit back-pressure (408/429). 401 counts too:
-  /// the auth interceptor's silent refresh can leave the original 401 surfacing when the refresh
-  /// failed for a non-definitive reason, and the retry cap bounds it. Mirrors
-  /// timbra_sync_service.dart / submission_queue.dart.
+  /// (radio/timeout), a server fault (5xx), explicit back-pressure (408/429), or two writes of one
+  /// row at once (409 `concurrency_conflict`, unlike the 409 of a rule). 401 counts too: the auth
+  /// interceptor's silent refresh can leave the original 401 surfacing when the refresh failed for
+  /// a non-definitive reason. Mirrors timbra_sync_service.dart / submission_queue.dart.
   static bool _isTransient(Object e) {
     if (e is! DioException) return false;
     final status = e.response?.statusCode;
     if (status == null) return e.type != DioExceptionType.badResponse;
+    if (status == 409) return ProblemDetails.bodyOf(e)?['code'] == 'concurrency_conflict';
     return status >= 500 || status == 401 || status == 408 || status == 429;
   }
 
