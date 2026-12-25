@@ -44,6 +44,9 @@ import 'package:tasktap_mobile/core/theme/app_palette.dart';
 import 'package:tasktap_mobile/core/theme/app_spacing.dart';
 import 'package:tasktap_mobile/core/theme/app_text_styles.dart';
 
+/// A colleague the device has not synced yet. Never their internal id.
+const _unknownColleague = 'Nome non ancora scaricato';
+
 // ══════════════════════════════════════════════════════════════════════════════
 // RapportinoViewScreen — read-only view for submitted rapportini (D3b).
 // ══════════════════════════════════════════════════════════════════════════════
@@ -100,7 +103,7 @@ class RapportinoViewScreen extends ConsumerWidget {
             screenTitle: 'Rapporto',
             icon: LucideIcons.fileX,
             title: 'Rapporto di intervento non trovato',
-            reason: 'Il rapporto di intervento richiesto non è disponibile in cache.',
+            reason: 'Il rapporto di intervento richiesto non è salvato su questo telefono.',
           );
         }
         return _RapportinoViewBody(draft: draft);
@@ -189,8 +192,10 @@ class _RapportinoViewBody extends ConsumerWidget {
     final hasTechnicianSignature = draft.technicianSignatureAllegatoId != null;
 
     final techNames = staff.isNotEmpty
-        ? staff.map((s) => ref.watch(colleagueNameProvider(s.userId)).value ?? s.userId).join(', ')
-        : (ref.watch(colleagueNameProvider(draft.insertedUserId)).value ?? draft.insertedUserId);
+        ? staff
+              .map((s) => ref.watch(colleagueNameProvider(s.userId)).value ?? _unknownColleague)
+              .join(', ')
+        : (ref.watch(colleagueNameProvider(draft.insertedUserId)).value ?? _unknownColleague);
     final signatureLabel = hasCustomerSignature
         ? 'Firmato'
         : hasCustomerAbsence
@@ -290,7 +295,7 @@ class _RapportinoViewBody extends ConsumerWidget {
               for (final s in staff)
                 _RuleRow(
                   icon: LucideIcons.user,
-                  title: ref.watch(colleagueNameProvider(s.userId)).value ?? s.userId,
+                  title: ref.watch(colleagueNameProvider(s.userId)).value ?? _unknownColleague,
                   subtitle: [
                     if (s.kmTraveled > 0) '${s.kmTraveled.toStringAsFixed(1)} km',
                     ?s.vehicle,
@@ -323,7 +328,7 @@ class _RapportinoViewBody extends ConsumerWidget {
                             m.freeTextName ??
                             (m.materialeId != null
                                 ? (ref.watch(materialeNameProvider(m.materialeId!)).value ??
-                                      m.materialeId!)
+                                      'Materiale non ancora scaricato')
                                 : '—');
                         final qty = m.quantity.toStringAsFixed(
                           m.quantity.truncateToDouble() == m.quantity ? 0 : 2,
@@ -346,8 +351,8 @@ class _RapportinoViewBody extends ConsumerWidget {
         // ── Controlli (checklist) ────────────────────────────────────────
         //
         // What was recorded against the ticket's checklist on this visit (ADR-0012 §B.4) — labels
-        // resolved against the cached ticket checklist when available; a raw controlId is shown
-        // instead of hiding the row when the checklist hasn't been cached on this device.
+        // resolved against the cached ticket checklist when available; an unnamed row is shown
+        // instead of hiding it when the checklist hasn't been cached on this device.
         DetailSectionData(
           title: 'Controlli',
           isEmpty: controlli.isEmpty,
@@ -744,14 +749,14 @@ Future<void> _reworkReport(BuildContext context, WidgetRef ref, DraftReport draf
 /// Resolves [draft]'s location for display: the local mirror's name, falling back to the
 /// free-text the operator typed when the site wasn't in the catalog (packed into
 /// `metadataJson` — see `report_editor_providers.dart`'s `_buildMetadataJson`), falling back
-/// to the raw id rather than showing nothing.
+/// to "not downloaded yet", never the raw id.
 String _locationLabel(BuildContext context, WidgetRef ref, DraftReport draft) {
   if (draft.locationId.isEmpty) {
     return _metadataField(draft.metadataJson, 'locationFreeText') ?? '—';
   }
   return ref.watch(locationNameProvider(draft.locationId)).value ??
       _metadataField(draft.metadataJson, 'locationFreeText') ??
-      draft.locationId;
+      'Sede non ancora scaricata';
 }
 
 /// Resolves [draft]'s customer for display — same fallback chain as [_locationLabel].
@@ -762,7 +767,7 @@ String _customerLabel(BuildContext context, WidgetRef ref, DraftReport draft) {
   }
   return ref.watch(customerNameProvider(customerId)).value ??
       _metadataField(draft.metadataJson, 'customerFreeText') ??
-      customerId;
+      'Cliente non ancora scaricato';
 }
 
 /// Builds the report's hero: kicker, title and subtitle above the card, then the card's state label,
@@ -1191,7 +1196,7 @@ class _ControlloAnswerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final control = flat?.control;
-    final label = controllo.controlLabel ?? control?.label ?? 'Controllo ${controllo.controlId}';
+    final label = controllo.controlLabel ?? control?.label ?? 'Controllo';
     final groupPath = flat?.groupPath;
     final valueLabel = _valueLabel(control?.type);
 

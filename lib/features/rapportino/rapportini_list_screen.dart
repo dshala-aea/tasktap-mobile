@@ -157,8 +157,12 @@ class _RapportiniListScreenState extends ConsumerState<RapportiniListScreen> {
   Future<void> _createNewDraft() async {
     if (_creating) return;
     setState(() => _creating = true);
+    final repo = ref.read(draftReportRepositoryProvider);
+    DraftReport? created;
+    Future<Object?>? editorClosed;
     try {
-      final id = await createLocalDraft(ref, title: 'Nuovo rapporto di intervento');
+      // No placeholder title: the editor then asks for one, and sending requires it.
+      final id = await createLocalDraft(ref, title: '');
       if (!mounted) return;
       if (id == null) {
         // Refused rather than authored by a placeholder. See createLocalDraft.
@@ -169,10 +173,16 @@ class _RapportiniListScreenState extends ConsumerState<RapportiniListScreen> {
         );
         return;
       }
-      context.push(AppRoutes.rapportiniEditor(id));
+      created = await repo.getDraft(id);
+      if (!mounted) return;
+      editorClosed = context.push(AppRoutes.rapportiniEditor(id));
     } finally {
       if (mounted) setState(() => _creating = false);
     }
+    // Outside the guard above: an editor left by any route other than back never completes this.
+    if (created == null) return;
+    await editorClosed;
+    await discardDraftIfUntouched(repo, created);
   }
 
   @override
@@ -300,7 +310,7 @@ class _RapportiniListBody extends ConsumerWidget {
             count: group.rows.length,
             rows: [
               for (final draft in group.rows)
-                ListRowData(rowKey: ValueKey('rapportino-${draft.id}'), title: draft.title),
+                ListRowData(rowKey: ValueKey('rapportino-${draft.id}'), title: _titleOf(draft)),
             ],
           ),
       ],
@@ -542,7 +552,7 @@ class _RapportinoRow extends ConsumerWidget {
     final secondary = [signature, if (oreLabel != '—') oreLabel].join(' · ');
 
     final reference = ticketReference(draft.numero);
-    final title = reference == null ? draft.title : '${draft.title} · $reference';
+    final title = reference == null ? _titleOf(draft) : '${_titleOf(draft)} · $reference';
 
     final data = ListRowData(
       title: title,
@@ -656,6 +666,9 @@ class _RapportinoRow extends ConsumerWidget {
   }
 }
 
+String _titleOf(DraftReport draft) =>
+    draft.title.trim().isEmpty ? 'Rapporto senza titolo' : draft.title;
+
 String _signatureLabel(DraftReport draft) {
   final hasTechnician = draft.technicianSignatureAllegatoId != null;
   final hasCustomer = draft.customerSignatureAllegatoId != null;
@@ -693,7 +706,7 @@ Future<bool> _confirmDeleteDraft(BuildContext context, WidgetRef ref, DraftRepor
   final confirmed = await confirmDeleteDialog(
     context,
     title: 'Eliminare il rapporto di intervento?',
-    message: '"${draft.title}" verrà eliminato definitivamente.',
+    message: '"${_titleOf(draft)}" verrà eliminato definitivamente.',
   );
   if (!confirmed) return false;
 
@@ -754,6 +767,32 @@ class _RapportinoFilterSheetState extends ConsumerState<_RapportinoFilterSheet> 
   late DateTime? _dateTo = widget.initial.dateTo;
   late bool _onlyToSend = widget.initial.onlyToSend;
 
+  /// Lookup fields holding text that names no record. Applying then would silently not filter.
+  final _unresolved = <String>{};
+
+  /// The record [text] stands for, if it is exactly one record's name; marks [field] otherwise.
+  String? _resolve(String field, String text, Iterable<(String, String)> records) {
+    final typed = text.trim().toLowerCase();
+    final exact = [
+      for (final (id, name) in records)
+        if (name.toLowerCase() == typed) id,
+    ];
+    if (typed.isEmpty || exact.length == 1) {
+      _unresolved.remove(field);
+    } else {
+      _unresolved.add(field);
+    }
+    return exact.length == 1 ? exact.single : null;
+  }
+
+  void _setCustomer(String? id) {
+    if (id == _customerId) return;
+    // The site field is rebuilt for another customer, and its typed text goes with it.
+    _unresolved.remove('location');
+    _customerId = id;
+    _locationId = null;
+  }
+
   Future<void> _pickDate({required bool isFrom}) async {
     final picked = await showDatePicker(
       context: context,
@@ -780,8 +819,6 @@ class _RapportinoFilterSheetState extends ConsumerState<_RapportinoFilterSheet> 
     final locations = _customerId == null
         ? allLocations
         : allLocations.where((l) => l.customerId == _customerId).toList();
-    final locationValue = locations.any((l) => l.id == _locationId) ? _locationId : null;
-    final technicianValue = colleagues.any((c) => c.id == _technicianId) ? _technicianId : null;
 
     final dateFmt = DateFormat('d MMM y', 'it');
 
@@ -848,60 +885,59 @@ class _RapportinoFilterSheetState extends ConsumerState<_RapportinoFilterSheet> 
               ],
             ),
             const SizedBox(height: 14),
-            AppFieldShell(
+            // Typed, not scrolled: these three lists run to hundreds of entries.
+            AppLookupField(
               label: 'Cliente',
-              child: DropdownButtonFormField<String?>(
-                // ignore: deprecated_member_use — controlled field, needs value not initialValue
-                value: _customerId,
-                isExpanded: true,
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('Tutti')),
-                  for (final customer in customers)
-                    DropdownMenuItem(
-                      value: customer.id,
-                      child: Text(customer.companyName, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: (value) => setState(() {
-                  _customerId = value;
-                  _locationId = null;
-                }),
+              hint: 'Tutti',
+              items: [
+                for (final c in customers)
+                  LookupItem(id: c.id, name: c.companyName, subtitle: c.city),
+              ],
+              selectedId: _customerId,
+              onSelected: (value) => setState(() {
+                _unresolved.remove('customer');
+                _setCustomer(value);
+              }),
+              onFreeText: (text) => setState(
+                () => _setCustomer(
+                  _resolve('customer', text, [for (final c in customers) (c.id, c.companyName)]),
+                ),
               ),
             ),
             const SizedBox(height: 12),
-            AppFieldShell(
+            AppLookupField(
+              // Rebuilt when the customer changes, so a dropped site does not stay on screen.
+              key: ValueKey('filter-location-$_customerId'),
               label: 'Sede',
-              child: DropdownButtonFormField<String?>(
-                // ignore: deprecated_member_use — controlled field, needs value not initialValue
-                value: locationValue,
-                isExpanded: true,
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('Tutte')),
-                  for (final location in locations)
-                    DropdownMenuItem(
-                      value: location.id,
-                      child: Text(location.name, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: (value) => setState(() => _locationId = value),
+              hint: 'Tutte',
+              items: [
+                for (final l in locations) LookupItem(id: l.id, name: l.name, subtitle: l.city),
+              ],
+              selectedId: _locationId,
+              onSelected: (value) => setState(() {
+                _unresolved.remove('location');
+                _locationId = value;
+              }),
+              onFreeText: (text) => setState(
+                () => _locationId = _resolve('location', text, [
+                  for (final l in locations) (l.id, l.name),
+                ]),
               ),
             ),
             const SizedBox(height: 12),
-            AppFieldShell(
+            AppLookupField(
               label: 'Tecnico',
-              child: DropdownButtonFormField<String?>(
-                // ignore: deprecated_member_use — controlled field, needs value not initialValue
-                value: technicianValue,
-                isExpanded: true,
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('Tutti')),
-                  for (final colleague in colleagues)
-                    DropdownMenuItem(
-                      value: colleague.id,
-                      child: Text(colleague.displayName, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: (value) => setState(() => _technicianId = value),
+              hint: 'Tutti',
+              items: [for (final c in colleagues) LookupItem(id: c.id, name: c.displayName)],
+              selectedId: _technicianId,
+              onSelected: (value) => setState(() {
+                _unresolved.remove('technician');
+                _technicianId = value;
+              }),
+              onFreeText: (text) => setState(
+                () => _technicianId = _resolve('technician', text, [
+                  for (final c in colleagues) (c.id, c.displayName),
+                ]),
               ),
             ),
             const SizedBox(height: 14),
@@ -950,6 +986,14 @@ class _RapportinoFilterSheetState extends ConsumerState<_RapportinoFilterSheet> 
               ],
             ),
             const SizedBox(height: 16),
+            if (_unresolved.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Text(
+                  'Scegli una voce dall\'elenco, oppure svuota il campo.',
+                  style: TextStyle(fontSize: 12, color: context.colors.inkMuted),
+                ),
+              ),
             Row(
               children: [
                 Expanded(
@@ -962,18 +1006,20 @@ class _RapportinoFilterSheetState extends ConsumerState<_RapportinoFilterSheet> 
                 Expanded(
                   child: AppButton(
                     label: 'Applica',
-                    onPressed: () => Navigator.pop(
-                      context,
-                      _RapportinoFilters(
-                        status: _status,
-                        customerId: _customerId,
-                        locationId: _locationId,
-                        technicianId: _technicianId,
-                        dateFrom: _dateFrom,
-                        dateTo: _dateTo,
-                        onlyToSend: _onlyToSend,
-                      ),
-                    ),
+                    onPressed: _unresolved.isNotEmpty
+                        ? null
+                        : () => Navigator.pop(
+                            context,
+                            _RapportinoFilters(
+                              status: _status,
+                              customerId: _customerId,
+                              locationId: _locationId,
+                              technicianId: _technicianId,
+                              dateFrom: _dateFrom,
+                              dateTo: _dateTo,
+                              onlyToSend: _onlyToSend,
+                            ),
+                          ),
                   ),
                 ),
               ],
