@@ -1,25 +1,25 @@
 // dart format width=100
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 import 'package:path_provider/path_provider.dart';
-import 'package:signature/signature.dart';
 
 import '../../../core/icons/app_lucide_icons.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/error_message.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../data/sync/submission_queue.dart';
 import '../../../data/sync/submission_queue_watcher.dart';
 import '../../../presentation/providers/report_editor_providers.dart';
 import '../../../presentation/providers/schedule_providers.dart' show customerByIdProvider;
 import '../absence/customer_absence.dart';
+import '../signature_pad_dialog.dart';
 import 'ai_card.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -59,10 +59,13 @@ class _AiSignScreenState extends ConsumerState<AiSignScreen> {
   bool _sending = false;
   String? _error;
 
+  /// Set by the one failure a retry cannot fix (the report was edited in the office).
+  bool _staleConflict = false;
+
   Future<void> _capture(ReportEditorNotifier notifier) async {
     final bytes = await showDialog<Uint8List?>(
       context: context,
-      builder: (_) => const _FirmaDialog(),
+      builder: (_) => const SignaturePadDialog(title: 'Firma del cliente'),
     );
     if (bytes == null || bytes.isEmpty || !mounted) return;
 
@@ -84,6 +87,17 @@ class _AiSignScreenState extends ConsumerState<AiSignScreen> {
     } finally {
       if (mounted) setState(() => _capturing = false);
     }
+  }
+
+  Future<void> _clearSignature(ReportEditorNotifier notifier) async {
+    // Asked first: a customer who has already left cannot sign again.
+    final confirmed = await confirmDeleteDialog(
+      context,
+      title: 'Eliminare la firma del cliente?',
+      message: 'Per riaverla il cliente dovrà firmare di nuovo.',
+      confirmLabel: 'Elimina firma',
+    );
+    if (confirmed && mounted) await notifier.clearCustomerSignature();
   }
 
   /// "Il cliente non può firmare": the reason replaces the signature pad and, per the submit gate,
@@ -109,8 +123,32 @@ class _AiSignScreenState extends ConsumerState<AiSignScreen> {
     try {
       await queue.enqueue(widget.reportId);
       await queue.processAll(force: true);
+
+      // processAll does not throw when a send fails or cannot leave the phone: what happened is
+      // only on the draft row.
+      final after = await ref.read(draftReportRepositoryProvider).getDraft(widget.reportId);
       if (!mounted) return;
-      showAppToast(context, message: 'Rapporto inviato all\'ufficio', tone: ToastTone.success);
+      final sendState = DraftSubmissionState.fromString(after?.submissionState);
+      if (sendState == DraftSubmissionState.failed) {
+        setState(() {
+          _error = after?.submissionError ?? 'Invio fallito';
+          _staleConflict = isStaleSubmitConflictMessage(after?.submissionError);
+        });
+        return;
+      }
+      if (sendState == DraftSubmissionState.draft) {
+        setState(() => _error = 'Il rapporto non è stato inviato. Riprova.');
+        return;
+      }
+      // Anything short of `submitted` is still on the phone: offline, or another flush has it.
+      final sent = sendState == DraftSubmissionState.submitted;
+      showAppToast(
+        context,
+        message: sent
+            ? 'Rapporto inviato all\'ufficio'
+            : 'Rapporto salvato sul telefono: verrà inviato appena possibile',
+        tone: sent ? ToastTone.success : ToastTone.info,
+      );
       final ticketId = state.ticketId;
       if (ticketId != null && ticketId.isNotEmpty) {
         context.go(AppRoutes.ticketDetailPath(ticketId));
@@ -132,10 +170,7 @@ class _AiSignScreenState extends ConsumerState<AiSignScreen> {
     final notifier = ref.read(reportEditorProvider(widget.reportId).notifier);
     final signed = state.customerSignatureAllegatoId != null;
     final absence = state.customerSignatureAbsenceReason;
-    final hours = state.staffRows
-        .map((r) => r.hoursWorked)
-        .whereType<double>()
-        .fold<double>(0, (a, b) => a + b);
+    final hours = state.staffRows.fold<double>(0, (sum, r) => sum + r.effectiveHours);
 
     // Who the customer is, from the local cache: the name goes under "Firma qui" so the person
     // holding the phone can check it is the right one before signing, and the stamp line is what the
@@ -201,7 +236,7 @@ class _AiSignScreenState extends ConsumerState<AiSignScreen> {
                           AiKvRow(
                             label: 'Ore',
                             value: hours > 0
-                                ? '${hours == hours.roundToDouble() ? hours.round() : hours.toString().replaceAll('.', ',')} h'
+                                ? '${NumberFormat('0.##', 'it_IT').format(hours)} h'
                                 : '—',
                           ),
                         ],
@@ -264,7 +299,7 @@ class _AiSignScreenState extends ConsumerState<AiSignScreen> {
                                   key: const ValueKey('ai-sign-clear'),
                                   onPressed: _capturing || _sending
                                       ? null
-                                      : () => notifier.clearCustomerSignature(),
+                                      : () => _clearSignature(notifier),
                                   style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
                                   child: Text(
                                     'Cancella firma',
@@ -360,7 +395,8 @@ class _AiSignScreenState extends ConsumerState<AiSignScreen> {
                       ? 'Firma e invia all\'ufficio'
                       : 'Invia senza firma',
                   isLoading: _sending,
-                  onPressed: (!signed && absence == null) || _sending || _capturing
+                  onPressed:
+                      (!signed && absence == null) || _sending || _capturing || _staleConflict
                       ? null
                       : () => _send(state),
                 ),
@@ -368,102 +404,6 @@ class _AiSignScreenState extends ConsumerState<AiSignScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Full-screen signature pad, landscape, dismissed with an X.
-///
-/// Deliberately the same capture surface the editor's own signature block uses (pen width, ink and
-/// white export background), including the orientation claim — a signature is the one input on this
-/// phone where the short edge is a real constraint, and a customer signing in the back of a van
-/// should get the same pad every time.
-class _FirmaDialog extends StatefulWidget {
-  const _FirmaDialog();
-
-  @override
-  State<_FirmaDialog> createState() => _FirmaDialogState();
-}
-
-class _FirmaDialogState extends State<_FirmaDialog> {
-  late final SignatureController _ctrl;
-
-  @override
-  void initState() {
-    super.initState();
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.landscapeLeft,
-      DeviceOrientation.landscapeRight,
-    ]);
-    // Fixed ink, not `context.colors.ink`: `Theme.of(context)` must not be read before initState
-    // completes, and this pad must not go near-invisible under the dark theme either.
-    _ctrl = SignatureController(
-      penStrokeWidth: 3,
-      penColor: AppColors.DARK,
-      exportBackgroundColor: Colors.white,
-    );
-  }
-
-  @override
-  void dispose() {
-    // Empty list = "no preference", the app's real default — not a portrait lock.
-    SystemChrome.setPreferredOrientations([]);
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog.fullscreen(
-      child: Column(
-        children: [
-          AppBar(
-            backgroundColor: context.colors.bg1,
-            foregroundColor: context.colors.ink,
-            title: const Text('Firma del cliente'),
-            leading: IconButton(
-              icon: const Icon(LucideIcons.x),
-              tooltip: 'Chiudi',
-              onPressed: () => Navigator.pop(context),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => _ctrl.clear(),
-                child: Text('Cancella', style: TextStyle(color: context.colors.inkMuted)),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: AppSpacing.sm),
-                child: TextButton(
-                  onPressed: () async {
-                    if (_ctrl.isEmpty) {
-                      Navigator.pop(context);
-                      return;
-                    }
-                    final bytes = await _ctrl.toPngBytes();
-                    if (context.mounted) Navigator.pop(context, bytes);
-                  },
-                  style: TextButton.styleFrom(
-                    backgroundColor: context.colors.accent,
-                    foregroundColor: context.colors.brandOn,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  child: const Text('Conferma', style: TextStyle(fontWeight: FontWeight.bold)),
-                ),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Text(
-              'Firma nell\'area sottostante',
-              style: TextStyle(color: context.colors.inkMuted),
-            ),
-          ),
-          Expanded(
-            child: Signature(controller: _ctrl, backgroundColor: context.colors.bg1),
-          ),
-        ],
       ),
     );
   }
