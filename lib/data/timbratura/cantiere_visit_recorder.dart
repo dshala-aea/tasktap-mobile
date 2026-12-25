@@ -286,7 +286,9 @@ class CantiereVisitRecorder {
         !visitStart.isAfter(latest.eventTime)) {
       final opener = await _repo.getOpenerOf(latest);
       final site = opener == null ? latest.cantiereId : opener.cantiereId;
-      if (site == null || cantiereId == null || site == cantiereId) {
+      // The server has not confirmed that clock-in, so the visit it gave an id to is another one.
+      final another = workLogId != null && (opener?.isPendingSync ?? false);
+      if (!another && (site == null || cantiereId == null || site == cantiereId)) {
         if (opener == null) {
           await _repo.amendStop(
             latest.id,

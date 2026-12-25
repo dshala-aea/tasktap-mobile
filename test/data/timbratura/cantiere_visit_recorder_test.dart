@@ -682,6 +682,31 @@ void main() {
       expect(clockWarnings, isEmpty);
     });
 
+    test('on the site of an own visit still waiting to be sent whole: it ends too', () async {
+      server
+        ..rows.clear()
+        ..offline = true;
+      await start('v1');
+      final first = now = now.add(const Duration(hours: 1));
+      await stop();
+      await pumpEventQueue();
+
+      // The lead's, on the same site and begun before that stop.
+      theirs = _Row(null, 'site-a', DateTime.utc(2026, 11, 10, 6));
+      server.rows.add(theirs);
+      final second = now = now.add(const Duration(hours: 1));
+      expect((await stop(visit: theirs)).delivery, SiteVisitDelivery.queued);
+      expect(await pending(), hasLength(3));
+      await pumpEventQueue();
+
+      server.offline = false;
+      now = now.add(const Duration(hours: 1));
+      await sync.syncNow();
+      expect(theirs.end, second);
+      expect(server.rows.singleWhere((r) => r.clientId == 'v1').end, first);
+      expect(await pending(), isEmpty);
+    });
+
     test('several others open: only the one named ends', () async {
       final other = _Row('k', 'site-b', DateTime.utc(2026, 11, 10, 6, 30));
       server.rows.add(other);
