@@ -171,8 +171,9 @@ class CantiereVisitRecorder {
     } on DioException catch (e) {
       // No answer, or a fault: the start may have landed, so it stays queued under the same id.
       if (!CantiereTimbraSyncService.isRefusal(e)) return SiteVisitDelivery.queued;
-      // The visit the server still sees open is one whose clock-out is waiting here.
-      if (isAlreadyOnSiteRefusal(e) && await _hasUnsentClose()) return SiteVisitDelivery.queued;
+      if (isAlreadyOnSiteRefusal(e) && await _openVisitIsStoppedHere()) {
+        return SiteVisitDelivery.queued;
+      }
       await _repo.deleteEvent(visitId);
       rethrow;
     }
@@ -259,9 +260,21 @@ class CantiereVisitRecorder {
   static bool _isOpen(CantierePunche? latest) =>
       latest != null && latest.eventType == 'ingresso' && latest.cantiereId != null;
 
-  Future<bool> _hasUnsentClose() async => (await _repo.getPendingEvents()).any(
-    (e) => e.eventType == 'uscita' && e.notes != cantiereReconciledOrphanMarker,
-  );
+  /// Whether the visit the server still sees open is one whose clock-out is waiting on this phone.
+  /// Matched by id: any other open visit really is open, and a second one must not be added to it.
+  Future<bool> _openVisitIsStoppedHere() async {
+    final stopped = <String>{};
+    for (final e in await _repo.getPendingEvents()) {
+      if (e.eventType != 'uscita' || e.notes == cantiereReconciledOrphanMarker) continue;
+      if (await _repo.getOpenerOf(e) case final opener?) stopped.add(opener.id);
+    }
+    if (stopped.isEmpty) return false;
+    try {
+      return (await _apiClient.getActive()).any((log) => stopped.contains(log.clientId));
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<SiteVisitOutcome> _outcomeOf(String id) async {
     for (final e in await _repo.getPendingEvents()) {

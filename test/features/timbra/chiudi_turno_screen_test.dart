@@ -19,6 +19,7 @@ import 'package:tasktap_mobile/core/time/business_time.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_worklog_api_client.dart';
+import 'package:tasktap_mobile/data/timbratura/gps_enabled_flag.dart';
 import 'package:tasktap_mobile/features/timbra/chiudi_turno_screen.dart';
 
 // ── Fakes ─────────────────────────────────────────────────────────────────────
@@ -135,12 +136,14 @@ Widget _buildHarness({
   String cantiereId = 'cant-1',
   String? ticketId,
   DateTime? startTime,
+  bool gpsEnabled = true,
 }) {
   return ProviderScope(retry: (_, _) => null, 
     overrides: [
       appDatabaseProvider.overrideWithValue(db),
       cantiereWorklogApiClientProvider.overrideWithValue(apiClient),
       locationServiceProvider.overrideWithValue(locationService ?? _FakeLocationService()),
+      gpsEnabledReaderProvider.overrideWithValue(() async => gpsEnabled),
     ],
     child: MaterialApp(
       home: Builder(
@@ -350,6 +353,39 @@ void main() {
       await _teardown(tester);
     },
   );
+
+  testWidgets('a tenant with GPS off gets no departure position, whichever route is used', (
+    tester,
+  ) async {
+    await seedCantiere(db);
+    await db
+        .into(db.cantierePunches)
+        .insert(
+          CantierePunchesCompanion.insert(
+            id: 'v1',
+            eventTime: _earlierToday(const Duration(hours: 1)),
+            eventType: 'ingresso',
+            cantiereId: const Value('cant-1'),
+            customerId: const Value('cust-1'),
+            isPendingSync: const Value(false),
+          ),
+        );
+    final api = _FakeApiClient();
+    await tester.pumpWidget(_buildHarness(db: db, apiClient: api, gpsEnabled: false));
+    await _openChiudiTurno(tester);
+
+    await tester.tap(find.text('Conferma uscita'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final sent = api.upsertCalls.single.single;
+    expect(sent.clientId, 'v1');
+    expect(sent.endTime, isNotNull);
+    expect(sent.departureLatitude, isNull);
+    expect(api.endRequests, isEmpty);
+    await _teardown(tester);
+  });
 
   for (final offline in [false, true]) {
     testWidgets('clock-out records the tap time, not the time GPS answered (offline: $offline)', (

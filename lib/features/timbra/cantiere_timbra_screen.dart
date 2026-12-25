@@ -763,7 +763,7 @@ class _CantiereTimbraScreenState extends ConsumerState<CantiereTimbraScreen> {
     // trying, and the punch must be recorded all the same.
     final recorder = ref.read(cantiereVisitRecorderProvider);
     final locationService = ref.read(locationServiceProvider);
-    final container = ProviderScope.containerOf(context, listen: false);
+    final readGpsEnabled = ref.read(gpsEnabledReaderProvider);
     // Asked before the spinner goes up, not underneath it: a system dialog appearing over a
     // half-started clock-in reads as the app malfunctioning, and the technician cannot tell whether
     // their timbratura went through while they decide.
@@ -779,7 +779,7 @@ class _CantiereTimbraScreenState extends ConsumerState<CantiereTimbraScreen> {
 
     // `LocationService` never throws (see its own doc comment).
     final location = await locationService.getCurrentPosition();
-    final gpsAllowed = container.read(gpsEnabledProvider).value ?? true;
+    final gpsAllowed = await readGpsEnabled();
 
     String? error;
     try {

@@ -93,6 +93,20 @@ class _Server extends CantiereWorklogApiClient {
   }
 
   @override
+  Future<List<CantiereWorkLogDto>> getActive() async => [
+    for (final r in rows)
+      if (r.end == null)
+        CantiereWorkLogDto(
+          id: 'row',
+          clientId: r.clientId,
+          cantiereId: r.cantiereId,
+          customerId: 'customer',
+          workDate: r.start,
+          startTime: '08:00:00',
+        ),
+  ];
+
+  @override
   Future<int?> endCantiere([EndCantiereRequest? request]) async {
     _reach();
     ops.add('end');
@@ -449,6 +463,56 @@ void main() {
     now = now.add(const Duration(minutes: 1));
     expect((await start('v2')).delivery, SiteVisitDelivery.sent);
     expect(server.rows.first.end, DateTime.utc(2026, 11, 10, 15));
+  });
+
+  test('a refused visit sent together with a good one holds only itself', () async {
+    server
+      ..offline = true
+      ..refuseSite = 'site-bad';
+    final times = <DateTime>[];
+    for (final site in ['site-bad', 'site-good']) {
+      await start(site, site: site);
+      await pumpEventQueue();
+      now = now.add(const Duration(hours: 1));
+      await stop(site: site);
+      times.add(now);
+      now = now.add(const Duration(hours: 1));
+    }
+    server.offline = false;
+
+    await sync.syncNow(manual: true);
+    await sync.syncNow(manual: true);
+
+    expect(server.rows.single.cantiereId, 'site-good');
+    expect(server.rows.single.end, times.last);
+    expect((await pending()).map((e) => e.syncError), everyElement(isNotNull));
+    expect(await pending(), hasLength(2));
+  });
+
+  group('a start refused because a visit is already open', () {
+    /// This phone's visit 'v1', stopped here, whose clock-out the server has refused.
+    Future<void> refusedStop() async {
+      await start('v1');
+      now = now.add(const Duration(hours: 1));
+      server.refuseSite = 'site-a';
+      await stop();
+      server.refuseSite = null;
+      now = now.add(const Duration(hours: 1));
+    }
+
+    test('is kept when that visit is one already stopped here', () async {
+      await refusedStop();
+      expect((await start('v2', site: 'site-b')).delivery, SiteVisitDelivery.queued);
+    });
+
+    test('is refused when it is another one', () async {
+      await refusedStop();
+      server.rows.single.end = now;
+      server.rows.add(_Row(null, 'site-c', now));
+      await expectLater(start('v2', site: 'site-b'), throwsA(isA<DioException>()));
+      await settle();
+      expect(server.rows, hasLength(2));
+    });
   });
 
   test('a refused visit does not hold back the clock-out of a later one', () async {

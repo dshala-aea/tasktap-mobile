@@ -26,10 +26,11 @@
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/time/business_time.dart';
-import '../../presentation/providers/auth_providers.dart' show internalUserIdProvider;
 import '../api/dio_client.dart';
+import '../entitlements/entitlement_service.dart' show internalUserIdPrefsKey;
 
 // ── Mobile batch upsert DTOs (offline-first) ────────────────────────────────
 //
@@ -264,6 +265,7 @@ class CantiereWorkLogDto {
     // giving them anything they use. `fetchForCantiere` (the one caller that DOES need it, for
     // matching a suggestion to a specific StepOre staff row) always parses it from the response.
     this.userId = '',
+    this.clientId,
     Duration? duration,
   }) : _duration = duration;
 
@@ -272,6 +274,9 @@ class CantiereWorkLogDto {
   final String customerId;
   final String? ticketId;
   final String userId;
+
+  /// The key the device that opened the visit gave it, or null (see [StartCantiereRequest]).
+  final String? clientId;
   final DateTime workDate;
 
   /// StartTime from backend (TimeSpan → string "HH:mm:ss").
@@ -300,6 +305,7 @@ class CantiereWorkLogDto {
     customerId: json['customerId'] as String,
     ticketId: json['ticketId'] as String?,
     userId: json['userId'] as String? ?? '',
+    clientId: json['clientId'] as String?,
     workDate: parseDateOnlyOrThrow(json['workDate']),
     startTime: json['startTime'] as String,
     endTime: json['endTime'] as String?,
@@ -605,10 +611,21 @@ class CantiereWorklogApiClient {
 
 // ── Provider ──────────────────────────────────────────────────────────────────
 
+/// Read from the preference on every call, not through `internalUserIdProvider`: that provider
+/// caches its first answer for the life of the process, so after an account switch it would name
+/// the previous technician.
+Future<String?> _storedInternalUserId() async {
+  try {
+    return (await SharedPreferences.getInstance()).getString(internalUserIdPrefsKey);
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Provides [CantiereWorklogApiClient]. Override in tests with a fake.
 final cantiereWorklogApiClientProvider = Provider<CantiereWorklogApiClient>((ref) {
   return CantiereWorklogApiClient(
     ref.watch(dioProvider),
-    currentUserId: () => ref.read(internalUserIdProvider.future),
+    currentUserId: _storedInternalUserId,
   );
 });

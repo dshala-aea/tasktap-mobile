@@ -160,8 +160,9 @@ class CantiereTimbraSyncService {
   /// `end` takes no visit id, so sending that close now, or a newer visit ahead of it, could end
   /// the wrong one. The automatic sweep retries in order, as it would have.
   ///
-  /// A permanent refusal stops an automatic run; a manual one goes on to the later days, unless
-  /// the refused day still has a close that a later run would send through `end`.
+  /// A permanent refusal stops an automatic run; a manual one, or the one after a tap (see
+  /// [syncAfterTap]), goes on to the later days, unless the refused day still has a close that a
+  /// later run would send through `end`.
   ///
   /// A call arriving mid-run schedules one more pass and completes when that pass has finished, so
   /// a caller that recounts afterwards sees the result.
@@ -235,7 +236,7 @@ class CantiereTimbraSyncService {
       for (final day in _byBusinessDay(events)) {
         if (_batchHeld()) return;
         final outcome = await _pushDay(_sendable(day));
-        if (outcome == _Push.stop || (outcome == _Push.refused && !manual)) return;
+        if (outcome == _Push.stop || (outcome == _Push.refused && !manual && !tap)) return;
       }
     } catch (_) {
       // Swallow: keeps isPendingSync = true for the next attempt.
@@ -245,10 +246,16 @@ class CantiereTimbraSyncService {
   /// The visits of [day] that have something to send: not the ones the server already has whole,
   /// and not the ones holding a permanent refusal, which wait for a human (a manual sync re-arms
   /// them). A visit is kept or left out as one piece, so half of one is never posted.
-  List<CantierePunche> _sendable(List<CantierePunche> day) {
+  List<CantierePunche> _sendable(List<CantierePunche> day) => [
+    for (final visit in _visits(day))
+      if (visit.any((e) => e.isPendingSync) && visit.every((e) => e.syncError == null)) ...visit,
+  ];
+
+  /// [events] split into visits: a clock-in with the clock-out that follows it, or either alone.
+  static List<List<CantierePunche>> _visits(List<CantierePunche> events) {
     final visits = <List<CantierePunche>>[];
     var open = false;
-    for (final e in day) {
+    for (final e in events) {
       if (e.eventType == 'uscita' && open) {
         visits.last.add(e);
       } else {
@@ -256,10 +263,7 @@ class CantiereTimbraSyncService {
       }
       open = e.eventType == 'ingresso';
     }
-    return [
-      for (final visit in visits)
-        if (visit.any((e) => e.isPendingSync) && visit.every((e) => e.syncError == null)) ...visit,
-    ];
+    return visits;
   }
 
   /// Holds for the office every clock-out with no clock-in that a newer visit has overtaken: the
@@ -421,6 +425,8 @@ class CantiereTimbraSyncService {
         if (_updateLatch.trip(e)) return _Push.stop;
         if (_isPermanent(e)) {
           // The orphan closes landed above; the in-memory rows still read pending.
+          final visits = _visits(day.where((p) => !orphanIds.contains(p.id)).toList());
+          if (visits.length > 1) return _pushOneByOne(visits);
           await _handleRefusedBatch(day.where((p) => !orphanIds.contains(p.id)).toList(), e);
           return _Push.refused;
         }
@@ -445,6 +451,23 @@ class CantiereTimbraSyncService {
     }
 
     return _Push.ok;
+  }
+
+  /// The server refuses a batch whole for the sake of one visit in it, so after a refusal each is
+  /// sent alone: only the one at fault is held, and the others' hours go through.
+  Future<_Push> _pushOneByOne(List<List<CantierePunche>> visits) async {
+    var outcome = _Push.ok;
+    for (final visit in visits) {
+      switch (await _pushDay(visit)) {
+        case _Push.stop:
+          return _Push.stop;
+        case _Push.refused:
+          outcome = _Push.refused;
+        case _Push.ok:
+          break;
+      }
+    }
+    return outcome;
   }
 
   /// The 'uscita' rows in [day] that no local opening event closes in front of.

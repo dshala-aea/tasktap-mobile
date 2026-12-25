@@ -87,7 +87,7 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
     // the punch must be recorded all the same.
     final recorder = ref.read(cantiereVisitRecorderProvider);
     final locationService = ref.read(locationServiceProvider);
-    final container = ProviderScope.containerOf(context, listen: false);
+    final readGpsEnabled = ref.read(gpsEnabledReaderProvider);
     await requestGpsPermission(ref);
     if (!mounted) return;
 
@@ -105,7 +105,7 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
 
     // `LocationService` never throws (see its own doc comment).
     final location = await locationService.getCurrentPosition();
-    final gpsAllowed = container.read(gpsEnabledProvider).value ?? true;
+    final gpsAllowed = await readGpsEnabled();
 
     String error;
     try {
