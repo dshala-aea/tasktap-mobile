@@ -114,7 +114,7 @@ class _ControlAnswerFieldState extends ConsumerState<ControlAnswerField> {
     boolValue: boolValue,
     dateValue: dateValue,
     numberValue: numberValue,
-    note: _base.note,
+    note: _local?.note ?? _note.text,
   );
 
   void _setNote(String text) {

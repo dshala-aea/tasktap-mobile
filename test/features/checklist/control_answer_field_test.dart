@@ -208,4 +208,23 @@ void main() {
     expect(rows(c).single.numberValue, 1234.5);
     expect(find.textContaining('Numero non valido'), findsNothing);
   });
+
+  testWidgets('a cleared old note does not come back with a later answer', (tester) async {
+    final c = await pump(
+      tester,
+      control(
+        ControlType.number,
+        stored: const ChecklistAnswer(numberValue: 3, note: 'vecchia'),
+        status: 'Completed',
+      ),
+    );
+    await tester.enterText(find.byType(TextField).last, '');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '12,');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Numero non valido'), findsNothing, reason: 'still typing');
+    await tester.enterText(find.byType(TextField).first, '4');
+    await tester.pumpAndSettle();
+    expect((rows(c).single.numberValue, rows(c).single.note), (4, null));
+  });
 }
