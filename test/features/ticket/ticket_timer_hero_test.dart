@@ -206,7 +206,7 @@ void main() {
 
     expect(find.text('Nessun timer attivo'), findsOneWidget);
     expect(find.text('Avvia intervento'), findsOneWidget);
-    expect(find.text('Chiudi intervento'), findsNothing);
+    expect(find.text('Ferma timer'), findsNothing);
   });
 
   testWidgets('a running timer ticks and offers a close', (tester) async {
@@ -224,7 +224,7 @@ void main() {
     );
 
     expect(find.text('05:00'), findsOneWidget);
-    expect(find.text('Chiudi intervento'), findsOneWidget);
+    expect(find.text('Ferma timer'), findsOneWidget);
     expect(find.text('Avvia intervento'), findsNothing);
   });
 
@@ -249,7 +249,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(action.label, 'Chiudi intervento');
+    expect(action.label, 'Ferma timer');
     expect(action.enabled, isFalse);
     expect(action.disabledReason, 'Timer avviato da un altro tecnico');
     expect(action.onPressed, isNull);
@@ -311,7 +311,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(action.label, 'Chiudi intervento');
+    expect(action.label, 'Ferma timer');
     expect(action.enabled, isTrue);
     expect(action.onPressed, isNotNull);
   });
@@ -407,7 +407,7 @@ void main() {
       settle: false,
     );
 
-    await tester.tap(find.text('Chiudi intervento'));
+    await tester.tap(find.text('Ferma timer'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
