@@ -988,6 +988,24 @@ void main() {
       expect((await pending()).single.eventTime.toUtc(), now);
     });
 
+    test('an older one and a newer one open: the older is not taken for the one meant', () async {
+      await start('v1');
+      server.offline = true;
+      now = DateTime.utc(2026, 11, 10, 15);
+      final tapped = now;
+      await stop();
+      server
+        ..offline = false
+        ..rows.single.end = closed
+        ..rows.add(_Row(null, 'site-b', closed))
+        ..rows.add(_Row(null, 'site-c', DateTime.utc(2026, 11, 10, 16)));
+      now = DateTime.utc(2026, 11, 10, 17);
+      await sync.syncNow();
+      expect(server.rows.where((r) => r.end == null), hasLength(2));
+      expect((await pending()).single.syncError, siteStopForOfficeMessage);
+      expect((await pending()).single.eventTime.toUtc(), tapped);
+    });
+
     test('an overnight visit closed by this phone is not taken for one', () async {
       now = DateTime.utc(2026, 11, 10, 21);
       await start('v1');
@@ -1036,6 +1054,43 @@ void main() {
       server.rows.add(_Row(null, 'site-b', DateTime.utc(2026, 11, 10, 9)));
       await sync.syncNow();
       expect(server.open?.cantiereId, 'site-b');
+      expect((await pending()).single.syncError, siteStopForOfficeMessage);
+    });
+
+    test('ends the one begun before it, not a newer one on the same site', () async {
+      await queued();
+      server.rows.add(_Row(null, 'site-a', DateTime.utc(2026, 11, 10, 12)));
+      await sync.syncNow();
+      expect(server.rows.first.end, DateTime.utc(2026, 11, 10, 10));
+      expect(server.rows.last.end, isNull);
+      expect(await pending(), isEmpty);
+    });
+
+    test('keeps the visit it was matched to, when the reply is lost', () async {
+      await queued();
+      server.loseNextReply = true;
+      await sync.syncNow();
+      expect((await pending()).single.workLogId, server.rows.single.id);
+
+      server.rows.add(_Row(null, 'site-a', DateTime.utc(2026, 11, 10, 12)));
+      now = now.add(const Duration(hours: 1));
+      await sync.syncNow();
+      expect(await pending(), isEmpty);
+      expect(server.open, isNotNull);
+    });
+
+    test('an old row that says no site is held when more than one visit is open', () async {
+      server.rows
+        ..add(_Row(null, 'site-a', DateTime.utc(2026, 11, 10, 6)))
+        ..add(_Row(null, 'site-b', DateTime.utc(2026, 11, 10, 12)));
+      await repo.addEvent(
+        id: 'out',
+        eventTime: DateTime.utc(2026, 11, 10, 10),
+        eventType: 'uscita',
+      );
+      now = DateTime.utc(2026, 11, 10, 18);
+      await sync.syncNow();
+      expect(server.ops, isNot(contains('end')));
       expect((await pending()).single.syncError, siteStopForOfficeMessage);
     });
 

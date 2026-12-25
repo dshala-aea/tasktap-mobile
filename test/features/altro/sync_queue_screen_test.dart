@@ -252,6 +252,33 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('a refused stop of a visit opened elsewhere is listed and sent again', (tester) async {
+    final api = _RecordingSiteApi();
+    siteSync = CantiereTimbraSyncService(repo: CantiereSessionRepository(db), apiClient: api);
+    await db
+        .into(db.cantierePunches)
+        .insert(
+          CantierePunchesCompanion.insert(
+            id: 'out',
+            eventTime: t0,
+            eventType: siteStopEvent,
+            workLogId: const Value('theirs'),
+            syncError: const Value('rifiutata'),
+          ),
+        );
+    await pump(tester);
+
+    expect(find.text('Timbrature cantiere'), findsOneWidget);
+    expect(find.text('1 non inviato'), findsOneWidget);
+    expect(find.text('Uscite cantiere senza ingresso'), findsNothing);
+    await retry(tester);
+
+    expect(api.ended, 1);
+    expect((await db.select(db.cantierePunches).get()).single.isPendingSync, isFalse);
+    expect(find.text('Tutto inviato.'), findsOneWidget);
+    await unmount(tester);
+  });
+
   testWidgets('a connectivity reading that fails does not stop the send', (tester) async {
     connectivity = () => _BrokenConnectivity();
     await seedQueues();
@@ -325,6 +352,9 @@ class _FakeCantiereSync extends Fake implements CantiereTimbraSyncService {
 
 class _RecordingSiteApi extends Fake implements CantiereWorklogApiClient {
   int ended = 0;
+
+  @override
+  Future<List<CantiereWorkLogDto>> getActive() async => [];
 
   @override
   Future<int?> endCantiere([EndCantiereRequest? request]) async {

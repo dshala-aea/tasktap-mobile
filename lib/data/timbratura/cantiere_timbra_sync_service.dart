@@ -98,7 +98,7 @@ enum SiteOpenVisit {
   /// almost 24 hours.
   onlyNewer,
 
-  /// Several, or only visits on other sites.
+  /// Several, or only visits on other sites, or no site to tell them apart by.
   unclear,
 }
 
@@ -202,7 +202,8 @@ class CantiereTimbraSyncService {
       (log) =>
           log.startedAt(_businessTime) != null &&
           !isNewer(log) &&
-          (cantiereId == null || log.cantiereId == cantiereId),
+          // With no site to go by, only when there is nothing else it could be.
+          (cantiereId == null ? open.length == 1 : log.cantiereId == cantiereId),
     );
     return fits.length == 1
         ? (SiteOpenVisit.theOne, fits.single)
