@@ -330,6 +330,25 @@ void main() {
       expect(result.first.isActive, isTrue);
     });
 
+    test('asks for the signed-in user only: an approver would get everybody', () async {
+      when(
+        () => mockDio.get<Map<String, dynamic>>(
+          '/api/cantiereworklog',
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenAnswer((_) async => _okResponse({'items': [], 'total': 0}, '/api/cantiereworklog'));
+
+      await CantiereWorklogApiClient(mockDio, currentUserId: () async => 'me').getActive();
+
+      final sent = verify(
+        () => mockDio.get<Map<String, dynamic>>(
+          '/api/cantiereworklog',
+          queryParameters: captureAny(named: 'queryParameters'),
+        ),
+      ).captured.single as Map<String, dynamic>;
+      expect(sent['userId'], 'me');
+    });
+
     test('returns empty list when backend returns empty items', () async {
       when(
         () => mockDio.get<Map<String, dynamic>>(

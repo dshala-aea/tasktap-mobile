@@ -134,8 +134,27 @@ class _FakeApiClient extends CantiereWorklogApiClient {
   Future<List<CantiereWorkLogDto>> getActive() async =>
       activeLog != null ? [activeLog!] : [];
 
+  /// Holds a start until completed.
+  Completer<void>? startGate;
+
+  /// Refuses the start with this status and the `NotAssigned` body.
+  int? startRefusal;
+
   @override
   Future<int?> startCantiere(StartCantiereRequest request) async {
+    await startGate?.future;
+    if (startRefusal case final status?) {
+      final options = RequestOptions(path: '/api/cantiereworklog/start');
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.badResponse,
+        response: Response<Object?>(
+          requestOptions: options,
+          statusCode: status,
+          data: {'error': 'NotAssigned'},
+        ),
+      );
+    }
     if (startShouldThrow) {
       throw DioException(
         requestOptions: RequestOptions(path: '/api/cantiereworklog/start'),
@@ -2170,6 +2189,34 @@ void main() {
       },
     );
 
+    test('a visit stopped here and not sent yet is not offered again from the server', () async {
+      await db
+          .into(db.cantierePunches)
+          .insert(
+            CantierePunchesCompanion.insert(
+              id: 'out',
+              eventTime: DateTime.utc(2026, 6, 23, 15),
+              eventType: 'uscita',
+            ),
+          );
+      final container = ProviderContainer(
+        retry: (_, _) => null,
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          activeCantiereLogProvider.overrideWith(() => _FakeActiveNotifier(_activeLog())),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(cantiereActiveSessionProvider, (_, _) {});
+      await container.read(activeCantiereLogProvider.future);
+      await container.read(cantiereLatestPunchProvider.future);
+      expect(container.read(cantiereActiveSessionProvider), isNull);
+
+      await CantiereSessionRepository(db).markSynced(['out']);
+      await pumpEventQueue();
+      expect(container.read(cantiereActiveSessionProvider)?.cantiereId, 'cant-1');
+    });
+
     test(
       'a check-in left open overnight is still the active session',
       () async {
@@ -2255,6 +2302,69 @@ void main() {
         await _teardown(tester);
       });
     }
+
+    testWidgets('an online clock-in is kept on the phone under the id the server was given', (
+      tester,
+    ) async {
+      await seedCantiere();
+      final api = _FakeApiClient();
+      await tester.pumpWidget(_buildScreen(db: db, apiClient: api, cantiereId: 'cant-1'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Inizia timbratura'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final row = (await db.select(db.cantierePunches).get()).single;
+      expect(row.id, api.startedRequests.single.clientId);
+      expect(row.isPendingSync, isFalse);
+      expect(find.text('TIMBRATURA ATTIVA'), findsOneWidget);
+      await _teardown(tester);
+    });
+
+    testWidgets('leaving the screen while the clock-in is failing does not lose it', (
+      tester,
+    ) async {
+      await seedCantiere();
+      final gate = Completer<void>();
+      final api = _FakeApiClient(startShouldThrow: true)..startGate = gate;
+      await tester.pumpWidget(_buildScreen(db: db, apiClient: api, cantiereId: 'cant-1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Inizia timbratura'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('TIMBRATURA ATTIVA'), findsNothing, reason: 'the server has not answered');
+
+      tester.state<NavigatorState>(find.byType(Navigator)).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const Text('altrove')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      gate.complete();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(tester.takeException(), isNull);
+      expect((await db.select(db.cantierePunches).get()).single.eventType, 'ingresso');
+      await _teardown(tester);
+    });
+
+    testWidgets('a refused clock-in leaves the form as it was, with the reason', (tester) async {
+      await seedCantiere();
+      final api = _FakeApiClient()..startRefusal = 403;
+      await tester.pumpWidget(_buildScreen(db: db, apiClient: api, cantiereId: 'cant-1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Inizia timbratura'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('Non risulti assegnato a questo cantiere. Chiedi in ufficio.'), findsOneWidget);
+      expect(find.text('TIMBRATURA ATTIVA'), findsNothing);
+      expect(await db.select(db.cantierePunches).get(), isEmpty);
+      await _teardown(tester);
+    });
 
     Future<void> openVisit({String cantiereId = 'cant-1', DateTime? at}) => db
         .into(db.cantierePunches)

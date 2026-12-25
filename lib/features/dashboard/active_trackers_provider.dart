@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/api/dio_client.dart';
 import '../../data/local/app_database.dart' show CantierePunche, WorkSession;
 import '../../data/sync/sync_service.dart' show appDatabaseProvider;
+import '../../data/timbratura/cantiere_session_repository.dart'
+    show cantiereReconciledOrphanMarker;
 import '../../data/timbratura/work_session_repository.dart' show reconciledOrphanMarker;
 import '../../data/worklogs/active_tracker_api_client.dart';
 import '../timbra/timbra_providers.dart';
@@ -203,6 +205,23 @@ final localCantiereTimersProvider = StreamProvider.autoDispose<List<ActiveTracke
   });
 });
 
+/// When this device last stopped a site visit the server has not been told about yet, or null.
+///
+/// Until that stop arrives the server goes on listing the visit as running. A stop the server
+/// refused does not count: the visit really is still open there.
+final unsentCantiereStopProvider = StreamProvider.autoDispose<DateTime?>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  final query = db.select(db.cantierePunches)
+    ..where((p) => p.notes.isNull() | p.notes.equals(cantiereReconciledOrphanMarker).not())
+    ..orderBy([(p) => OrderingTerm.desc(p.eventTime), (p) => OrderingTerm.desc(p.id)])
+    ..limit(1);
+  return query.watchSingleOrNull().map(
+    (p) => p != null && p.eventType == 'uscita' && p.isPendingSync && p.syncError == null
+        ? p.eventTime
+        : null,
+  );
+});
+
 final visibleTrackersProvider = Provider.autoDispose<List<ActiveTracker>>((ref) {
   final remote = ref.watch(activeTrackersProvider).value ?? const <ActiveTracker>[];
   final timbra = ref.watch(timbraStateProvider);
@@ -220,11 +239,14 @@ final visibleTrackersProvider = Provider.autoDispose<List<ActiveTracker>>((ref) 
   // own record of being on that site at this moment, and it is the row the stop control has to
   // close — so it wins over the server's row for the same cantiere rather than hiding behind it.
   final localCantiereIds = {for (final t in localCantiereTimers) ?t.entityId};
+  final unsentStop = ref.watch(unsentCantiereStopProvider).value;
   final others = [
     ...remote.where(
       (t) =>
           t.kind != ActiveTrackerKind.attendance &&
-          !(t.kind == ActiveTrackerKind.cantiere && localCantiereIds.contains(t.entityId)),
+          !(t.kind == ActiveTrackerKind.cantiere &&
+              (localCantiereIds.contains(t.entityId) ||
+                  (unsentStop != null && !t.startedAtUtc.isAfter(unsentStop)))),
     ),
     ...localTicketTimers.where((t) => !remoteIds.contains(t.id)),
     ...localCantiereTimers,

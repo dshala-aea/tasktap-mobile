@@ -79,6 +79,17 @@ abstract interface class ICantiereSessionRepository {
   /// skipped: they are not what the technician punched.
   Stream<CantierePunche?> watchLatestPunch();
 
+  /// [watchLatestPunch], read once.
+  Future<CantierePunche?> getLatestPunch();
+
+  /// The 'ingresso' that [close] (an 'uscita') ends, on ANY business day and already synced or not,
+  /// or null when this device never recorded one.
+  ///
+  /// Only the row immediately before [close] counts: anything else in between means the visit was
+  /// opened somewhere else. An opener the reconciler has marked is not one either: the server had
+  /// already closed that visit.
+  Future<CantierePunche?> getOpenerOf(CantierePunche close);
+
   /// Every event still waiting to reach the server, on ANY business day, in chronological order.
   ///
   /// Same day-agnostic queue as `IWorkSessionRepository.getPendingSessions`: a site check-in
@@ -120,6 +131,9 @@ abstract interface class ICantiereSessionRepository {
   /// Marks event [id] (an 'ingresso' opener) as a stale interval the server has already closed
   /// elsewhere. See [cantiereReconciledOrphanMarker].
   Future<void> markReconciledOrphan(String id);
+
+  /// Removes one event: a clock-in the server refused, which therefore never happened.
+  Future<void> deleteEvent(String id);
 
   /// Delete all events for today (tests / reset).
   Future<void> clearToday();
@@ -205,19 +219,42 @@ class CantiereSessionRepository implements ICantiereSessionRepository {
         .watch();
   }
 
+  SimpleSelectStatement<$CantierePunchesTable, CantierePunche> _latestPunchQuery() =>
+      _db.select(_db.cantierePunches)
+        ..where((t) => t.notes.isNull() | t.notes.equals(cantiereReconciledOrphanMarker).not())
+        ..orderBy([
+          (t) => OrderingTerm.desc(t.eventTime),
+          // Two punches can share an instant (a rapid ingresso→uscita correction recorded in
+          // the same millisecond); the id tiebreak keeps "the last one" deterministic rather
+          // than whatever order the storage engine happens to return.
+          (t) => OrderingTerm.desc(t.id),
+        ])
+        ..limit(1);
+
   @override
-  Stream<CantierePunche?> watchLatestPunch() =>
-      (_db.select(_db.cantierePunches)
-            ..where((t) => t.notes.isNull() | t.notes.equals(cantiereReconciledOrphanMarker).not())
-            ..orderBy([
-              (t) => OrderingTerm.desc(t.eventTime),
-              // Two punches can share an instant (a rapid ingresso→uscita correction recorded in
-              // the same millisecond); the id tiebreak keeps "the last one" deterministic rather
-              // than whatever order the storage engine happens to return.
-              (t) => OrderingTerm.desc(t.id),
-            ])
-            ..limit(1))
-          .watchSingleOrNull();
+  Stream<CantierePunche?> watchLatestPunch() => _latestPunchQuery().watchSingleOrNull();
+
+  @override
+  Future<CantierePunche?> getLatestPunch() => _latestPunchQuery().getSingleOrNull();
+
+  @override
+  Future<CantierePunche?> getOpenerOf(CantierePunche close) async {
+    final before =
+        await (_db.select(_db.cantierePunches)
+              ..where(
+                (t) =>
+                    t.eventTime.isSmallerOrEqualValue(close.eventTime) &
+                    t.id.equals(close.id).not(),
+              )
+              ..orderBy([
+                (t) => OrderingTerm.desc(t.eventTime),
+                (t) => OrderingTerm.desc(t.id),
+              ])
+              ..limit(1))
+            .getSingleOrNull();
+    if (before == null || before.eventType != 'ingresso') return null;
+    return before.notes == cantiereReconciledOrphanMarker ? null : before;
+  }
 
   @override
   Future<List<CantierePunche>> getTodayEvents() {
@@ -306,6 +343,11 @@ class CantiereSessionRepository implements ICantiereSessionRepository {
     await (_db.update(_db.cantierePunches)..where((t) => t.id.equals(id))).write(
       const CantierePunchesCompanion(notes: Value(cantiereReconciledOrphanMarker)),
     );
+  }
+
+  @override
+  Future<void> deleteEvent(String id) async {
+    await (_db.delete(_db.cantierePunches)..where((t) => t.id.equals(id))).go();
   }
 
   @override

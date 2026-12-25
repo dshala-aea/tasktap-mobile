@@ -57,6 +57,22 @@ class _FakeRepo implements ICantiereSessionRepository {
       Stream.value(events.isEmpty ? null : events.last);
 
   @override
+  Future<CantierePunche?> getLatestPunch() async =>
+      events.where((e) => e.notes != cantiereReconciledOrphanMarker).lastOrNull;
+
+  @override
+  Future<CantierePunche?> getOpenerOf(CantierePunche close) async {
+    final before = events
+        .where((e) => e.id != close.id && !e.eventTime.isAfter(close.eventTime))
+        .lastOrNull;
+    if (before == null || before.eventType != 'ingresso') return null;
+    return before.notes == cantiereReconciledOrphanMarker ? null : before;
+  }
+
+  @override
+  Future<void> deleteEvent(String id) async => events.removeWhere((e) => e.id == id);
+
+  @override
   Future<List<CantierePunche>> getTodayEvents() async => events;
 
   @override

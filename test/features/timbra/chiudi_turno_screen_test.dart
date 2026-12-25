@@ -73,6 +73,12 @@ class _FakeApiClient extends CantiereWorklogApiClient {
     List<CantiereMobileSessionDto> sessions,
   ) async {
     upsertCalls.add(List.of(sessions));
+    if (endShouldThrow) {
+      throw DioException(
+        requestOptions: RequestOptions(path: '/api/cantiereworklog/mobile/sessions'),
+        type: DioExceptionType.connectionError,
+      );
+    }
     return sessions
         .map(
           (s) => CantiereMobileSessionResult(
@@ -315,7 +321,7 @@ void main() {
       expect(find.text('apri'), findsOneWidget);
 
       final events = await (db.select(db.cantierePunches)).get();
-      expect(events.where((e) => e.eventType == 'uscita'), hasLength(1));
+      expect(events.where((e) => e.eventType == 'uscita' && e.isPendingSync), hasLength(1));
       expect(api.upsertCalls, isNotEmpty);
 
       await _teardown(tester);

@@ -57,8 +57,14 @@ class CantiereWorkLogReconciler {
     if (_running) return;
     _running = true;
     try {
+      // Read before asking: a visit started while the request was travelling is missing from the
+      // answer without being closed, and must not be corrected on the strength of it.
+      final open = await _findCorrectable();
+      if (open == null) return;
       final active = await _apiClient.getActive();
-      await _reconcileWith(serverHasActiveSession: active.isNotEmpty);
+      if (active.isNotEmpty) return;
+      final still = await _findCorrectable();
+      if (still?.id == open.id) await _closeLocally(open);
     } catch (_) {
       // Swallow — see doc comment above.
     } finally {
@@ -73,7 +79,12 @@ class CantiereWorkLogReconciler {
 
   Future<void> _reconcileWith({required bool serverHasActiveSession}) async {
     if (serverHasActiveSession) return;
+    final opener = await _findCorrectable();
+    if (opener != null) await _closeLocally(opener);
+  }
 
+  /// The visit this device believes open and the server already knows about, or null.
+  Future<CantierePunche?> _findCorrectable() async {
     final events = await _repo.getTodayEvents();
 
     // LOCAL UNSYNCED EVENTS ALWAYS WIN — the same guard, for the same reason, as
@@ -88,14 +99,23 @@ class CantiereWorkLogReconciler {
     final hasUnsynced = events.any(
       (e) => e.isPendingSync && e.notes != cantiereReconciledOrphanMarker,
     );
-    if (hasUnsynced) return;
+    if (hasUnsynced) return null;
 
-    final opener = _findOpenOpener(events);
     // Local believes no session is open (no unmatched 'ingresso') — nothing to correct. Mirrors
     // WorkLogReconciler: only correct the one direction this bug produces (local open, server
     // closed); never manufacture a local 'ingresso' the device never recorded.
-    if (opener == null) return;
+    final today = _findOpenOpener(events);
+    if (today != null) return today;
 
+    // A visit opened on an earlier day is still open on the screens (they read the latest punch of
+    // the whole log), so it has to converge too: the office may have closed it overnight.
+    final latest = await _repo.getLatestPunch();
+    return latest != null && latest.eventType == 'ingresso' && !latest.isPendingSync
+        ? latest
+        : null;
+  }
+
+  Future<void> _closeLocally(CantierePunche opener) async {
     await _repo.markReconciledOrphan(opener.id);
     final id = _uuid.v4();
     await _repo.addEvent(id: id, eventTime: DateTime.now().toUtc(), eventType: 'uscita');

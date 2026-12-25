@@ -205,4 +205,43 @@ void main() {
     // The local row is the one the stop control can actually close.
     expect(visible, ['server-2', 'p-local']);
   });
+
+  test('a visit stopped here and not sent yet is not listed as running from the server', () async {
+    await _insertCantiere(db, 'c1', 'Cantiere Via Roma');
+    await _punch(db, id: 'out', type: 'uscita', at: _start.add(const Duration(hours: 3)));
+    ActiveTracker visit(String id, DateTime start) => ActiveTracker(
+      kind: ActiveTrackerKind.cantiere,
+      id: id,
+      startedAtUtc: start,
+      entityId: 'c1',
+    );
+    final c = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        activeTrackersProvider.overrideWith(
+          (ref) => Stream.value([
+            visit('stopped', _start),
+            visit('newer', _start.add(const Duration(hours: 4))),
+          ]),
+        ),
+        todaySessionsProvider.overrideWith((ref) => Stream.value(const <WorkSession>[])),
+        localTicketTimersProvider.overrideWith((ref) => Stream.value(const <ActiveTracker>[])),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.listen(visibleTrackersProvider, (_, _) {});
+    await c.read(activeTrackersProvider.future);
+    await c.read(localCantiereTimersProvider.future);
+    await c.read(unsentCantiereStopProvider.future);
+
+    expect(c.read(visibleTrackersProvider).map((t) => t.id), ['newer']);
+
+    // Once refused it is the server that is right: the visit is still open there.
+    await db.update(db.cantierePunches).write(
+      const CantierePunchesCompanion(syncError: Value('rifiutata')),
+    );
+    await pumpEventQueue();
+    expect(c.read(visibleTrackersProvider).map((t) => t.id), ['stopped', 'newer']);
+  });
 }

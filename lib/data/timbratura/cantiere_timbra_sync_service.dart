@@ -28,11 +28,16 @@
 // cantiere_work_log_reconciler.dart and work_log_reconciler.dart (the personal-timbra
 // equivalent) for why.
 //
-// Orphan closes: an 'uscita' with no local 'ingresso' in front of it is a clock-out recorded
-// with no signal after a clock-in made through the online `start` route (which leaves no local
-// row). The batch cannot carry it — the server-created punch has no clientId to match — so it is
+// Every clock-in made on this device leaves a local 'ingresso' whose id the server stores as the
+// visit's clientId, whichever route carried it. So a close is normally sent through the batch: it
+// names its visit and carries the time the technician stopped.
+//
+// Orphan closes: an 'uscita' with no local 'ingresso' in front of it closes a visit this device
+// did not open (a lead's batch start, another phone) or opened with an app version that kept no
+// local row. The batch cannot carry it — the server's visit has no clientId to match — so it is
 // drained through the online `end` route instead, before the batch, while the session it belongs
-// to is still the one the server has open. See [_pushOrphanClose].
+// to is still the one the server has open. That route takes no time and no visit id, so the
+// server records the moment it is SENT. See [_pushOrphanClose].
 // ══════════════════════════════════════════════════════════════════════════════
 
 import 'package:dio/dio.dart';
@@ -133,6 +138,18 @@ class CantiereTimbraSyncService {
   Future<void>? _inFlight;
   bool _rerun = false;
   bool _manualPending = false;
+  bool _tapPending = false;
+
+  // ── Clock-ins being sent right now ──────────────────────────────────────────
+  // CantiereVisitRecorder writes the 'ingresso' before it asks the online `start` route, which can
+  // still refuse it. The batch has none of that route's checks, so the row, and whatever follows
+  // it, stays out of the queue until the answer is in. In memory only: after a restart nobody is
+  // waiting for the answer any more and the batch is the right way to send it.
+  final Set<String> _heldStarts = {};
+
+  void holdStart(String id) => _heldStarts.add(id);
+
+  void releaseStart(String id) => _heldStarts.remove(id);
 
   /// Pushes every cantiere event this device still owes the server.
   ///
@@ -158,6 +175,23 @@ class CantiereTimbraSyncService {
     return _inFlight = _run();
   }
 
+  /// The sync that follows a clock-in or clock-out tap. The technician is there and probably has
+  /// signal, so an earlier backoff does not make this punch wait. Refused rows stay held, and a
+  /// clock-out with no clock-in keeps its turn, for the reason given on [syncNow].
+  Future<void> syncAfterTap() {
+    _tapPending = true;
+    return syncNow();
+  }
+
+  /// Whether something recorded before a clock-in being sent now would still go out by itself.
+  /// While it would, that clock-in must queue behind it rather than reach the server first.
+  Future<bool> hasUnsent() async {
+    final queue = await _openUploadQueue();
+    final office = {for (final e in _officeCloses(queue)) e.id};
+    final events = queue.where((e) => !office.contains(e.id)).toList();
+    return _byBusinessDay(events).any((day) => _sendable(day).isNotEmpty);
+  }
+
   Future<void> _run() async {
     try {
       do {
@@ -172,6 +206,8 @@ class CantiereTimbraSyncService {
   Future<void> _syncOnce() async {
     final manual = _manualPending;
     _manualPending = false;
+    final tap = _tapPending;
+    _tapPending = false;
     if (!manual && _updateLatch.blocked) return;
     try {
       if (manual) {
@@ -183,7 +219,13 @@ class CantiereTimbraSyncService {
         _batchRetryAt = null;
         _updateLatch.release();
         await _clearSyncErrors();
+      } else if (tap &&
+          _batchFailures > 0 &&
+          !_orphanCloses(await _openUploadQueue()).any((e) => e.syncError == null)) {
+        _batchFailures = 0;
+        _batchRetryAt = null;
       }
+      await _holdOvertakenCloses();
       final queue = await _openUploadQueue();
       // Left out altogether, so that they do not hold back the rest of their day.
       final office = {for (final e in _officeCloses(queue)) e.id};
@@ -192,14 +234,56 @@ class CantiereTimbraSyncService {
 
       for (final day in _byBusinessDay(events)) {
         if (_batchHeld()) return;
-        // A day holding a permanent refusal waits for a human (a manual sync re-arms it): sending
-        // the rest of that day without the refused events would post half a visit.
-        if (day.any((e) => e.syncError != null)) continue;
-        final outcome = await _pushDay(day);
+        final outcome = await _pushDay(_sendable(day));
         if (outcome == _Push.stop || (outcome == _Push.refused && !manual)) return;
       }
     } catch (_) {
       // Swallow: keeps isPendingSync = true for the next attempt.
+    }
+  }
+
+  /// The visits of [day] that have something to send: not the ones the server already has whole,
+  /// and not the ones holding a permanent refusal, which wait for a human (a manual sync re-arms
+  /// them). A visit is kept or left out as one piece, so half of one is never posted.
+  List<CantierePunche> _sendable(List<CantierePunche> day) {
+    final visits = <List<CantierePunche>>[];
+    var open = false;
+    for (final e in day) {
+      if (e.eventType == 'uscita' && open) {
+        visits.last.add(e);
+      } else {
+        visits.add([e]);
+      }
+      open = e.eventType == 'ingresso';
+    }
+    return [
+      for (final visit in visits)
+        if (visit.any((e) => e.isPendingSync) && visit.every((e) => e.syncError == null)) ...visit,
+    ];
+  }
+
+  /// Holds for the office every clock-out with no clock-in that a newer visit has overtaken: the
+  /// server has that newer visit open, and the end route would close it instead.
+  Future<void> _holdOvertakenCloses() async {
+    final queue = await _openUploadQueue();
+    for (final close in _orphanCloses(queue)) {
+      if (close.syncError != null) continue;
+      CantierePunche? opener;
+      var overtaken = false;
+      for (final e in queue.skip(queue.indexOf(close) + 1)) {
+        if (e.eventType == 'ingresso') {
+          opener = e;
+        } else if (e.eventType == 'uscita') {
+          if (opener != null && !opener.isPendingSync && e.isPendingSync) overtaken = true;
+          opener = null;
+        }
+      }
+      if (overtaken || (opener != null && !opener.isPendingSync)) {
+        await _repo.markSyncError(
+          close.id,
+          'Uscita non inviata: sul server è già aperta una visita più recente. Chiedi in ufficio.',
+        );
+      }
     }
   }
 
@@ -212,7 +296,11 @@ class CantiereTimbraSyncService {
       _orphanCloses(queue).where((e) => e.syncError != null).toList();
 
   /// Everything this device has to show the server about, in chronological order: today's events
-  /// (the display day) plus every still-pending event from ANY day (the upload backlog).
+  /// (the display day) plus every still-pending event from ANY day (the upload backlog), the
+  /// clock-in each pending clock-out ends, and the visit still open.
+  ///
+  /// The clock-in matters when it is an earlier day's and already synced: without it an overnight
+  /// clock-out looks like one with no clock-in, and would go out with no time of its own.
   Future<List<CantierePunche>> _openUploadQueue() async {
     final byId = <String, CantierePunche>{};
     for (final e in await _repo.getTodayEvents()) {
@@ -220,10 +308,18 @@ class CantiereTimbraSyncService {
     }
     for (final e in await _repo.getPendingEvents()) {
       byId[e.id] = e;
+      if (e.eventType == 'uscita' && e.notes != cantiereReconciledOrphanMarker) {
+        final opener = await _repo.getOpenerOf(e);
+        if (opener != null) byId[opener.id] = opener;
+      }
     }
+    final latest = await _repo.getLatestPunch();
+    if (latest != null && latest.eventType == 'ingresso') byId[latest.id] = latest;
     // Resurrection guard — see class doc comment above.
-    return byId.values.where((e) => e.notes != cantiereReconciledOrphanMarker).toList()
+    final queue = byId.values.where((e) => e.notes != cantiereReconciledOrphanMarker).toList()
       ..sort((a, b) => a.eventTime.compareTo(b.eventTime));
+    final held = queue.indexWhere((e) => _heldStarts.contains(e.id));
+    return held == -1 ? queue : queue.sublist(0, held);
   }
 
   /// [events] (chronological) grouped by the business day the interval they belong to STARTED on,
@@ -354,11 +450,10 @@ class CantiereTimbraSyncService {
   /// The 'uscita' rows in [day] that no local opening event closes in front of.
   ///
   /// The normal case is a clock-in this phone recorded: the pair folds into one interval and the
-  /// batch carries it. An 'uscita' with nothing open before it means the technician clocked IN
-  /// through the online `start` route — which leaves no local row — and then clocked out with no
-  /// signal. The assembler can only pair events it has, so such a row used to be invisible to the
-  /// upload: it stayed pending forever while the server kept the shift open, and the hours were
-  /// lost at payroll. It is also why the row cannot simply be batched: the batch matches on a
+  /// batch carries it. An 'uscita' with nothing open before it closes a visit this device has no
+  /// row for (see the header) and was recorded with no signal. The assembler can only pair events
+  /// it has, so such a row used to be invisible to the upload: it stayed pending forever while the
+  /// server kept the shift open, and the hours were lost at payroll. It is also why the row cannot simply be batched: the batch matches on a
   /// clientId the server-created punch was never given, so it would open a second, empty shift.
   List<CantierePunche> _orphanCloses(List<CantierePunche> day) {
     final orphans = <CantierePunche>[];
@@ -475,4 +570,8 @@ class CantiereTimbraSyncService {
     if (status == null) return e.type != DioExceptionType.badResponse;
     return status >= 500 || status == 401 || status == 408 || status == 429;
   }
+
+  /// Whether [e] is the server saying no to the punch itself. Not a 426, which refuses the build.
+  static bool isRefusal(Object e) =>
+      _isPermanent(e) && (e as DioException).response?.statusCode != 426;
 }

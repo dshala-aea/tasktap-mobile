@@ -347,6 +347,8 @@ void main() {
             arrivalLatitude: 45.4,
             arrivalLongitude: 9.1,
             weatherConditions: 'sereno',
+            clientId: _id(14),
+            deviceUtc: DateTime.utc(2026, 8, 16, 7),
           ),
         ),
       );

@@ -28,6 +28,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/time/business_time.dart';
+import '../../presentation/providers/auth_providers.dart' show internalUserIdProvider;
 import '../api/dio_client.dart';
 
 // ── Mobile batch upsert DTOs (offline-first) ────────────────────────────────
@@ -169,8 +170,14 @@ class StartCantiereRequest {
     this.arrivalLongitude,
     this.weatherConditions,
     this.workLogType = 0, // 0 = Site (default)
+    this.clientId,
     this.deviceUtc,
   });
+
+  /// The id of the local 'ingresso' row. The server stores it on the visit, so a start whose reply
+  /// was lost is recognised when it is sent again (here or through the batch) instead of opening a
+  /// second visit, and the batch can later close this exact visit.
+  final String? clientId;
 
   /// This device's clock reading at the moment of sending. Becomes the session's start instant —
   /// the phone is the witness of when work began, the server is the recorder — and the gap from
@@ -207,6 +214,7 @@ class StartCantiereRequest {
     if (arrivalLongitude != null) 'arrivalLongitude': arrivalLongitude,
     if (weatherConditions != null) 'weatherConditions': weatherConditions,
     'workLogType': workLogType,
+    if (clientId != null) 'clientId': clientId,
     if (deviceUtc != null) 'deviceUtc': deviceUtc!.toUtc().toIso8601String(),
   };
 }
@@ -421,12 +429,37 @@ class BatchStartResponse {
   }
 }
 
+// ── Failure classification ────────────────────────────────────────────────────
+
+/// A network error the device cannot reach the server to answer — as opposed to one the server
+/// answered (a conflict, a lock), which must surface rather than fall back to a local queue.
+bool isOfflineFailure(DioException e) {
+  final status = e.response?.statusCode;
+  return status == null ||
+      e.type == DioExceptionType.connectionTimeout ||
+      e.type == DioExceptionType.receiveTimeout ||
+      e.type == DioExceptionType.connectionError;
+}
+
+/// The start route's "a visit is already open" answer. The controller refuses with a bare English
+/// sentence, and uses 400 for other things too.
+bool isAlreadyOnSiteRefusal(DioException e) {
+  final body = e.response?.data;
+  return e.response?.statusCode == 400 &&
+      body is String &&
+      body.contains('active cantiere work log');
+}
+
 // ── Client ────────────────────────────────────────────────────────────────────
 
 class CantiereWorklogApiClient {
-  CantiereWorklogApiClient(this._dio);
+  CantiereWorklogApiClient(this._dio, {Future<String?> Function()? currentUserId})
+    : _currentUserId = currentUserId;
 
   final Dio _dio;
+
+  /// The signed-in user's internal id, for [getActive]. Null when not known.
+  final Future<String?> Function()? _currentUserId;
 
   /// POST /api/cantiereworklog/start
   ///
@@ -484,14 +517,24 @@ class CantiereWorklogApiClient {
   ///
   /// The backend does not expose a dedicated /active endpoint, so we fetch
   /// a small page and filter client-side on [CantiereWorkLogDto.isActive].
+  ///
+  /// The user id is sent because someone who can approve hours is otherwise answered with
+  /// everybody's logs: a colleague's visit would pass for their own, and their own would drop off
+  /// the page.
   Future<List<CantiereWorkLogDto>> getActive() async {
+    final userId = await _currentUserId?.call();
     final response = await _dio.get<Map<String, dynamic>>(
       '/api/cantiereworklog',
       // `-createdAt`, not `createdAt desc`. The backend's sort grammar is a leading minus for
       // descending (WorkLogService.ResolveSort), and anything else is read as the whole column
       // name, misses the allowlist and 400s — which is exactly what this call did on every
       // dashboard load, so the cantiere clock never appeared.
-      queryParameters: {'pageSize': 20, 'page': 1, 'sort': '-createdAt'},
+      queryParameters: {
+        'pageSize': 20,
+        'page': 1,
+        'sort': '-createdAt',
+        if (userId != null) 'userId': userId,
+      },
     );
 
     final data = response.data;
@@ -564,5 +607,8 @@ class CantiereWorklogApiClient {
 
 /// Provides [CantiereWorklogApiClient]. Override in tests with a fake.
 final cantiereWorklogApiClientProvider = Provider<CantiereWorklogApiClient>((ref) {
-  return CantiereWorklogApiClient(ref.watch(dioProvider));
+  return CantiereWorklogApiClient(
+    ref.watch(dioProvider),
+    currentUserId: () => ref.read(internalUserIdProvider.future),
+  );
 });
