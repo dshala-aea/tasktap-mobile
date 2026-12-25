@@ -177,6 +177,40 @@ class CantiereMobileSessionResult {
       );
 }
 
+/// What the server answers to a close.
+class EndCantiereResult {
+  const EndCantiereResult({this.clockDisagreementSeconds, this.alreadyClosedAt});
+
+  /// See [CantiereMobileSessionResult.clockDisagreementSeconds].
+  final int? clockDisagreementSeconds;
+
+  /// The Rome time of day the visit had already been closed at, so that this request changed
+  /// nothing. Null when it closed the visit, and when an older backend does not say.
+  final Duration? alreadyClosedAt;
+
+  factory EndCantiereResult.fromJson(Object? json) => json is! Map<String, dynamic>
+      ? const EndCantiereResult()
+      : EndCantiereResult(
+          clockDisagreementSeconds: (json['clockDisagreementSeconds'] as num?)?.toInt(),
+          alreadyClosedAt: json['alreadyClosed'] == true ? _timeOfDay(json['endTime']) : null,
+        );
+
+  /// Read off the text, date or not: like [CantiereMobileSessionResult.endTime] it is a wall-clock
+  /// time, not an instant.
+  static Duration? _timeOfDay(Object? value) {
+    final match = value is String
+        ? RegExp(r'(?:^|T)(\d{2}):(\d{2})(?::(\d{2}))?').firstMatch(value)
+        : null;
+    return match == null
+        ? null
+        : Duration(
+            hours: int.parse(match[1]!),
+            minutes: int.parse(match[2]!),
+            seconds: int.parse(match[3] ?? '0'),
+          );
+  }
+}
+
 // ── DTOs ─────────────────────────────────────────────────────────────────────
 
 /// Mirrors StartCantiereWorkLogRequest (backend).
@@ -517,12 +551,12 @@ class CantiereWorklogApiClient {
   ///
   /// Closes the visit the request names. Throws [DioException] on error, a 404
   /// included: nothing was closed.
-  Future<int?> endCantiere([EndCantiereRequest? request]) async {
+  Future<EndCantiereResult> endCantiere([EndCantiereRequest? request]) async {
     final response = await _dio.post<dynamic>(
       '/api/cantiereworklog/end',
       data: request?.toJson() ?? {},
     );
-    return _clockDisagreementEcho(response.data);
+    return EndCantiereResult.fromJson(response.data);
   }
 
   /// The already-filtered disagreement an online punch answers with, or null.

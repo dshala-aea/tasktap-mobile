@@ -357,9 +357,9 @@ class _RecordingSiteApi extends Fake implements CantiereWorklogApiClient {
   Future<List<CantiereWorkLogDto>> getActive() async => [];
 
   @override
-  Future<int?> endCantiere([EndCantiereRequest? request]) async {
+  Future<EndCantiereResult> endCantiere([EndCantiereRequest? request]) async {
     ended++;
-    return null;
+    return const EndCantiereResult();
   }
 }
 

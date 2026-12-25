@@ -70,7 +70,7 @@ class _FakeApiClient extends CantiereWorklogApiClient {
   }
 
   @override
-  Future<int?> endCantiere([EndCantiereRequest? request]) async {
+  Future<EndCantiereResult> endCantiere([EndCantiereRequest? request]) async {
     if (endShouldThrow) {
       throw DioException(
         requestOptions: RequestOptions(path: '/api/cantiereworklog/end'),
@@ -86,7 +86,7 @@ class _FakeApiClient extends CantiereWorklogApiClient {
       );
     }
     endRequests.add(request);
-    return null;
+    return const EndCantiereResult();
   }
 
   @override

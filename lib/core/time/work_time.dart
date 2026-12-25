@@ -32,6 +32,9 @@ String formatTimeSpan(Duration d) {
   return days == 0 ? hms : '$days.$hms';
 }
 
+/// A time of day as "HH:mm", seconds dropped.
+String formatTimeOfDay(Duration d) => formatTimeSpan(d).substring(0, 5);
+
 /// Combines a civil [workDate] (read by its y/m/d fields, so a local- or
 /// UTC-flagged date gives the same result) with [timeOfDay].
 ///

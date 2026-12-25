@@ -120,6 +120,9 @@ class _FakeRepo implements ICantiereSessionRepository {
   }
 
   @override
+  Future<void> markOverruled(String id, String serverEnd) async => markSynced([id]);
+
+  @override
   Future<void> markSyncError(String id, String? message) async {
     syncErrors[id] = message;
     final i = events.indexWhere((e) => e.id == id);
@@ -205,12 +208,12 @@ class _FakeApiClient extends CantiereWorklogApiClient {
   int? clockDisagreementSeconds;
 
   @override
-  Future<int?> endCantiere([EndCantiereRequest? request]) async {
+  Future<EndCantiereResult> endCantiere([EndCantiereRequest? request]) async {
     if (endErrorToThrow != null) throw endErrorToThrow!;
     await endGate?.future;
     ops.add('end');
     endedCalls.add(request ?? const EndCantiereRequest());
-    return null;
+    return const EndCantiereResult();
   }
 
   @override

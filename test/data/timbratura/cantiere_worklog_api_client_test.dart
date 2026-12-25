@@ -180,9 +180,33 @@ void main() {
         }, '/api/cantiereworklog/end'),
       );
 
-      final seconds = await client.endCantiere();
+      final result = await client.endCantiere();
 
-      expect(seconds, -1800);
+      expect(result.clockDisagreementSeconds, -1800);
+      expect(result.alreadyClosedAt, isNull);
+    });
+
+    test('says when the visit had already been closed, by its time of day', () {
+      EndCantiereResult answer(Map<String, dynamic> json) => EndCantiereResult.fromJson(json);
+      for (final end in [
+        '2026-11-10T12:00:30Z',
+        '2026-11-10T12:00:30',
+        '2026-11-10T12:00:30.1234567+01:00',
+        '12:00:30',
+      ]) {
+        expect(
+          answer({'alreadyClosed': true, 'endTime': end}).alreadyClosedAt,
+          const Duration(hours: 12, seconds: 30),
+          reason: end,
+        );
+      }
+      expect(answer({'endTime': '2026-11-10T12:00:30'}).alreadyClosedAt, isNull);
+      expect(
+        answer({'alreadyClosed': false, 'endTime': '2026-11-10T12:00:30'}).alreadyClosedAt,
+        isNull,
+      );
+      expect(answer({'alreadyClosed': true}).alreadyClosedAt, isNull);
+      expect(EndCantiereResult.fromJson(null).alreadyClosedAt, isNull);
     });
   });
 

@@ -177,9 +177,9 @@ class _FakeApiClient extends CantiereWorklogApiClient {
   // (see the 'active session' group's own navigation test below), so there's no throw branch here
   // to exercise from this file.
   @override
-  Future<int?> endCantiere([EndCantiereRequest? request]) async {
+  Future<EndCantiereResult> endCantiere([EndCantiereRequest? request]) async {
     endCalled = true;
-    return null;
+    return const EndCantiereResult();
   }
 
   @override

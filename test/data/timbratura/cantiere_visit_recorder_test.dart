@@ -13,12 +13,14 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasktap_mobile/core/time/business_time.dart';
 import 'package:tasktap_mobile/core/time/work_time.dart' show formatTimeSpan;
+import 'package:tasktap_mobile/data/auth/unsent_work_counter.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_session_repository.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_timbra_sync_service.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_visit_recorder.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_work_log_reconciler.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_worklog_api_client.dart';
+import 'package:tasktap_mobile/data/timbratura/site_stop_notice.dart';
 
 class _Row {
   _Row(this.clientId, this.cantiereId, this.start, [this.end, this.description]);
@@ -66,6 +68,9 @@ class _Server extends CantiereWorklogApiClient {
 
   /// What the next `end` answers instead of closing anything.
   (int, Object?)? endAnswer;
+
+  /// Whether `end` tells that the visit was closed before, and when. An older server does not.
+  bool saysAlreadyClosed = true;
 
   final List<CantiereMobileSessionDto> sent = [];
 
@@ -141,7 +146,7 @@ class _Server extends CantiereWorklogApiClient {
   (DateTime, Duration) _label(DateTime t) => BusinessTime.fallback().legacyLabelOf(t);
 
   @override
-  Future<int?> endCantiere([EndCantiereRequest? request]) async {
+  Future<EndCantiereResult> endCantiere([EndCantiereRequest? request]) async {
     _reach();
     ops.add('end');
     if (endAnswer case (final status, final body)) {
@@ -150,13 +155,17 @@ class _Server extends CantiereWorklogApiClient {
     final id = request?.workLogId;
     final row = id == null ? open : rows.where((r) => r.id == id).firstOrNull;
     if (row == null) throw _fail(DioExceptionType.badResponse, 404);
-    if (row.end != null) return null;
+    if (row.end case final end?) {
+      return saysAlreadyClosed
+          ? EndCantiereResult(alreadyClosedAt: _label(end).$2)
+          : const EndCantiereResult();
+    }
     row.end = (request?.deviceUtc ?? clock()).toUtc();
     row.description = request?.description ?? row.description;
     _reply();
     // Measured from the receipt, so a close that waited looks like a wrong clock.
     final gap = row.end!.difference(clock()).inSeconds;
-    return gap.abs() > 600 ? gap : null;
+    return EndCantiereResult(clockDisagreementSeconds: gap.abs() > 600 ? gap : null);
   }
 
   @override
@@ -760,7 +769,7 @@ void main() {
     });
 
     test('already closed when tapped: said, not reported as recorded', () async {
-      theirs.end = now;
+      theirs.end = now.subtract(const Duration(minutes: 5));
       expect((await stop(visit: theirs)).delivery, SiteVisitDelivery.closedElsewhere);
       expect(await pending(), isEmpty);
     });
@@ -1046,6 +1055,127 @@ void main() {
       server.rows.add(_Row('other', 'site-b', closed));
       await CantiereWorkLogReconciler(repo: repo, apiClient: server).reconcile();
       expect(await repo.getLatestPunch(), isNull);
+    });
+  });
+
+  group('the notice that a stop was not used', () {
+    final tapped = DateTime.utc(2026, 11, 10, 16);
+    final closed = DateTime.utc(2026, 11, 10, 11);
+    late _Row theirs;
+
+    setUp(() {
+      theirs = _Row(null, 'site-b', DateTime.utc(2026, 11, 10, 6));
+      server.rows.add(theirs);
+    });
+
+    /// Read through a new object, as after a restart.
+    Future<List<SiteStopNotice>> notices() =>
+        SiteStopNotices(db, repo, BusinessTime.fallback()).watch().first;
+
+    Future<void> addSite(String id) => db
+        .into(db.cantieri)
+        .insert(
+          CantieriCompanion.insert(id: id, tenantId: 't', createdAt: tapped, name: 'Via Roma'),
+        );
+
+    /// Stops [visit] with no signal; it is sent an hour later.
+    Future<void> stopOffline(_Row visit) async {
+      server.offline = true;
+      now = tapped;
+      await stop(visit: visit);
+      await pumpEventQueue();
+      server.offline = false;
+      now = tapped.add(const Duration(hours: 1));
+    }
+
+    test('is kept when a queued stop finds the visit closed, and blocks nothing', () async {
+      await addSite('site-b');
+      await stopOffline(theirs);
+      theirs.end = closed;
+      await sync.syncNow();
+
+      expect(await pending(), isEmpty);
+      expect(await sync.hasUnsent(), isFalse);
+      final unsent = UnsentWorkCounter(db: db, countVoiceRecordings: () async => 0);
+      expect((await unsent.count()).total, 0);
+      final notice = (await notices()).single;
+      expect(notice.site, 'Via Roma');
+      expect(notice.day, DateTime.utc(2026, 11, 10));
+      expect((notice.tappedAt, notice.serverEnd), ('17:00', '12:00'));
+      expect((await start('v1')).delivery, SiteVisitDelivery.sent);
+      expect(await notices(), hasLength(1));
+
+      await SiteStopNotices(db, repo, BusinessTime.fallback()).dismiss(notice.id);
+      expect(await notices(), isEmpty);
+      await sync.syncNow(manual: true);
+      expect(await notices(), isEmpty);
+    });
+
+    test('also when the visit was closed between the question and the stop', () async {
+      server.afterQuestion = () => theirs.end = closed;
+      now = tapped;
+      final outcome = await stop(visit: theirs);
+      expect(outcome.delivery, SiteVisitDelivery.closedElsewhere);
+      expect(outcome.closedAt, '12:00');
+      expect((await notices()).single.serverEnd, '12:00');
+      expect((await notices()).single.site, isNull, reason: 'this phone does not have the site');
+    });
+
+    test('is not raised by the same stop sent twice', () async {
+      server.loseNextReply = true;
+      now = tapped;
+      await stop(visit: theirs);
+      expect(theirs.end, tapped);
+      now = tapped.add(const Duration(hours: 1));
+      expect((await stop(visit: theirs)).delivery, SiteVisitDelivery.sent);
+      expect(await pending(), isEmpty);
+      expect(await notices(), isEmpty);
+    });
+
+    test('is not raised within the same minute, nor when the server does not say', () async {
+      await stopOffline(theirs);
+      theirs.end = tapped.add(const Duration(seconds: 40));
+      await sync.syncNow();
+      expect(await pending(), isEmpty);
+      expect(await notices(), isEmpty);
+
+      final older = _Row(null, 'site-c', DateTime.utc(2026, 11, 10, 6), closed);
+      server
+        ..saysAlreadyClosed = false
+        ..rows.add(older);
+      now = tapped;
+      expect((await stop(visit: older)).delivery, SiteVisitDelivery.closedElsewhere);
+      expect(await notices(), isEmpty);
+    });
+
+    test('is kept for a visit of this phone, on the site it was opened on', () async {
+      await addSite('site-a');
+      server.rows.clear();
+      await start('v1');
+      server.offline = true;
+      now = tapped;
+      await stop();
+      await pumpEventQueue();
+      server
+        ..offline = false
+        ..rows.single.end = closed;
+      now = tapped.add(const Duration(hours: 1));
+      await sync.syncNow();
+      expect(await pending(), isEmpty);
+      final notice = (await notices()).single;
+      expect((notice.tappedAt, notice.serverEnd), ('17:00', '12:00'));
+      expect(notice.site, 'Via Roma');
+    });
+
+    test('is not raised when the time was used for the visit opened since', () async {
+      server.rows.clear();
+      await start('v1');
+      server.rows.single.end = closed;
+      server.rows.add(_Row(null, 'site-b', closed));
+      now = tapped;
+      expect((await stop()).delivery, SiteVisitDelivery.sent);
+      expect(server.rows.last.end, tapped);
+      expect(await notices(), isEmpty);
     });
   });
 

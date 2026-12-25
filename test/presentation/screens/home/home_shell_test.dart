@@ -342,4 +342,94 @@ void main() {
     unawaited(counts.close());
     await db.close();
   });
+
+  testWidgets('stops that were not used are told on every tab, one by one, until dismissed', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 30);
+    addTearDown(tester.view.reset);
+    final db = AppDatabase(NativeDatabase.memory());
+    for (final (id, hour) in [('one', 16), ('two', 17)]) {
+      await db
+          .into(db.cantierePunches)
+          .insert(
+            CantierePunchesCompanion.insert(
+              id: id,
+              eventTime: DateTime.utc(2026, 11, 10, hour),
+              eventType: 'uscita_visita',
+              cantiereId: const Value('c1'),
+              isPendingSync: const Value(false),
+              overruledEnd: const Value('12:00'),
+            ),
+          );
+    }
+    await db
+        .into(db.cantieri)
+        .insert(
+          CantieriCompanion.insert(
+            id: 'c1',
+            tenantId: 't',
+            createdAt: DateTime.utc(2026),
+            name: 'Via Roma',
+          ),
+        );
+    final dio = MockDio();
+    when(() => dio.get<Map<String, dynamic>>(any())).thenAnswer(
+      (_) async => Response(requestOptions: RequestOptions(path: '/api/Auth/me'), statusCode: 401),
+    );
+    final router = _buildTestRouter();
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          dioProvider.overrideWithValue(dio),
+          domainLexiconAsyncProvider.overrideWith((ref) async => const <String, DomainTerm>{}),
+          connectivityProvider.overrideWith(() => _FakeConnectivity(true)),
+          cantiereTimbraSyncServiceProvider.overrideWithValue(_CountingSiteSync()),
+        ],
+        child: MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('it'),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    String says(String time) =>
+        'La visita era già chiusa alle 12:00: l\'orario $time non è stato registrato. '
+        'Chiedi in ufficio.';
+    expect(find.text('Via Roma · 10/11'), findsOneWidget);
+    expect(find.text(says('17:00')), findsOneWidget);
+    expect(find.text('C\'è un altro avviso.'), findsOneWidget);
+    // Not unsent work, and the status bar's space is taken once.
+    expect(find.byKey(const Key('offlineSyncBannerContainer')), findsNothing);
+    final banner = tester.getRect(find.byKey(const Key('siteStopNoticeBanner')));
+    expect(banner.top, 0);
+    expect(tester.getTopLeft(find.text('Via Roma · 10/11')).dy, greaterThanOrEqualTo(30));
+    expect(tester.getTopLeft(find.text('A')).dy, banner.bottom);
+
+    router.go('/b');
+    await tester.pumpAndSettle();
+    expect(find.text(says('17:00')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('siteStopNoticeDismiss')));
+    await tester.pumpAndSettle();
+    expect(find.text(says('18:00')), findsOneWidget);
+    expect(find.text('C\'è un altro avviso.'), findsNothing);
+    await tester.tap(find.byKey(const Key('siteStopNoticeDismiss')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('siteStopNoticeBanner')), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(Duration.zero);
+    }
+    await db.close();
+  });
 }

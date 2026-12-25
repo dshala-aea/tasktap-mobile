@@ -113,6 +113,9 @@ class _FakeRepo implements ICantiereSessionRepository {
   Future<void> markSynced(List<String> ids) async {}
 
   @override
+  Future<void> markOverruled(String id, String serverEnd) async => markSynced([id]);
+
+  @override
   Future<void> markSyncError(String id, String? message) async {}
 
   @override

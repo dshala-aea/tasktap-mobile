@@ -50,6 +50,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/time/business_time.dart';
 import '../../core/time/business_time_providers.dart' show businessTimeProvider;
+import '../../core/time/work_time.dart' show formatTimeOfDay;
 import '../../core/update/update_required_state.dart';
 import '../../core/utils/error_message.dart';
 import '../../presentation/providers/clock_disagreement_provider.dart'
@@ -236,17 +237,21 @@ class CantiereTimbraSyncService {
 
   /// [serverEnd] as "HH:mm" when it is not [end], the one that was sent; null when it is. Time of
   /// day only: the server's end carries the day the visit began.
-  String? _otherEnd(DateTime end, DateTime? serverEnd) {
+  String? _otherEnd(DateTime end, Duration? serverEnd) {
     if (serverEnd == null) return null;
     final ours = _businessTime.legacyLabelOf(end).$2;
-    final theirs = Duration(
-      hours: serverEnd.hour,
-      minutes: serverEnd.minute,
-      seconds: serverEnd.second,
-    );
-    if ((ours - theirs).abs() <= const Duration(seconds: 1)) return null;
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(serverEnd.hour)}:${two(serverEnd.minute)}';
+    if ((ours - serverEnd).abs() <= const Duration(seconds: 1)) return null;
+    return formatTimeOfDay(serverEnd);
+  }
+
+  /// Takes [close] out of the queue. When the server has [serverEnd] instead of its time, the
+  /// technician is told, for as long as it takes: the row keeps it (see site_stop_notice.dart).
+  Future<void> _delivered(CantierePunche close, {String? serverEnd}) {
+    // Within the same minute there is nothing to tell.
+    final told = formatTimeOfDay(_businessTime.legacyLabelOf(close.eventTime).$2);
+    return serverEnd == null || serverEnd == told
+        ? _repo.markSynced([close.id])
+        : _repo.markOverruled(close.id, serverEnd);
   }
 
   /// Not null when the visit that clock-out [id] was meant to end had already been closed. `at` is
@@ -645,7 +650,10 @@ class CantiereTimbraSyncService {
       final close = day
           .where((e) => e.eventType == 'uscita' && e.isPendingSync && e.eventTime == end)
           .firstOrNull;
-      final other = _otherEnd(end, serverEnd);
+      final other = _otherEnd(
+        end,
+        Duration(hours: serverEnd.hour, minutes: serverEnd.minute, seconds: serverEnd.second),
+      );
       if (close != null && other != null) overruled[close] = other;
     }
     return overruled;
@@ -659,6 +667,7 @@ class CantiereTimbraSyncService {
   /// Until this is settled the row stays pending: the next run sends the visit again, gets the same
   /// answer and comes back here.
   Future<_Push> _settleOverruled(CantierePunche close, String serverEnd) async {
+    final String? kept;
     try {
       var name = close.workLogId;
       if (name == null) {
@@ -670,10 +679,12 @@ class CantiereTimbraSyncService {
         }
       }
       if (name == null) {
-        _closedElsewhere[close.id] = serverEnd;
+        kept = serverEnd;
       } else {
-        await _apiClient.endCantiere(_endRequestFor(close, name));
+        final result = await _apiClient.endCantiere(_endRequestFor(close, name));
+        kept = _otherEnd(close.eventTime, result.alreadyClosedAt);
       }
+      if (kept != null) _closedElsewhere[close.id] = kept;
     } catch (e) {
       if (_updateLatch.trip(e)) return _Push.stop;
       if (_isPermanent(e)) {
@@ -683,7 +694,7 @@ class CantiereTimbraSyncService {
       _backOff(e, 'a clock-out of a visit closed elsewhere held');
       return _Push.stop;
     }
-    await _repo.markSynced([close.id]);
+    await _delivered(close, serverEnd: kept);
     return _Push.ok;
   }
 
@@ -752,6 +763,7 @@ class CantiereTimbraSyncService {
   Future<_Push> _pushStop(CantierePunche close) async {
     var name = close.workLogId;
     var asked = name != null;
+    String? serverEnd;
     try {
       final bool wasOpen;
       if (name == null) {
@@ -766,15 +778,22 @@ class CantiereTimbraSyncService {
       } else {
         wasOpen = await _seemsOpen(name);
       }
+      Duration? closedAt;
       if (name != null) {
-        final seconds = await _apiClient.endCantiere(_endRequestFor(close, name));
+        final result = await _apiClient.endCantiere(_endRequestFor(close, name));
+        closedAt = result.alreadyClosedAt;
+        final seconds = result.clockDisagreementSeconds;
         // For a close that waited, this is how long, not how wrong the phone's clock is.
         final waited = _clock().difference(close.eventTime);
         if (seconds != null && waited < const Duration(minutes: 2)) {
           _onClockDisagreement?.call(seconds);
         }
       }
-      if (!wasOpen) _closedElsewhere[close.id] = null;
+      serverEnd = _otherEnd(close.eventTime, closedAt);
+      // Closed at this very time means by this very stop, whose reply was lost.
+      if (serverEnd != null || (closedAt == null && !wasOpen)) {
+        _closedElsewhere[close.id] = serverEnd;
+      }
     } catch (e) {
       if (_updateLatch.trip(e)) {
         return _Push.stop; // the close stays queued and unmarked (see the batch catch above)
@@ -797,7 +816,7 @@ class CantiereTimbraSyncService {
     _faults.remove(close.id);
     _batchFailures = 0;
     _batchRetryAt = null;
-    await _repo.markSynced([close.id]);
+    await _delivered(close, serverEnd: serverEnd);
     return _Push.ok;
   }
 
