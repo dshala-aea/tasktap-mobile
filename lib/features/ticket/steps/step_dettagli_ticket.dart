@@ -240,7 +240,7 @@ class _StepDettagliTicketState extends ConsumerState<StepDettagliTicket> {
             hint: 'Cerca asset…',
             emptyCacheHint: customerId == null
                 ? 'Seleziona prima un cliente.'
-                : 'Nessun asset in cache. Cerca per nome.',
+                : 'Nessun asset salvato sul telefono. Cerca per nome.',
             enabled: customerId != null,
             onSelected: (option) {
               // A pick released by editing the text (null) is not a product to add.
@@ -586,7 +586,7 @@ class _AgentPickerSheetState extends State<_AgentPickerSheet> {
   String? get _emptyHint {
     if (_merged.isNotEmpty) return null;
     return _queryCtrl.text.trim().isEmpty
-        ? 'Nessun riferimento in cache. Cerca per nome.'
+        ? 'Nessun riferimento salvato sul telefono. Cerca per nome.'
         : 'Nessun riferimento trovato.';
   }
 

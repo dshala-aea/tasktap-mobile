@@ -57,6 +57,10 @@ class _NewTicketFormScreenState extends ConsumerState<NewTicketFormScreen> {
   NewTicketFormState _formState = const NewTicketFormState();
   bool _isSubmitting = false;
 
+  /// Whether leaving would lose something: set by the technician's own edits only, never by the
+  /// default status or the repair seeding.
+  bool _touched = false;
+
   late final ProviderSubscription<AsyncValue<List<TicketStatuse>>> _statusListener;
 
   int get _stepIndex => _FormStep.values.indexOf(_step);
@@ -145,7 +149,22 @@ class _NewTicketFormScreenState extends ConsumerState<NewTicketFormScreen> {
   }
 
   void _onFormChanged(NewTicketFormState newState) {
-    setState(() => _formState = newState);
+    setState(() {
+      _formState = newState;
+      _touched = true;
+    });
+  }
+
+  /// Back goes one step; on the first step it leaves, asking first if something was entered. Ignored
+  /// while submitting, so a dialog can never swallow the success `pop`.
+  Future<void> _onPop(bool didPop, Object? result) async {
+    if (didPop || _isSubmitting) return;
+    if (!_isFirst) {
+      _goBack();
+      return;
+    }
+    final leave = await confirmDiscardDialog(context);
+    if (leave && mounted) Navigator.of(context).pop();
   }
 
   /// The ticket is ALWAYS persisted to the local outbox first (see
@@ -236,7 +255,11 @@ class _NewTicketFormScreenState extends ConsumerState<NewTicketFormScreen> {
       } else {
         // Every send carries the row's own `clientId`, so a resend from here cannot create a second
         // ticket — the copy is about the failure itself, not about a risk of duplicating.
-        setState(() => _isSubmitting = false);
+        // The correction is on the row already: leaving now loses nothing.
+        setState(() {
+          _isSubmitting = false;
+          _touched = false;
+        });
         showAppToast(
           context,
           message:
@@ -286,7 +309,10 @@ class _NewTicketFormScreenState extends ConsumerState<NewTicketFormScreen> {
     } else {
       // Failed while online: the request may have already reached the
       // server, so we do NOT retry automatically. Data is safe locally.
-      setState(() => _isSubmitting = false);
+      setState(() {
+        _isSubmitting = false;
+        _touched = false;
+      });
       showAppToast(
         context,
         message:
@@ -301,7 +327,10 @@ class _NewTicketFormScreenState extends ConsumerState<NewTicketFormScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Scaffold(
+    return PopScope(
+      canPop: _isFirst && !_touched && !_isSubmitting,
+      onPopInvokedWithResult: _onPop,
+      child: Scaffold(
       backgroundColor: context.colors.bg2,
       body: Column(
         children: [
@@ -350,6 +379,7 @@ class _NewTicketFormScreenState extends ConsumerState<NewTicketFormScreen> {
             canProceed: _canProceed,
           ),
         ],
+      ),
       ),
     );
   }
