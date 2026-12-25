@@ -18,13 +18,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
-import 'package:tasktap_mobile/core/widgets/app_checkbox.dart';
 import 'package:tasktap_mobile/data/api/dio_client.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/reports/draft_report_repository.dart';
 import 'package:tasktap_mobile/data/reports/ticket_controls_cache_repository.dart';
 import 'package:tasktap_mobile/data/sync/connectivity_provider.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart';
+import 'package:tasktap_mobile/core/widgets/widgets.dart';
 import 'package:tasktap_mobile/features/rapportino/steps/step_materiali_fold.dart';
 import 'package:tasktap_mobile/features/ticket/ticket_detail_api_client.dart';
 import 'package:tasktap_mobile/presentation/providers/report_editor_providers.dart';
@@ -112,6 +112,144 @@ void main() {
 
   setUp(() => db = AppDatabase(NativeDatabase.memory()));
   tearDown(() async => db.close());
+
+  group('Controlli checklist — number and Sì/No answers', () {
+    Future<ProviderContainer> pumpOne(WidgetTester tester, String type) async {
+      final dio = MockDio();
+      when(() => dio.get<Map<String, dynamic>>('/api/tickets/$_ticketId/controls')).thenAnswer(
+        (_) async => _okResponse({
+          'groups': [
+            {
+              'id': 'grp-1',
+              'name': 'Sezione A',
+              'sortOrder': 0,
+              'subgroups': <dynamic>[],
+              'controls': [
+                {
+                  'id': 'tc-1',
+                  'templateControlId': 'tpl-1',
+                  'label': 'Pressione',
+                  'type': type,
+                  'isRequired': true,
+                  'sortOrder': 0,
+                  'status': 'Pending',
+                },
+              ],
+            },
+          ],
+          'assetProgress': <dynamic>[],
+        }, '/api/tickets/$_ticketId/controls'),
+      );
+      final container = _buildContainer(db: db, dio: dio);
+      await tester.pumpWidget(_buildControlliStep(container));
+      await tester.pumpAndSettle();
+      return container;
+    }
+
+    Future<void> close(WidgetTester tester, ProviderContainer container) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pumpAndSettle();
+    }
+
+    List<ControlloRow> rows(ProviderContainer c) =>
+        c.read(reportEditorProvider(_reportId)).controlloRows;
+
+    testWidgets('an Italian decimal comma is read as a number', (tester) async {
+      final container = await pumpOne(tester, 'Number');
+      await tester.enterText(find.byType(TextField), '2,5');
+      await tester.pumpAndSettle();
+
+      expect(rows(container).single.numberValue, 2.5);
+      await close(tester, container);
+    });
+
+    testWidgets('an unanswered Sì/No shows two buttons and No records false in one tap', (
+      tester,
+    ) async {
+      final container = await pumpOne(tester, 'TrueFalse');
+      expect(find.byType(AppToggle), findsNothing);
+      expect(find.text('Sì'), findsOneWidget);
+      expect(rows(container), isEmpty);
+
+      await tester.tap(find.text('No'));
+      await tester.pumpAndSettle();
+
+      expect(rows(container).single.boolValue, isFalse);
+      await close(tester, container);
+    });
+  });
+
+  group("Controlli checklist — a previous visit's answer", () {
+    testWidgets('one tap on the highlighted No records it', (tester) async {
+      final dio = MockDio();
+      when(() => dio.get<Map<String, dynamic>>('/api/tickets/$_ticketId/controls')).thenAnswer(
+        (_) async => _okResponse({
+          'groups': [
+            {
+              'id': 'grp-1',
+              'name': 'Sezione A',
+              'sortOrder': 0,
+              'subgroups': <dynamic>[],
+              'controls': [
+                {
+                  'id': 'tc-1',
+                  'templateControlId': 'tpl-1',
+                  'label': 'Pressione',
+                  'type': 'TrueFalse',
+                  'isRequired': true,
+                  'sortOrder': 0,
+                  'status': 'Completed',
+                  'boolValue': false,
+                },
+              ],
+            },
+          ],
+          'assetProgress': <dynamic>[],
+        }, '/api/tickets/$_ticketId/controls'),
+      );
+      final container = _buildContainer(db: db, dio: dio);
+      await tester.pumpWidget(_buildControlliStep(container));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('No'));
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(reportEditorProvider(_reportId)).controlloRows.single.boolValue,
+        isFalse,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pumpAndSettle();
+    });
+  });
+
+  group('controlliCompletionFor', () {
+    bool done(ControlloRow row) =>
+        controlliCompletionFor(requiredControlIds: ['tc-1'], recordedRows: [row]);
+
+    test('a note or an empty row is not an answer', () {
+      expect(done(const ControlloRow(id: 'r', reportId: _reportId, controlId: 'tc-1')), isFalse);
+      expect(
+        done(const ControlloRow(id: 'r', reportId: _reportId, controlId: 'tc-1', note: 'vista')),
+        isFalse,
+      );
+    });
+
+    test('No and zero are answers', () {
+      expect(
+        done(
+          const ControlloRow(id: 'r', reportId: _reportId, controlId: 'tc-1', boolValue: false),
+        ),
+        isTrue,
+      );
+      expect(
+        done(const ControlloRow(id: 'r', reportId: _reportId, controlId: 'tc-1', numberValue: 0)),
+        isTrue,
+      );
+    });
+  });
 
   group('Controlli checklist — data', () {
     testWidgets('renders the real checklist items with type-driven inputs', (tester) async {

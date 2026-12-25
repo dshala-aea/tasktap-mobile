@@ -235,9 +235,19 @@ class StrumentiSelectionNotifier extends StateNotifier<StrumentiSelectionState> 
     await _reload();
   }
 
-  Future<void> remove(String strumentoId) async {
+  /// Deselects an instrument and returns the undo, which restores its acknowledgement and notes.
+  Future<Future<void> Function()> remove(String strumentoId) async {
+    final saved = (await _repo.getLocalStrumenti(
+      reportId,
+    )).where((r) => r.strumentoId == strumentoId).toList();
     await _repo.deleteLocalStrumento(reportId, strumentoId);
     await _reload();
+    return () async {
+      for (final r in saved) {
+        await _repo.upsertLocalStrumento(r.toCompanion(false));
+      }
+      await _reload();
+    };
   }
 
   /// Only meaningful for an expired instrument; a valid one is ignored (the flag would be a 422).
