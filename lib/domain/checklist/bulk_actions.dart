@@ -118,8 +118,10 @@ BulkPlan planBulk({
         continue;
       }
       final previous = existing[control.id];
-      final base = previous ?? control.stored;
-      var nextNote = base.hasNote ? base.note!.trim() : null;
+      // Values come only from this report; the previous visit lends its note, never its answer.
+      final base = previous ?? const ChecklistAnswer();
+      final noteSource = previous ?? control.stored;
+      var nextNote = noteSource.hasNote ? noteSource.note!.trim() : null;
       if (note != null) {
         final combined = nextNote == null ? note : '$nextNote\n$note';
         if (combined.length > kBulkNoteMax) {
@@ -133,9 +135,8 @@ BulkPlan planBulk({
       // A control whose wire type this build does not recognise could hold its answer in ANY
       // column (ChecklistAnswer.answers(unknown) accepts them all), and a boolean bulk never
       // reaches this point for one (see the isBooleanControl guard above). So an unknown-type row
-      // keeps every column it had and only gains the note: narrowing it to the string column would
-      // silently destroy a stored number/date/boolean answer, the exact opposite of this module's
-      // "append, never overwrite" rule.
+      // keeps every column this report already had and only gains the note: narrowing it to the
+      // string column would drop a number/date/boolean answer, against "append, never overwrite".
       final unknown = control.type == ControlType.unknown;
       changes.add(
         BulkChange(

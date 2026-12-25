@@ -79,7 +79,7 @@ void main() {
       existing: {'b1': const ChecklistAnswer(note: 'locale')},
     );
     expect(plan.changes.map((c) => c.next.note).toList(), ['visita 1\nok', 'locale\nok']);
-    expect(plan.changes.first.next.boolValue, true, reason: 'the stored answer is kept');
+    expect(plan.changes.first.next.boolValue, isNull, reason: 'last visit answer is not recorded today');
   });
 
   test('a note that would pass 2000 characters skips that pair and reports it', () {
@@ -105,7 +105,7 @@ void main() {
     expect(plan.changes.single.next.note!.length, 2000);
   });
 
-  test('a note append on an unknown-type control keeps a stored answer in any column', () {
+  test('a note-only bulk does not copy the previous visit answer, on any control type', () {
     // A wire type this build does not recognise can hold its answer in numberValue/dateValue/
     // boolValue; appending a note must add the note and leave the answer alone.
     final t = tree([
@@ -120,7 +120,16 @@ void main() {
     );
     final next = plan.changes.single.next;
     expect(next.note, 'nota');
-    expect(next.numberValue, 7, reason: 'the stored answer is not destroyed by a note-only bulk');
+    expect(next.numberValue, isNull, reason: 'a note must not record the previous visit value as today\'s');
+  });
+
+  test('a note-only bulk keeps a local answer on an unknown-type control', () {
+    final plan = planBulk(
+      request: const BulkRequest(assetIds: {'a'}, lineageIds: {'u'}, appendNote: 'n'),
+      tree: tree([asset('a', [ctl('a1', 'a', 'u', type: ControlType.unknown)])]),
+      existing: {'a1': const ChecklistAnswer(numberValue: 7)},
+    );
+    expect(plan.changes.single.next.numberValue, 7);
   });
 
   test('a request that does nothing is rejected', () {
