@@ -301,7 +301,7 @@ void main() {
 
     await tapAndSettle(tester, find.text('Fotocamera'));
     expect(find.text('photo.jpg'), findsOneWidget);
-    expect(find.textContaining('image/jpeg'), findsOneWidget);
+    expect(find.textContaining('· JPEG'), findsOneWidget);
 
     await chooseMagazzino(tester);
     await tapAndSettle(tester, find.text('Carica DDT'));
@@ -314,6 +314,24 @@ void main() {
     final savedBytes = File(files.single.localPath).readAsBytesSync();
     expect(savedBytes.sublist(0, 3), [0xFF, 0xD8, 0xFF]);
     expect(files.single.contentType, 'image/jpeg');
+    await closeToasts(tester);
+  });
+
+  testWidgets('back with photographed pages asks before deleting them', (tester) async {
+    picker.camera = [writeShot('p1.jpg')];
+    await openScreen(tester, online: false);
+    await tapAndSettle(tester, find.text('Fotocamera'));
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Vuoi uscire senza salvare?'), findsOneWidget);
+    await tapAndSettle(tester, find.text('Annulla'));
+    expect(find.text('Pagina 1'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tapAndSettle(tester, find.text('Esci'));
+    expect(find.text('apri'), findsOneWidget);
     await closeToasts(tester);
   });
 

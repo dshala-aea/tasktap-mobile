@@ -1,6 +1,5 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -8,6 +7,7 @@ import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_rack.dart';
+import '../../core/utils/decimal_input.dart';
 import '../../l10n/app_localizations.dart';
 import '../../core/utils/error_message.dart';
 import '../../core/utils/offline_guard.dart';
@@ -23,6 +23,12 @@ import 'magazzino_providers.dart';
 
 import 'package:tasktap_mobile/core/theme/app_palette.dart';
 import 'package:tasktap_mobile/core/theme/app_spacing.dart';
+
+const _qtyErrorText = 'Inserisci una quantità maggiore di zero, es. 1,5';
+
+/// A quantity as it is stored, with the Italian comma: rounding it here would show (and, in the
+/// threshold field, save) a different number.
+String _formatQty(double q) => NumberFormat('0.###', 'it').format(q);
 
 /// Magazzino: the catalogue, current stock, and recent movements.
 ///
@@ -386,7 +392,8 @@ class _MagazzinoBody extends ConsumerWidget {
               ref.watch(giacenzeMirrorSyncedAtProvider).maybeWhen(
                     data: (at) => at == null
                         ? 'Offline · nessuna giacenza sincronizzata'
-                        : 'Offline · aggiornato alle ${DateFormat.Hm().format(at.toLocal())}',
+                        : 'Offline · aggiornato il ${DateFormat('dd/MM').format(at.toLocal())} '
+                              'alle ${DateFormat.Hm().format(at.toLocal())}',
                     orElse: () => 'Offline · ultimo dato sincronizzato',
                   ),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -545,9 +552,7 @@ class _GiacenzaRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final qty = giacenza.quantita;
-    final qtyLabel = qty == qty.truncateToDouble()
-        ? qty.toStringAsFixed(0)
-        : qty.toStringAsFixed(1);
+    final qtyLabel = _formatQty(qty);
     final unit = giacenza.unitOfMeasure;
 
     return ListRow(
@@ -565,7 +570,7 @@ class _GiacenzaRow extends ConsumerWidget {
       subtitle: [
         if (giacenza.magazzinoNome != null) giacenza.magazzinoNome!,
         if (giacenza.stockMinimo != null)
-          'min ${giacenza.stockMinimo!.toStringAsFixed(0)}',
+          'min ${_formatQty(giacenza.stockMinimo!)}',
       ].join(' · '),
       meta: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -595,7 +600,7 @@ class _GiacenzaRow extends ConsumerWidget {
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
-                color: c.amber,
+                color: c.amberInk,
               ),
             ),
         ],
@@ -719,6 +724,7 @@ class _GiacenzaRow extends ConsumerWidget {
     final noteCtrl = TextEditingController();
     final isCarico = kind == MovimentoKind.carico;
     var isSaving = false;
+    String? qtyError;
 
     showDialog<void>(
       context: context,
@@ -759,9 +765,11 @@ class _GiacenzaRow extends ConsumerWidget {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                      ],
+                      inputFormatters: [decimalInputFormatter],
+                      decoration: InputDecoration(errorText: qtyError, errorMaxLines: 2),
+                      onChanged: (_) {
+                        if (qtyError != null) setDialogState(() => qtyError = null);
+                      },
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -786,8 +794,11 @@ class _GiacenzaRow extends ConsumerWidget {
                           onPressed: isSaving
                               ? null
                               : () async {
-                                  final qty = double.tryParse(qtyCtrl.text);
-                                  if (qty == null || qty <= 0) return;
+                                  final qty = parseDecimal(qtyCtrl.text);
+                                  if (qty == null || qty <= 0) {
+                                    setDialogState(() => qtyError = _qtyErrorText);
+                                    return;
+                                  }
                                   if (!ensureOnlineOrWarn(context, ref)) return;
 
                                   setDialogState(() => isSaving = true);
@@ -864,6 +875,8 @@ class _GiacenzaRow extends ConsumerWidget {
     final noteCtrl = TextEditingController();
     String? destinationId;
     var isSaving = false;
+    String? qtyError;
+    String? destinationError;
 
     showDialog<void>(
       context: context,
@@ -946,8 +959,9 @@ class _GiacenzaRow extends ConsumerWidget {
                                   child: DropdownButtonFormField<String>(
                                     // ignore: deprecated_member_use — controlled field
                                     value: destinationId,
-                                    decoration: const InputDecoration(
+                                    decoration: InputDecoration(
                                       isDense: true,
+                                      errorText: destinationError,
                                     ),
                                     isExpanded: true,
                                     items: [
@@ -957,8 +971,10 @@ class _GiacenzaRow extends ConsumerWidget {
                                           child: Text(m.nome),
                                         ),
                                     ],
-                                    onChanged: (v) =>
-                                        setDialogState(() => destinationId = v),
+                                    onChanged: (v) => setDialogState(() {
+                                      destinationId = v;
+                                      destinationError = null;
+                                    }),
                                   ),
                                 );
                               },
@@ -973,11 +989,11 @@ class _GiacenzaRow extends ConsumerWidget {
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r'[0-9.]'),
-                              ),
-                            ],
+                            inputFormatters: [decimalInputFormatter],
+                            decoration: InputDecoration(errorText: qtyError, errorMaxLines: 2),
+                            onChanged: (_) {
+                              if (qtyError != null) setDialogState(() => qtyError = null);
+                            },
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -1005,9 +1021,15 @@ class _GiacenzaRow extends ConsumerWidget {
                           onPressed: isSaving
                               ? null
                               : () async {
-                                  final qty = double.tryParse(qtyCtrl.text);
+                                  final qty = parseDecimal(qtyCtrl.text);
                                   final dest = destinationId;
                                   if (qty == null || qty <= 0 || dest == null) {
+                                    setDialogState(() {
+                                      qtyError = qty == null || qty <= 0 ? _qtyErrorText : null;
+                                      destinationError = dest == null
+                                          ? 'Scegli il magazzino di destinazione'
+                                          : null;
+                                    });
                                     return;
                                   }
                                   if (!ensureOnlineOrWarn(context, ref)) return;
@@ -1065,12 +1087,14 @@ class _GiacenzaRow extends ConsumerWidget {
 
   void _showStockMinimoDialog(BuildContext context, WidgetRef ref) {
     final ctrl = TextEditingController(
-      text: giacenza.stockMinimo?.toStringAsFixed(0) ?? '',
+      text: giacenza.stockMinimo == null ? '' : _formatQty(giacenza.stockMinimo!),
     );
+    String? error;
 
     showDialog<void>(
       context: context,
-      builder: (ctx) => Dialog(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => Dialog(
         backgroundColor: Colors.transparent,
         child: AppCard(
           padding: const EdgeInsets.fromLTRB(
@@ -1100,9 +1124,11 @@ class _GiacenzaRow extends ConsumerWidget {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                  ],
+                  inputFormatters: [decimalInputFormatter],
+                  decoration: InputDecoration(errorText: error, errorMaxLines: 2),
+                  onChanged: (_) {
+                    if (error != null) setDialogState(() => error = null);
+                  },
                   autofocus: true,
                 ),
               ),
@@ -1120,8 +1146,11 @@ class _GiacenzaRow extends ConsumerWidget {
                     child: AppButton(
                       label: 'Salva',
                       onPressed: () async {
-                        final value = double.tryParse(ctrl.text);
-                        if (value == null || value < 0) return;
+                        final value = parseDecimal(ctrl.text);
+                        if (value == null || value < 0) {
+                          setDialogState(() => error = 'Inserisci un numero, es. 1,5');
+                          return;
+                        }
                         if (!ensureOnlineOrWarn(context, ref)) return;
                         Navigator.pop(ctx);
                         try {
@@ -1159,6 +1188,7 @@ class _GiacenzaRow extends ConsumerWidget {
             ],
           ),
         ),
+      ),
       ),
       // See _showMovimentoDialog's own comment: not disposed here for the same reason — this one
       // pops before its async call even starts, so `.then()` fired sooner than the others did.
@@ -1239,9 +1269,7 @@ class _MovimentoRow extends StatelessWidget {
     ].whereType<String>().join(' → ');
 
     final qty = movimento.quantita;
-    final qtyLabel = qty == qty.truncateToDouble()
-        ? qty.toStringAsFixed(0)
-        : qty.toStringAsFixed(1);
+    final qtyLabel = _formatQty(qty);
 
     return ListRow(
       leading: _Tile(icon: icon, tint: tint),

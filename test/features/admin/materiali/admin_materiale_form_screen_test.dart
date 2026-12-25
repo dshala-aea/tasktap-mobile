@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:tasktap_mobile/core/widgets/app_text_field.dart';
 import 'package:tasktap_mobile/data/api/dio_client.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/sync/connectivity_provider.dart';
@@ -143,6 +144,55 @@ void main() {
       ).captured.single as Map;
       expect(captured['barcode'], '8001234567890');
 
+      await teardown(tester);
+    });
+  });
+
+  group('AdminMaterialeFormScreen — prices', () {
+    Future<void> fill(WidgetTester tester, String salePrice) async {
+      await pump(tester, const AdminMaterialeFormScreen());
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'CODE1');
+      await tester.enterText(fields.at(1), 'Materiale di test');
+      await tester.enterText(
+        find.descendant(
+          of: find.byWidgetPredicate((w) => w is AppTextField && w.label == 'Prezzo vendita (€)'),
+          matching: find.byType(TextFormField),
+        ),
+        salePrice,
+      );
+      await tester.tap(find.text('Crea materiale'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a price typed with the comma is saved', (tester) async {
+      when(
+        () => mockDio.post<Map<String, dynamic>>('/api/materiali', data: any(named: 'data')),
+      ).thenAnswer(
+        (_) async => _okResponse<Map<String, dynamic>>({'id': 'new-mat-1'}, '/api/materiali'),
+      );
+
+      await fill(tester, '12,50');
+
+      final sent =
+          verify(
+                () => mockDio.post<Map<String, dynamic>>(
+                  '/api/materiali',
+                  data: captureAny(named: 'data'),
+                ),
+              ).captured.single
+              as Map;
+      expect(sent['salePrice'], 12.5);
+      await teardown(tester);
+    });
+
+    testWidgets('text that is not a number blocks the save and says why', (tester) async {
+      await fill(tester, '12,5,0');
+
+      expect(find.text('Inserisci un numero, es. 12,50'), findsOneWidget);
+      verifyNever(
+        () => mockDio.post<Map<String, dynamic>>(any(), data: any(named: 'data')),
+      );
       await teardown(tester);
     });
   });
