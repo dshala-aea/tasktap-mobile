@@ -50,7 +50,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/time/business_time.dart';
 import '../../core/time/business_time_providers.dart' show businessTimeProvider;
-import '../../core/time/work_time.dart' show formatHoursMinutes;
+import '../../core/time/work_time.dart' show formatTimeOfDay;
 import '../../core/update/update_required_state.dart';
 import '../../core/utils/error_message.dart';
 import '../../presentation/providers/clock_disagreement_provider.dart'
@@ -241,14 +241,14 @@ class CantiereTimbraSyncService {
     if (serverEnd == null) return null;
     final ours = _businessTime.legacyLabelOf(end).$2;
     if ((ours - serverEnd).abs() <= const Duration(seconds: 1)) return null;
-    return formatHoursMinutes(serverEnd);
+    return formatTimeOfDay(serverEnd);
   }
 
   /// Takes [close] out of the queue. When the server has [serverEnd] instead of its time, the
   /// technician is told, for as long as it takes: the row keeps it (see site_stop_notice.dart).
   Future<void> _delivered(CantierePunche close, {String? serverEnd}) {
     // Within the same minute there is nothing to tell.
-    final told = formatHoursMinutes(_businessTime.legacyLabelOf(close.eventTime).$2);
+    final told = formatTimeOfDay(_businessTime.legacyLabelOf(close.eventTime).$2);
     return serverEnd == null || serverEnd == told
         ? _repo.markSynced([close.id])
         : _repo.markOverruled(close.id, serverEnd);

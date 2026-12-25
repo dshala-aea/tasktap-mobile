@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/time/business_time.dart';
 import '../../core/time/business_time_providers.dart' show businessTimeProvider;
-import '../../core/time/work_time.dart' show formatHoursMinutes;
+import '../../core/time/work_time.dart' show formatTimeOfDay;
 import '../local/app_database.dart';
 import '../sync/sync_service.dart' show appDatabaseProvider;
 import 'cantiere_session_repository.dart';
@@ -61,7 +61,7 @@ class SiteStopNotices {
       id: stop.id,
       site: site?.name,
       day: day,
-      tappedAt: formatHoursMinutes(time),
+      tappedAt: formatTimeOfDay(time),
       serverEnd: stop.overruledEnd!,
     );
   }
