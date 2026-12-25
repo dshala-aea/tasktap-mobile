@@ -3402,7 +3402,7 @@
           "CantiereWorkLog"
         ],
         "summary": "Idempotent batch upsert of cantiere punches captured on a device.",
-        "description": "The offline counterpart to Task\u0026lt;IActionResult\u0026gt; CantiereWorkLogController.StartWork(StartCantiereWorkLogRequest request, CancellationToken ct)/Task\u0026lt;IActionResult\u0026gt; CantiereWorkLogController.EndWork(EndCantiereWorkLogRequest? request = null), mirroring\n\u0060POST /api/WorkLog/mobile/sessions\u0060. A phone records a punch locally, queues it, and\nsends the same payload \u2014 including a client-generated \u0060clientId\u0060 \u2014 on every attempt\nuntil one succeeds. The upsert keys on (tenant, user, clientId), so a retry after a timeout\nupdates the row it already created rather than opening a second shift on the site.\n\nWithout this the client had no safe retry: the only signal available was the status code,\nso a repeated clock-in had to be inferred from a 400 \u2014 which also swallows 400s raised for\nunrelated reasons and marks a genuinely lost punch as delivered. A site technician\u0027s hours\nare the basis of what the customer is billed, so guessing is not an option.\n\nAll-or-nothing: one transaction for the whole batch, so a rejection on item N does not\nleave items 1..N-1 committed with the client still believing the batch failed.\n\nDeliberately does NOT enforce the CantiereCrewAssignment gate that\nTask\u0026lt;IActionResult\u0026gt; CantiereWorkLogController.StartWork(StartCantiereWorkLogRequest request, CancellationToken ct) enforces. A hard per-session \u0022NotAssigned\u0022 throw here would abort\nthis entire all-or-nothing transaction \u2014 the whole offline-sync batch, not just the one\nunassigned session \u2014 the moment any queued punch belongs to a cantiere this branch\u0027s own\nmigration created the (still-empty, no-backfill) CantiereCrewAssignment table for, which\nis strictly worse than the current gap. Ruling recorded in\n.superpowers/sdd/2026-09-05-cantiere-assignment-batch-timbra/progress.md; revisit once the\ncrew-assignment backfill lands.\n\nA visit whose payroll month is already locked is accepted and flagged\n(bool CantiereWorkLog.RecordedInLockedMonth), not refused: see\nTask CantiereWorkLogController.FlagIfMonthLockedAsync(CantiereWorkLog workLog, CancellationToken ct = default(CancellationToken)).",
+        "description": "The offline counterpart to Task\u0026lt;IActionResult\u0026gt; CantiereWorkLogController.StartWork(StartCantiereWorkLogRequest request, CancellationToken ct)/Task\u0026lt;IActionResult\u0026gt; CantiereWorkLogController.EndWork(EndCantiereWorkLogRequest? request = null), mirroring\n\u0060POST /api/WorkLog/mobile/sessions\u0060. A phone records a punch locally, queues it, and\nsends the same payload \u2014 including a client-generated \u0060clientId\u0060 \u2014 on every attempt\nuntil one succeeds. The upsert keys on (tenant, user, clientId), so a retry after a timeout\nupdates the row it already created rather than opening a second shift on the site.\n\nWithout this the client had no safe retry: the only signal available was the status code,\nso a repeated clock-in had to be inferred from a 400 \u2014 which also swallows 400s raised for\nunrelated reasons and marks a genuinely lost punch as delivered. A site technician\u0027s hours\nare the basis of what the customer is billed, so guessing is not an option.\n\nAll-or-nothing: one transaction for the whole batch, so a rejection on item N does not\nleave items 1..N-1 committed with the client still believing the batch failed. The one\nexception is a new visit its locked month does not take, at the end of these remarks.\n\nDeliberately does NOT enforce the CantiereCrewAssignment gate that\nTask\u0026lt;IActionResult\u0026gt; CantiereWorkLogController.StartWork(StartCantiereWorkLogRequest request, CancellationToken ct) enforces. A hard per-session \u0022NotAssigned\u0022 throw here would abort\nthis entire all-or-nothing transaction \u2014 the whole offline-sync batch, not just the one\nunassigned session \u2014 the moment any queued punch belongs to a cantiere this branch\u0027s own\nmigration created the (still-empty, no-backfill) CantiereCrewAssignment table for, which\nis strictly worse than the current gap. Ruling recorded in\n.superpowers/sdd/2026-09-05-cantiere-assignment-batch-timbra/progress.md; revisit once the\ncrew-assignment backfill lands.\n\nA visit whose payroll month is already locked is accepted and flagged\n(bool CantiereWorkLog.RecordedInLockedMonth), not refused: see\nTask PayrollPeriodLockExtensions.FlagIfMonthLockedAsync(IPayrollPeriodLockService locks, IPayrollMonthRow row, CancellationToken ct = default(CancellationToken)). A new one more than 31 days old,\nor with no end and started 20 hours ago or more, is not stored: the rest of the batch is saved and\nthe answer is then 400 \u0060payroll_period_locked\u0060. Ending a visit the server already has is not limited.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3453,7 +3453,7 @@
           "CantiereWorkLog"
         ],
         "summary": "End cantiere work (leave site).",
-        "description": "With \u0060clientId\u0060 and/or \u0060workLogId\u0060, ends the visit they name and no other: 200 when it\nis ended now or was already, 404 when the caller has no such visit. With neither, ends the\ncaller\u0027s open visit.\n\nWhen the visit\u0027s payroll month is already locked, a request with \u0060deviceUtc\u0060 ends it all the\nsame and flags it for the office. One without is refused (\u0060payroll_period_locked\u0060).",
+        "description": "With \u0060clientId\u0060 and/or \u0060workLogId\u0060, ends the visit they name and no other: 200 when it\nis ended now or was already, 404 when the caller has no such visit. With neither, ends the\ncaller\u0027s open visit. When it was already ended nothing is written, and the answer says so\n(\u0060alreadyClosed\u0060) with the end the visit has (\u0060endTime\u0060).\n\nWhen the visit\u0027s payroll month is already locked, a request with \u0060deviceUtc\u0060 ends it all the\nsame and flags it for the office. One without is refused (\u0060payroll_period_locked\u0060).",
         "requestBody": {
           "description": "End cantiere work request.",
           "content": {
@@ -3501,17 +3501,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/PunchCloseEchoResponse"
+                  "$ref": "#/components/schemas/CantiereWorkEndResponse"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PunchCloseEchoResponse"
+                  "$ref": "#/components/schemas/CantiereWorkEndResponse"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PunchCloseEchoResponse"
+                  "$ref": "#/components/schemas/CantiereWorkEndResponse"
                 }
               }
             }
@@ -33789,7 +33789,7 @@
         "tags": [
           "TicketWorkLog"
         ],
-        "summary": "Submits a ticket work log entry for approval (Draft \u2192 Submitted). Any\nauthenticated user with write access can submit their own entry; approve/reject\nare the gated, elevated-privilege actions below.",
+        "summary": "Submits a ticket work log entry for approval (Draft \u2192 Submitted), once it has ended. Any\nauthenticated user with write access can submit their own entry; approve/reject\nare the gated, elevated-privilege actions below.",
         "parameters": [
           {
             "name": "ticketId",
@@ -33822,7 +33822,7 @@
         "tags": [
           "TicketWorkLog"
         ],
-        "summary": "Approves a submitted ticket work log entry (Submitted \u2192 Approved). Restricted\nto \u0060manage_settings\u0060, matching \u0060WorkLogController.Approve\u0060.",
+        "summary": "Approves a submitted ticket work log entry that has ended (Submitted \u2192 Approved). Restricted\nto \u0060manage_settings\u0060, matching \u0060WorkLogController.Approve\u0060.",
         "parameters": [
           {
             "name": "ticketId",
@@ -36476,7 +36476,7 @@
         "tags": [
           "WorkLog"
         ],
-        "summary": "End work (clock out).",
+        "summary": "End work (clock out). When the entry\u0027s payroll month is already locked, a request with\n\u0060deviceUtc\u0060 ends it all the same and flags it for the office; one without is refused\n(\u0060payroll_period_locked\u0060).",
         "requestBody": {
           "description": "End work request.",
           "content": {
@@ -37313,7 +37313,7 @@
         "tags": [
           "WorkLog"
         ],
-        "summary": "Idempotent session upsert for offline-first mobile sync.\nEach session is identified by a client-generated ClientId.\nIf no WorkLog exists for (TenantId, UserId, ClientId): creates one.\nIf one exists and is still open and a new EndTime is provided: closes it.\nIdentical closed session re-send is a no-op.\nWhole-batch atomicity (and the payroll-period-lock check per item) lives in\nIWorkLogMobileSyncService, the module-side home of this flow.",
+        "summary": "Idempotent session upsert for offline-first mobile sync.\nEach session is identified by a client-generated ClientId.\nIf no WorkLog exists for (TenantId, UserId, ClientId): creates one.\nIf one exists and is still open and a new EndTime is provided: closes it.\nIdentical closed session re-send is a no-op.\nA session or break whose payroll month is already locked is accepted and flagged for the office\n(\u0060recordedInLockedMonth\u0060 on \u0060/api/presenze/worklogs\u0060), not refused. A new one is not\nstored when it is more than 31 days old, when it has no end and started 20 hours ago or more, or\nwhen that day already has the user\u0027s smart-working hours: the rest of the batch is saved and the\nanswer is then 400 \u0060payroll_period_locked\u0060.\nWhole-batch atomicity lives in IWorkLogMobileSyncService, the module-side home of this flow.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -42677,6 +42677,41 @@
           "Completed",
           "Cancelled"
         ]
+      },
+      "CantiereWorkEndResponse": {
+        "required": [
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "clockDisagreementSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "As on PunchCloseEchoResponse.",
+            "format": "int32"
+          },
+          "alreadyClosed": {
+            "type": "boolean",
+            "description": "True when the visit had already ended before this request, which then changed nothing: the end on\nrecord may not be the one this request carried.",
+            "default": false
+          },
+          "endTime": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The end the visit already had, only with AlreadyClosed. Same value and format as\nDateTime? CantiereMobileSessionResult.EndTime: the Europe/Rome wall-clock reading, even though\nit is written with a Z.",
+            "format": "date-time"
+          }
+        },
+        "description": "What \u0060POST /api/cantiereworklog/end\u0060 answers with."
       },
       "CantiereWorkLogTypeEnum": {
         "type": "integer"
@@ -74916,7 +74951,7 @@
           },
           "recordedInLockedMonth": {
             "type": "boolean",
-            "description": "True when a technician\u0027s hours reached this row after its payroll month had been locked. Only\ncantiere rows can carry it; the other kinds refuse such a write and are always false.",
+            "description": "True when a technician\u0027s hours reached this row after its payroll month had been locked. Carried\nby timbratura and cantiere rows; always false on ticket rows, which do not record it.",
             "default": false
           }
         },
