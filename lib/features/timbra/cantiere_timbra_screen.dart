@@ -30,12 +30,11 @@
 // `AppVetroColors` pair personal Timbra uses. Everything else on this screen is AppCard/AppButton.
 // ══════════════════════════════════════════════════════════════════════════════
 
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../data/timbratura/gps_enabled_flag.dart';
@@ -49,6 +48,7 @@ import '../../core/time/business_time_providers.dart';
 import '../../core/time/work_time.dart';
 import '../../core/utils/error_message.dart';
 import '../../core/widgets/widgets.dart';
+import '../../data/api/problem_details.dart';
 import '../../data/local/app_database.dart';
 import '../../data/sync/connectivity_provider.dart';
 import '../../data/sync/sync_service.dart';
@@ -184,11 +184,10 @@ String formatHoursMinutes(Duration d) {
   return '${h}h ${m}m';
 }
 
-/// Resolves a cantiere's name from the local mirror for display on the active-session card —
-/// falls back to the raw id if the mirror doesn't have it yet (matches the same
-/// not-found-falls-back-to-itself contract used elsewhere in this screen, e.g. colleague names).
+/// The cantiere's name for the active-session card, from the local mirror.
 String _cantiereNameFor(WidgetRef ref, String cantiereId) {
-  return ref.watch(cantiereByIdProvider(cantiereId)).value?.name ?? cantiereId;
+  return ref.watch(cantiereByIdProvider(cantiereId)).value?.name ??
+      'Cantiere non ancora scaricato';
 }
 
 /// Elapsed time since [startTime], clamped so it never counts time before the start of the
@@ -206,8 +205,7 @@ Duration clampedElapsedSinceMidnight(
   return now.difference(effectiveStart);
 }
 
-/// Live-ticking elapsed-time text, clamped to today (see [clampedElapsedSinceMidnight]). Same
-/// Ticker-based pattern as `rapportino/step_ore.dart`'s `_RunningTimerBadge`.
+/// Live elapsed-time text, clamped to today (see [clampedElapsedSinceMidnight]).
 class _CantiereElapsedTicker extends StatefulWidget {
   const _CantiereElapsedTicker({
     required this.startTime,
@@ -227,19 +225,18 @@ class _CantiereElapsedTicker extends StatefulWidget {
   State<_CantiereElapsedTicker> createState() => _CantiereElapsedTickerState();
 }
 
-class _CantiereElapsedTickerState extends State<_CantiereElapsedTicker>
-    with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker((_) => setState(() {}));
+class _CantiereElapsedTickerState extends State<_CantiereElapsedTicker> {
+  late final Timer _timer;
 
   @override
   void initState() {
     super.initState();
-    _ticker.start();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _timer.cancel();
     super.dispose();
   }
 
@@ -251,8 +248,8 @@ class _CantiereElapsedTickerState extends State<_CantiereElapsedTicker>
       businessTime: widget.businessTime,
     );
     final label = formatHoursMinutes(elapsed);
-    // liveRegion: true — a screen reader gets no other signal that this text changes every
-    // second; PRODUCT.md commits to "live regions on running clocks" explicitly.
+    // liveRegion: true — PRODUCT.md commits to "live regions on running clocks". The label has
+    // minute precision, so it is announced once a minute, not on every rebuild.
     return Semantics(
       liveRegion: true,
       label: 'Tempo trascorso $label',
@@ -300,19 +297,18 @@ class _CantiereTodayTotal extends StatefulWidget {
   State<_CantiereTodayTotal> createState() => _CantiereTodayTotalState();
 }
 
-class _CantiereTodayTotalState extends State<_CantiereTodayTotal>
-    with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker((_) => setState(() {}));
+class _CantiereTodayTotalState extends State<_CantiereTodayTotal> {
+  late final Timer _timer;
 
   @override
   void initState() {
     super.initState();
-    _ticker.start();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _timer.cancel();
     super.dispose();
   }
 
@@ -734,6 +730,9 @@ class _CantiereTimbraScreenState extends ConsumerState<CantiereTimbraScreen> {
   }
 
   Future<void> _handleStartCantiere() async {
+    // The tap is the event. Read before the permission dialog, the GPS fix and the network, any of
+    // which can take most of a minute in weak signal.
+    final tappedAt = DateTime.now().toUtc();
     final cantiere = _effectiveCantiere;
     if (cantiere == null) {
       setState(() => _errorMessage = 'Seleziona un cantiere prima di timbrare.');
@@ -771,10 +770,9 @@ class _CantiereTimbraScreenState extends ConsumerState<CantiereTimbraScreen> {
           arrivalLatitude: gpsAllowedNow(ref) ? location?.lat : null,
           arrivalLongitude: gpsAllowedNow(ref) ? location?.lng : null,
           weatherConditions: _weatherConditions,
-          // The tap is the event: the server records this instant and measures the gap from its
-          // own receipt time, so a phone with a wrong clock produces a flagged row rather than a
-          // silently shifted one.
-          deviceUtc: DateTime.now().toUtc(),
+          // The server records this instant and measures the gap from its own receipt time, so a
+          // phone with a wrong clock produces a flagged row rather than a silently shifted one.
+          deviceUtc: tappedAt,
         ),
       );
       // The answer to this very request: the server measured this phone against its own receipt
@@ -812,7 +810,7 @@ class _CantiereTimbraScreenState extends ConsumerState<CantiereTimbraScreen> {
             .read(cantiereSessionRepositoryProvider)
             .addEvent(
               id: _uuid.v4(),
-              eventTime: DateTime.now().toUtc(),
+              eventTime: tappedAt,
               eventType: 'ingresso',
               cantiereId: cantiere.id,
               customerId: customerId,
@@ -994,7 +992,8 @@ class _CantiereTimbraScreenState extends ConsumerState<CantiereTimbraScreen> {
                         child: Consumer(
                           builder: (context, ref, _) {
                             final name =
-                                ref.watch(colleagueNameProvider(f.userId)).value ?? f.userId;
+                                ref.watch(colleagueNameProvider(f.userId)).value ??
+                                'Collega non ancora scaricato';
                             return Text(
                               '$name: $reason',
                               style: TextStyle(
@@ -1069,13 +1068,23 @@ bool isOfflineFailure(DioException e) {
       e.type == DioExceptionType.connectionError;
 }
 
-String cantiereNetworkErrorMessage(DioException e) {
+String cantiereNetworkErrorMessage(DioException e, {bool closing = false}) {
   final status = e.response?.statusCode;
+  if (ProblemDetails.bodyOf(e)?['code'] == 'payroll_period_locked') {
+    return 'Il periodo paghe è chiuso: non puoi timbrare. Chiedi in ufficio.';
+  }
+  // The controller refuses with a bare English sentence, and uses 400 for other things too.
+  final body = e.response?.data;
   if (status == 400) {
-    return 'Esiste già una sessione cantiere attiva. Chiudila prima.';
+    return body is String && body.contains('active cantiere work log')
+        ? 'Esiste già una sessione cantiere attiva. Chiudila prima.'
+        : 'Il server ha rifiutato la timbratura. Riprova o chiedi in ufficio.';
   }
   if (status == 404) {
-    return 'Nessuna sessione cantiere attiva trovata.';
+    // On a start, a 404 is one of the referenced records, not a session.
+    return closing
+        ? 'Nessuna sessione cantiere attiva trovata.'
+        : 'Cantiere, cliente o ticket non trovato sul server. Aggiorna i dati e riprova.';
   }
   // A 403 the backend tagged specifically "NotAssigned" (same error-code field/value the
   // batch-start response uses for the analogous per-person check — see BatchStartResult.error)
@@ -1324,7 +1333,7 @@ class _CheckInBody extends ConsumerWidget {
               const SizedBox(height: 6),
               Text(
                 'Scegli almeno una persona per avviare la timbratura.',
-                style: TextStyle(fontFamily: 'Archivo', fontSize: 12, color: context.colors.amber),
+                style: TextStyle(fontFamily: 'Archivo', fontSize: 12, color: context.colors.amberInk),
               ),
             ] else if (chiTimbra == _ChiTimbra.squadra) ...[
               const SizedBox(height: 6),
@@ -1619,13 +1628,33 @@ class _ActiveSessionBody extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (hasPendingSync)
+              // local.pendingSync covers a visit opened on an earlier day, which the today-only
+              // provider cannot see.
+              if (hasPendingSync || local.pendingSync)
                 Tooltip(
                   message: 'Non sincronizzata',
-                  child: Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(color: context.colors.amber, shape: BoxShape.circle),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: context.colors.amber,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Non sincronizzata',
+                        style: TextStyle(
+                          fontFamily: 'Archivo',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: context.colors.amberInk,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
             ],

@@ -100,6 +100,8 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
   /// than just happening to submit it empty, a deliberate fast path distinct from "Conferma
   /// uscita" with blank fields.
   Future<void> _confirm({bool skipNotes = false}) async {
+    // The tap is the event: read before the permission dialog, the GPS fix and the network.
+    final tappedAt = DateTime.now().toUtc();
     await requestGpsPermission(ref);
     if (!mounted) return;
 
@@ -129,7 +131,7 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
           departureLongitude: gpsAllowedNow(ref) ? location?.lng : null,
           safetyNotes: safetyNotes,
           // See StartCantiereRequest.deviceUtc — the same instant-as-witness, gap-as-evidence rule.
-          deviceUtc: DateTime.now().toUtc(),
+          deviceUtc: tappedAt,
         ),
       );
       // The row's final value (the stronger of its two halves), already filtered by the server.
@@ -143,7 +145,7 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
             .read(cantiereSessionRepositoryProvider)
             .addEvent(
               id: _uuid.v4(),
-              eventTime: DateTime.now().toUtc(),
+              eventTime: tappedAt,
               eventType: 'uscita',
               description: description,
               // The same three fields the online `end` call sends. Dropping them here made an
@@ -160,7 +162,7 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
         setState(() {
           _isConfirmLoading = false;
           _isSkipLoading = false;
-          _errorMessage = cantiereNetworkErrorMessage(e);
+          _errorMessage = cantiereNetworkErrorMessage(e, closing: true);
         });
       }
     } catch (_) {
