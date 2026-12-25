@@ -37,6 +37,7 @@ class _ControlAnswerFieldState extends ConsumerState<ControlAnswerField> {
   late final TextEditingController _note;
   late bool _noteOpen;
   bool _badNumber = false;
+  static final _thousands = RegExp(r'^-?[1-9]\d{0,2}\.\d{3}$');
 
   ChecklistControl get _c => widget.control;
 
@@ -242,9 +243,16 @@ class _ControlAnswerFieldState extends ConsumerState<ControlAnswerField> {
           onChanged: (v) {
             final t = v.trim().replaceAll(',', '.');
             final n = double.tryParse(t);
-            final bad = t.isNotEmpty && (n == null || !n.isFinite);
+            // "1.234" may mean 1234 (Italian thousands) or 1,234: save neither, and drop the
+            // "1.23" the keystroke before it had saved.
+            final ambiguous = _thousands.hasMatch(v.trim());
+            final bad = ambiguous || (t.isNotEmpty && (n == null || !n.isFinite));
             if (bad != _badNumber || bad) setState(() => _badNumber = bad);
-            if (!bad) _commit(_answer(numberValue: n));
+            if (ambiguous) {
+              _commit(_answer(numberValue: null));
+            } else if (!bad) {
+              _commit(_answer(numberValue: n));
+            }
           },
         );
       case ControlType.dateTime:
