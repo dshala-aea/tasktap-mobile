@@ -112,6 +112,7 @@ class _TrackerRowState extends ConsumerState<_TrackerRow> {
         message: switch (e) {
           TicketWorkflowFailure() => e.message,
           OfflineRemoteShiftException() => e.message,
+          SiteVisitNotEnded() => e.message,
           _ => 'Operazione non riuscita.',
         },
         tone: ToastTone.error,

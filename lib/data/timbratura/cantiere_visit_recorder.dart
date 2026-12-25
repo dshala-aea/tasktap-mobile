@@ -59,6 +59,15 @@ class SiteVisitOutcome {
   final String? closedAt;
 }
 
+/// A clock-out that could be neither sent nor kept: the server cannot be told which visit it ends,
+/// and this phone has another one open.
+class SiteVisitNotEnded implements Exception {
+  const SiteVisitNotEnded(this.message);
+
+  /// In words for the technician.
+  final String message;
+}
+
 typedef SitePosition = ({double lat, double lng});
 
 /// A clock-in between its tap and the server's answer.
@@ -87,7 +96,9 @@ class CantiereVisitRecorder {
     required CantiereWorklogApiClient apiClient,
     required CantiereTimbraSyncService sync,
     void Function(int seconds)? onClockDisagreement,
+    Duration positionTimeout = const Duration(seconds: 30),
   }) : _repo = repo,
+       _positionTimeout = positionTimeout,
        _apiClient = apiClient,
        _sync = sync,
        _onClockDisagreement = onClockDisagreement;
@@ -96,6 +107,10 @@ class CantiereVisitRecorder {
   final CantiereWorklogApiClient _apiClient;
   final CantiereTimbraSyncService _sync;
   final void Function(int seconds)? _onClockDisagreement;
+
+  /// How long a punch waits for its position. The GPS fix has a limit of its own, the permission
+  /// dialog has none, and every site punch after this one waits behind it.
+  final Duration _positionTimeout;
 
   _Starting? _starting;
 
@@ -208,7 +223,7 @@ class CantiereVisitRecorder {
   /// Waits for [position] and adds it to the row [id]. A punch without a position is still a punch.
   Future<SitePosition?> _addPosition(String id, Future<SitePosition?>? position) async {
     try {
-      final fix = await position;
+      final fix = await position?.timeout(_positionTimeout);
       if (fix != null) await _repo.setPosition(id, latitude: fix.lat, longitude: fix.lng);
       return fix;
     } catch (e) {
@@ -312,6 +327,7 @@ class CantiereVisitRecorder {
   }) async {
     final id = recorded ?? _uuid.v4();
     final at = request.deviceUtc!;
+    var asked = false;
     _sync.hold(id);
     try {
       if (canQueue && recorded == null) {
@@ -327,6 +343,7 @@ class CantiereVisitRecorder {
       final fix = await _addPosition(id, position);
       switch (await _sync.openVisitAt(at, cantiereId: cantiereId)) {
         case SiteOpenVisit.theOne:
+          asked = true;
           final clockDisagreement = await _apiClient.endCantiere(
             EndCantiereRequest(
               description: request.description,
@@ -346,7 +363,7 @@ class CantiereVisitRecorder {
           await _repo.deleteEvents([id]);
           return const SiteVisitOutcome(SiteVisitDelivery.closedElsewhere);
         case SiteOpenVisit.onlyNewer || SiteOpenVisit.unclear:
-          if (!canQueue) throw StateError(siteStopForOfficeMessage);
+          if (!canQueue) throw const SiteVisitNotEnded(siteStopForOfficeMessage);
           await _repo.markSyncError(id, siteStopForOfficeMessage);
           return const SiteVisitOutcome(
             SiteVisitDelivery.refused,
@@ -355,8 +372,10 @@ class CantiereVisitRecorder {
       }
     } catch (e) {
       if (!canQueue) rethrow;
-      if (CantiereTimbraSyncService.isRefusal(e)) {
-        // An earlier tap keeps its row and its message: it is the only record of that time.
+      // Refused by `end` itself. A refusal of the question before it decides nothing about the
+      // stop, which stays queued. An earlier tap keeps its row and its message: it is the only
+      // record of that time.
+      if (asked && CantiereTimbraSyncService.isRefusal(e)) {
         if (recorded == null) await _repo.deleteEvents([id]);
         rethrow;
       }

@@ -114,6 +114,8 @@ class _CantiereCloseSheetState extends ConsumerState<CantiereCloseSheet> {
       return;
     } on DioException catch (e) {
       error = cantiereNetworkErrorMessage(e, closing: true);
+    } on SiteVisitNotEnded catch (e) {
+      error = e.message;
     } catch (_) {
       error = 'Errore imprevisto. Riprova.';
     }

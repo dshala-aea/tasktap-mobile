@@ -51,6 +51,9 @@ class _Server extends CantiereWorklogApiClient {
   /// Fails every batch holding a visit on this site, as a text too long for its column does.
   String? breakSite;
 
+  /// Refuses to say what is open.
+  bool refuseQuestions = false;
+
   /// A ticket deleted since.
   String? deletedTicket;
 
@@ -109,6 +112,7 @@ class _Server extends CantiereWorklogApiClient {
   @override
   Future<List<CantiereWorkLogDto>> getActive() async {
     _reach();
+    if (refuseQuestions) throw _fail(DioExceptionType.badResponse, 403);
     return [
       for (final r in rows)
         if (r.end == null)
@@ -198,7 +202,7 @@ void main() {
   DateTime clock() => now;
 
   /// The app's objects, as built on a launch: the database is all that survives.
-  void launch() {
+  void launch({Duration positionTimeout = const Duration(seconds: 30)}) {
     final businessTime = BusinessTime.fallback(clock: clock);
     repo = CantiereSessionRepository(db, businessTime: businessTime);
     sync = CantiereTimbraSyncService(
@@ -213,6 +217,7 @@ void main() {
       apiClient: server,
       sync: sync,
       onClockDisagreement: clockWarnings.add,
+      positionTimeout: positionTimeout,
     );
   }
 
@@ -511,6 +516,15 @@ void main() {
     expect(await pending(), isEmpty);
   });
 
+  test('stopping another site online, with both open, says so and closes neither', () async {
+    await start('v1');
+    server.rows.add(_Row(null, 'site-b', now));
+    now = now.add(const Duration(hours: 1));
+    await expectLater(stop(site: 'site-b'), throwsA(isA<SiteVisitNotEnded>()));
+    expect(server.rows.where((r) => r.end == null), hasLength(2));
+    expect((await repo.getLatestPunch())?.id, 'v1');
+  });
+
   test('stopping another site does not close the visit open on this phone', () async {
     await start('v1');
     now = now.add(const Duration(hours: 1));
@@ -767,6 +781,16 @@ void main() {
       expect(await repo.getLatestPunch(), isNull);
     });
 
+    test('online: the stop is kept when only the question before it is refused', () async {
+      server
+        ..rows.add(_Row(null, 'site-a', DateTime.utc(2026, 11, 10, 6)))
+        ..refuseQuestions = true;
+      expect((await stop()).delivery, isNot(SiteVisitDelivery.sent));
+      await pumpEventQueue();
+      expect((await pending()).single.eventTime.toUtc(), now);
+      expect(server.open, isNotNull);
+    });
+
     test('online: a refusal leaves nothing behind', () async {
       server
         ..rows.add(_Row(null, 'site-a', DateTime.utc(2026, 11, 10, 6)))
@@ -884,6 +908,15 @@ void main() {
       await stopping;
 
       expect((server.sent.single.latitude, server.sent.single.departureLatitude), (45, 46));
+      expect(server.rows.single.end, now);
+    });
+
+    test('a position that never comes holds up neither tap', () async {
+      launch(positionTimeout: const Duration(milliseconds: 20));
+      final never = Completer<SitePosition?>().future;
+      expect((await start('v1', position: never)).delivery, SiteVisitDelivery.sent);
+      now = now.add(const Duration(hours: 1));
+      expect((await stop(position: never)).delivery, SiteVisitDelivery.sent);
       expect(server.rows.single.end, now);
     });
 

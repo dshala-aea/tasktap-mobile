@@ -120,6 +120,8 @@ class _ChiudiTurnoScreenState extends ConsumerState<ChiudiTurnoScreen> {
       return;
     } on DioException catch (e) {
       error = cantiereNetworkErrorMessage(e, closing: true);
+    } on SiteVisitNotEnded catch (e) {
+      error = e.message;
     } catch (_) {
       error = 'Errore imprevisto. Riprova.';
     }
