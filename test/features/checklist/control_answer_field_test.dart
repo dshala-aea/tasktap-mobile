@@ -209,6 +209,20 @@ void main() {
     expect(find.textContaining('Numero non valido'), findsNothing);
   });
 
+  testWidgets('"1.234" is ambiguous: nothing is saved, not even the digits typed before it', (tester) async {
+    final c = await pump(tester, control(ControlType.number));
+    await tester.enterText(find.byType(TextField).first, '1.23');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '1.234');
+    await tester.pumpAndSettle();
+    expect(rows(c), isEmpty);
+    expect(find.text('Numero non valido (es. 1234,5). Nessun valore salvato'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, '0.125');
+    await tester.pumpAndSettle();
+    expect(rows(c).single.numberValue, 0.125);
+  });
+
   testWidgets('a cleared old note does not come back with a later answer', (tester) async {
     final c = await pump(
       tester,
