@@ -11,6 +11,7 @@ import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tasktap_mobile/core/utils/read_settled.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart'
     show appDatabaseProvider;
@@ -57,7 +58,7 @@ Future<List<ActiveTracker>> _local(AppDatabase db) async {
     overrides: [appDatabaseProvider.overrideWithValue(db)],
   );
   addTearDown(c.dispose);
-  return c.read(localCantiereTimersProvider.future);
+  return c.readSettled(localCantiereTimersProvider.future);
 }
 
 void main() {
@@ -194,9 +195,9 @@ void main() {
     addTearDown(c.dispose);
     c.listen(visibleTrackersProvider, (_, _) {});
     c.listen(activeTrackersProvider, (_, _) {});
-    await c.read(activeTrackersProvider.future);
+    await c.readSettled(activeTrackersProvider.future);
     c.listen(localCantiereTimersProvider, (_, _) {});
-    await c.read(localCantiereTimersProvider.future);
+    await c.readSettled(localCantiereTimersProvider.future);
     await pumpEventQueue();
 
     final visible = c
@@ -233,9 +234,9 @@ void main() {
     );
     addTearDown(c.dispose);
     c.listen(visibleTrackersProvider, (_, _) {});
-    await c.read(activeTrackersProvider.future);
-    await c.read(localCantiereTimersProvider.future);
-    await c.read(unsentCantiereStopProvider.future);
+    await c.readSettled(activeTrackersProvider.future);
+    await c.readSettled(localCantiereTimersProvider.future);
+    await c.readSettled(unsentCantiereStopProvider.future);
 
     expect(c.read(visibleTrackersProvider).map((t) => t.id), ['newer']);
 
@@ -289,9 +290,9 @@ void main() {
     );
     addTearDown(c.dispose);
     c.listen(visibleTrackersProvider, (_, _) {});
-    await c.read(activeTrackersProvider.future);
-    await c.read(localCantiereTimersProvider.future);
-    await c.read(unsentSiteStopsProvider.future);
+    await c.readSettled(activeTrackersProvider.future);
+    await c.readSettled(localCantiereTimersProvider.future);
+    await c.readSettled(unsentSiteStopsProvider.future);
     await pumpEventQueue();
 
     final shown = c.read(visibleTrackersProvider);

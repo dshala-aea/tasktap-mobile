@@ -13,13 +13,8 @@ import '../api/json_parse.dart';
 /// `// TODO(backend): warehouses + movements not synced to mobile.` describing a gap that was
 /// client-side.
 ///
-/// ## Online-only, deliberately
-///
-/// Unlike the catalogue, giacenze are not mirrored into Drift. A stock level is the one number in
-/// this app that is worthless when stale — telling a technician they have four of something when
-/// the count is from Tuesday is worse than telling them the figure is unavailable. So these read
-/// straight through, and the screen states plainly when it could not reach the server rather than
-/// showing a cached quantity.
+/// This client only talks to the server. The offline copy of the stock, and when it may be shown,
+/// belong to `giacenzeProvider`.
 
 /// One material's stock in one warehouse.
 class GiacenzaDto {
@@ -42,11 +37,11 @@ class GiacenzaDto {
   final String materialeId;
   final double quantita;
 
-  /// The server's own verdict on whether this is below its minimum.
+  /// Whether this line is short, i.e. at or below its minimum.
   ///
-  /// Taken from the server rather than recomputed as `quantita < stockMinimo`: the threshold rule
-  /// belongs to the backend, `stockMinimo` is nullable, and a client that re-derives it will
-  /// eventually disagree with the office web app about which lines are short.
+  /// From the server this is its own verdict, so the phone and the office web app agree. Only for
+  /// quantities the server has not judged (the offline copy, unsent draft lines) does
+  /// `giacenzeProvider` apply the same rule itself.
   final bool sottoScorta;
 
   final String? magazzinoNome;
@@ -199,7 +194,7 @@ class MagazzinoApiClient {
 
   /// GET /api/app/magazzino/giacenze
   ///
-  /// [sottoScorta] true asks the server for only the lines below their minimum — the "what am I
+  /// [sottoScorta] true asks the server for only the lines at or below their minimum — the "what am I
   /// about to run out of" question, answered without pulling the whole warehouse over a field
   /// connection.
   Future<PagedResult<GiacenzaDto>> getGiacenze({

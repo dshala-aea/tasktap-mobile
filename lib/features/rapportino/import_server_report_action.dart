@@ -82,8 +82,11 @@ Future<void> _importFromServer(
     cantiereId: cantiereId,
     overwriteLocal: overwriteLocal,
     prefetchControls: (ticketId) async {
+      // Read up front: the import stops waiting for this after a few seconds, so the answer may
+      // land when the row that was tapped, and its `ref`, are gone.
+      final cache = ref.read(ticketControlsCacheRepositoryProvider);
       final groups = await ref.read(ticketDetailApiClientProvider).fetchControls(ticketId);
-      await ref.read(ticketControlsCacheRepositoryProvider).cacheControls(ticketId, groups);
+      await cache.cacheControls(ticketId, groups);
     },
     // Fire-and-forget: a sync can take long on a weak connection and must not delay (or fail)
     // opening a report whose data is already safely in Drift. Names fill in as the sync lands.

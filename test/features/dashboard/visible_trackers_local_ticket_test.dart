@@ -9,6 +9,7 @@ import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tasktap_mobile/core/utils/read_settled.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart'
     show appDatabaseProvider;
@@ -67,7 +68,7 @@ Future<List<ActiveTracker>> _local(AppDatabase db) async {
     ],
   );
   addTearDown(c.dispose);
-  return c.read(localTicketTimersProvider.future);
+  return c.readSettled(localTicketTimersProvider.future);
 }
 
 void main() {

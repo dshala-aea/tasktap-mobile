@@ -712,13 +712,16 @@ void main() {
       await repo.markSynced(['open-shift']);
 
       var calls = 0;
+      // What the server knows, not how many times it was asked: the screen already re-reads the day
+      // once as it appears, so a fake that only lies to the first request is corrected unseen.
+      var punchArrived = false;
       await tester.pumpWidget(
         _buildApp(
           db,
           extraOverrides: [
             giornataProvider.overrideWith((ref) async {
               calls++;
-              if (calls == 1) {
+              if (!punchArrived) {
                 return const GiornataDto(
                   status: 'ClockedOut',
                   workedMinutes: 0,
@@ -745,15 +748,21 @@ void main() {
           ],
         ),
       );
-      await tester.pump(const Duration(milliseconds: 100));
+      // The guard needs the server's day AND the local log, whose Drift stream answers on a later
+      // frame: until both are in, the button is a clock-in and nothing is refused.
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
 
+      final callsWhileStale = calls;
       expect(find.textContaining('Non risulti in servizio'), findsOneWidget);
 
+      punchArrived = true;
       // WorkLogLiveRefresh polls every 15s; the second answer is the synced truth.
       await tester.pump(const Duration(seconds: 16));
       await tester.pump();
 
-      expect(calls, greaterThan(1));
+      expect(calls, greaterThan(callsWhileStale));
       expect(find.textContaining('Non risulti in servizio'), findsNothing);
       await _teardownTimer(tester);
     });

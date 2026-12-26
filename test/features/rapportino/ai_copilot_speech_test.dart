@@ -109,7 +109,7 @@ Widget _wrap(AppDatabase db, AiApiClient ai, SpeechOutput speech) {
   );
 }
 
-Future<void> _describeAndGenerate(WidgetTester tester, [String text = 'Ho fatto il lavoro']) async {
+Future<void> _describe(WidgetTester tester, [String text = 'Ho fatto il lavoro']) async {
   if (find.byKey(const ValueKey('ai-describe-again')).evaluate().isNotEmpty) {
     await tester.tap(find.byKey(const ValueKey('ai-describe-again')));
     await tester.pumpAndSettle();
@@ -128,13 +128,9 @@ Future<void> _describeAndGenerate(WidgetTester tester, [String text = 'Ho fatto 
   await tester.pumpAndSettle();
   await tester.enterText(field, text);
   await tester.pump();
-  // The chat owns sending (the composer's paper plane) and the review is opened explicitly, exactly
-  // like the live tests' own typed path. The old footer's single "Genera il rapporto" key no longer
-  // exists — this helper used to tap it and had been failing on a stale finder.
+  // The reply, and the action that reads it aloud, live in the conversation: the test stays there
+  // instead of going on to Controlla, which shows the compiled draft.
   await tester.tap(find.byKey(const ValueKey('ai-chat-send')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('ai-controlla')));
-  await tester.pumpAndSettle();
   await tester.pumpAndSettle();
 }
 
@@ -150,13 +146,13 @@ void main() {
 
     await tester.pumpWidget(_wrap(db, _FakeAi(), speech));
     await tester.pumpAndSettle();
-    await _describeAndGenerate(tester);
+    await _describe(tester);
 
     expect(find.text('Quante ore hai lavorato?'), findsOneWidget);
     expect(engine.spoken, isEmpty, reason: 'no autoplay without an explicit tap');
     expect(speech.enabled, isFalse);
 
-    await tester.tap(find.byKey(const ValueKey('ai-speak-reply')));
+    await tester.tap(find.byKey(const ValueKey('ai-speak-last')));
     await tester.pumpAndSettle();
 
     expect(engine.spoken, ['Quante ore hai lavorato?']);
@@ -203,13 +199,13 @@ void main() {
 
     await tester.pumpWidget(_wrap(db, _FakeAi(), speech));
     await tester.pumpAndSettle();
-    await _describeAndGenerate(tester, 'Primo aggiornamento');
+    await _describe(tester, 'Primo aggiornamento');
 
-    await tester.tap(find.byKey(const ValueKey('ai-speak-reply')));
+    await tester.tap(find.byKey(const ValueKey('ai-speak-last')));
     await tester.pumpAndSettle();
     expect(engine.spoken, hasLength(1));
 
-    await _describeAndGenerate(tester, 'Secondo aggiornamento');
+    await _describe(tester, 'Secondo aggiornamento');
 
     expect(engine.stops, greaterThanOrEqualTo(1));
     await tester.pumpWidget(const SizedBox());
@@ -225,9 +221,9 @@ void main() {
 
     await tester.pumpWidget(_wrap(db, _FakeAi(), speech));
     await tester.pumpAndSettle();
-    await _describeAndGenerate(tester);
+    await _describe(tester);
 
-    await tester.tap(find.byKey(const ValueKey('ai-speak-reply')));
+    await tester.tap(find.byKey(const ValueKey('ai-speak-last')));
     await tester.pumpAndSettle();
     expect(engine.spoken, hasLength(1));
 

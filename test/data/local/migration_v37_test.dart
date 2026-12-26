@@ -138,9 +138,11 @@ void main() {
   /// empty list. The ninth is v18 (schema 62): `schedules.isBlockOccupied` and
   /// `schedules.absenceRequestId` — the office/admin `fullScope` branch delta-filters schedules,
   /// so an unedited day of a multi-day block would keep both defaults forever and the admin screen
-  /// would keep offering writes the server refuses. This test is the record that no release moved
-  /// the generation silently.
+  /// would keep offering writes the server refuses. The tenth is v19 (schema 65): the crew read
+  /// contract on `schedules`, `schedule_assignees` and `schedule_assignee_sources` — the same
+  /// `fullScope` delta filter would leave an unedited day without its crew. This test is the record
+  /// that no release moved the generation silently.
   test('the sync cursor generation is the one the current release set', () {
-    expect(AppDatabase.syncCursorGeneration, 'v18');
+    expect(AppDatabase.syncCursorGeneration, 'v19');
   });
 }

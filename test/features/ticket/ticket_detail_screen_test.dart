@@ -44,6 +44,7 @@ import 'package:tasktap_mobile/features/calendario/widgets/schedule_info_sheet.d
 import 'package:tasktap_mobile/features/checklist/checklist_providers.dart'
     show ticketMirrorKnownProvider;
 import 'package:tasktap_mobile/features/ticket/ticket_detail_screen.dart';
+import 'package:tasktap_mobile/features/ticket/ticket_providers.dart' show ticketStatusesProvider;
 import 'package:tasktap_mobile/presentation/providers/auth_providers.dart';
 
 /// Stands in for the platform camera/gallery — the same seam the plugin itself exists for; every
@@ -526,7 +527,7 @@ void main() {
         expect(find.bySemanticsLabel('Modifica'), findsNothing);
         expect(find.bySemanticsLabel('Assegna'), findsNothing);
         expect(find.text('Crea report'), findsNothing);
-        expect(find.text('AI Copilot'), findsNothing);
+        expect(find.text('Assistente AI'), findsNothing);
 
         // The status stays on screen — it is also how the ticket is read — but is no longer a
         // control, and the reason is stated rather than left to an opaque refusal.
@@ -792,6 +793,40 @@ void main() {
       // The ticket's current status is marked rather than merely listed, so a technician can see
       // what they are changing from.
       expect(find.text('Aperto'), findsWidgets);
+
+      await tester.tapAt(const Offset(10, 10)); // dismiss
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the status sheet lists what the last sync brought, not an older cached list', (
+      tester,
+    ) async {
+      await seedBase(db);
+      await pump(tester);
+
+      // Another screen showed the statuses and was closed: the provider keeps its last list, paused.
+      final container = ProviderScope.containerOf(tester.element(find.byType(StatusPill)));
+      final other = container.listen(ticketStatusesProvider, (_, _) {});
+      await tester.pumpAndSettle();
+      expect(container.read(ticketStatusesProvider).value, isNotEmpty);
+      other.close();
+      await tester.pumpAndSettle();
+
+      await db
+          .into(db.ticketStatuses)
+          .insert(
+            TicketStatusesCompanion.insert(
+              id: const Value(7),
+              tenantId: 'tenant-1',
+              name: 'Appena arrivato',
+            ),
+          );
+      await tester.tap(find.byType(StatusPill));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Appena arrivato'), findsOneWidget);
 
       await tester.tapAt(const Offset(10, 10)); // dismiss
       await tester.pumpAndSettle();
@@ -1160,7 +1195,7 @@ void main() {
       await pump(tester);
 
       expect(find.text('Crea report'), findsOneWidget);
-      expect(find.text('AI Copilot'), findsOneWidget);
+      expect(find.text('Assistente AI'), findsOneWidget);
       expect(find.text('Timbra cantiere'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -1191,7 +1226,7 @@ void main() {
         await pump(tester);
 
         expect(find.text('Crea report'), findsNothing);
-        expect(find.text('AI Copilot'), findsNothing);
+        expect(find.text('Assistente AI'), findsNothing);
         // The hero explains why the timer cannot start, not just hiding the action.
         expect(
           find.text('Intervento chiuso: riaprilo dallo stato qui sopra.'),
@@ -3156,14 +3191,15 @@ void main() {
     );
 
     testWidgets(
-      'Sintesi renders Cliente, Sede and Tecnico as a facts grid, not in the hero',
+      'Sintesi renders Cliente, Sede and Operatore as a facts grid, not in the hero',
       (tester) async {
         await seedBase(db);
         await pump(tester);
 
         final grid = find.byType(DetailFactsGrid);
         expect(grid, findsOneWidget);
-        for (final label in ['CLIENTE', 'SEDE', 'TECNICO']) {
+        // The labels are the domain lexicon's: its default word for `tecnico` is "Operatore".
+        for (final label in ['CLIENTE', 'SEDE', 'OPERATORE']) {
           expect(
             find.descendant(of: grid, matching: find.text(label)),
             findsOneWidget,

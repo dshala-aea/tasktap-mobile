@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/widget_test_timeout.dart';
+
 /// Global test setup.
 ///
 /// The flutter_secure_storage platform channel has no host side in `flutter test` and, unlike an
@@ -20,5 +22,6 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
     (call) async => null,
   );
+  limitWidgetTests();
   await testMain();
 }

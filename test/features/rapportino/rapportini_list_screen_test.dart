@@ -37,6 +37,7 @@ import 'package:tasktap_mobile/data/sync/pending_sync_count_provider.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart';
 import 'package:tasktap_mobile/features/rapportino/ai_assisted_badge.dart';
 import 'package:tasktap_mobile/features/rapportino/rapportini_list_screen.dart';
+import 'package:tasktap_mobile/features/ticket/ticket_detail_api_client.dart';
 import 'package:tasktap_mobile/presentation/providers/auth_providers.dart'
     show internalUserIdProvider;
 
@@ -55,6 +56,14 @@ class _FakeServerApi extends ServerReportApiClient {
     if (fail) throw DioException(requestOptions: RequestOptions(path: '/x'));
     return ServerReportDto.fromJson({...backendFixture(), 'id': reportId, 'stato': stato});
   }
+}
+
+/// The checklist read that follows an import. Without it the real client is used, and that one waits
+/// for platform channels a widget test does not have.
+class _FakeTicketDetailApi extends TicketDetailApiClient {
+  _FakeTicketDetailApi() : super(Dio());
+  @override
+  Future<List<TicketControlGroupDto>> fetchControls(String ticketId) async => const [];
 }
 
 class _NoopSync extends SyncNotifier {
@@ -97,6 +106,7 @@ Widget _buildRouted({
       cachedEntitlementProvider.overrideWith((ref) async => entitlement ?? _writeReportEntitlement),
       syncProvider.overrideWith((ref) => _NoopSync(db)),
       serverReportApiClientProvider.overrideWithValue(api),
+      ticketDetailApiClientProvider.overrideWithValue(_FakeTicketDetailApi()),
       connectivityProvider.overrideWith(() => _FakeConnectivity(online)),
       pendingSyncCountProvider.overrideWith((ref) => Stream.value((pending: 0, failed: 0))),
       lastSyncProvider.overrideWith((ref) => Stream.value(DateTime.utc(2026, 6, 1))),

@@ -23,12 +23,29 @@ import 'package:tasktap_mobile/features/magazzino/magazzino_providers.dart';
 /// Stands in for the network. [calls] proves whether the provider touched it at all — an offline
 /// read must leave it at zero.
 class _FakeApiClient extends MagazzinoApiClient {
-  _FakeApiClient({this.magazzini, this.furgone, this.error}) : super(Dio());
+  _FakeApiClient({this.magazzini, this.furgone, this.error, this.giacenze}) : super(Dio());
 
   final List<MagazzinoDto>? magazzini;
   final MagazzinoDto? furgone;
   final Object? error;
+  final PagedResult<GiacenzaDto>? giacenze;
   int calls = 0;
+  bool? lastSottoScorta;
+
+  @override
+  Future<PagedResult<GiacenzaDto>> getGiacenze({
+    String? magazzinoId,
+    bool? sottoScorta,
+    String? q,
+    int page = 1,
+    int pageSize = 50,
+  }) async {
+    calls++;
+    lastSottoScorta = sottoScorta;
+    final failure = error;
+    if (failure != null) throw failure;
+    return giacenze!;
+  }
 
   @override
   Future<List<MagazzinoDto>> getMagazzini({
@@ -165,6 +182,195 @@ void main() {
         syncedAt?.toUtc(),
         DateTime.utc(2026, 12, 16, 9),
       );
+    });
+
+    Future<void> stockLine(String materialeId, String nome, double quantita, {double? minimo}) => db
+        .into(db.giacenze)
+        .insert(
+          GiacenzeCompanion.insert(
+            magazzinoId: 'w-van',
+            materialeId: materialeId,
+            magazzinoNome: 'Furgone Rossi',
+            materialeNome: nome,
+            quantita: quantita,
+            stockMinimo: Value(minimo),
+            lastSyncedAt: DateTime.utc(2026, 12, 16, 9),
+          ),
+        );
+
+    /// An unsent report that takes [quantita] of a material from the van.
+    Future<void> unsentScarico(String materialeId, double quantita) async {
+      await db
+          .into(db.draftReports)
+          .insert(
+            DraftReportsCompanion.insert(
+              id: 'r1',
+              tenantId: 'ten1',
+              createdAt: DateTime.utc(2026, 12, 16),
+              title: 'Bozza',
+              insertedUserId: 'u1',
+              locationId: 'loc1',
+            ),
+          );
+      await db
+          .into(db.reportMateriali)
+          .insert(
+            ReportMaterialiCompanion.insert(
+              id: 'rm1',
+              tenantId: 'ten1',
+              createdAt: DateTime.utc(2026, 12, 16),
+              reportId: 'r1',
+              materialeId: Value(materialeId),
+              magazzinoId: const Value('w-van'),
+              quantity: quantita,
+            ),
+          );
+    }
+
+    test('offline finds a shortage past the first page of the warehouse', () async {
+      for (var i = 0; i < 30; i++) {
+        await stockLine('ok$i', 'A materiale $i', 10, minimo: 2);
+      }
+      await stockLine('short', 'Z ultimo', 1, minimo: 5);
+      final container = buildContainer(online: false, api: _FakeApiClient());
+      addTearDown(container.dispose);
+
+      final page = await container.read(
+        giacenzeProvider(const GiacenzeQuery(soloSottoScorta: true, pageSize: 20)).future,
+      );
+
+      expect(page.elementi.map((g) => g.materialeId), ['short']);
+      expect(page.totaleElementi, 1);
+    });
+
+    test('a line exactly at its minimum is short, as it is for the server', () async {
+      await stockLine('at', 'Al minimo', 5, minimo: 5);
+      await stockLine('above', 'Sopra', 6, minimo: 5);
+      await stockLine('drafted', 'Portato al minimo', 7, minimo: 5);
+      await unsentScarico('drafted', 2);
+      final container = buildContainer(online: false, api: _FakeApiClient());
+      addTearDown(container.dispose);
+
+      final page = await container.read(
+        giacenzeProvider(const GiacenzeQuery(soloSottoScorta: true)).future,
+      );
+
+      expect(page.elementi.map((g) => g.materialeId), ['drafted', 'at']);
+      expect(page.totaleElementi, 2);
+    });
+
+    test('a synced phone with no stock lines has nothing short; that is the real answer', () async {
+      await db.setLastSync(DateTime.utc(2026, 12, 16));
+      final container = buildContainer(online: false, api: _FakeApiClient());
+      addTearDown(container.dispose);
+
+      final page = await container.read(
+        giacenzeProvider(const GiacenzeQuery(soloSottoScorta: true)).future,
+      );
+
+      expect(page.elementi, isEmpty);
+      expect(page.totaleElementi, 0);
+    });
+
+    test('offline, a line short because of a draft is not cut off by a full page', () async {
+      for (var i = 0; i < 25; i++) {
+        await stockLine('s$i', 'A materiale $i', 1, minimo: 5);
+      }
+      await stockLine('mine', 'Z ultimo', 6, minimo: 5);
+      await unsentScarico('mine', 2);
+      final container = buildContainer(online: false, api: _FakeApiClient());
+      addTearDown(container.dispose);
+
+      final page = await container.read(
+        giacenzeProvider(const GiacenzeQuery(soloSottoScorta: true, pageSize: 20)).future,
+      );
+
+      expect(page.elementi.first.materialeId, 'mine');
+      expect(page.elementi, hasLength(21));
+      expect(page.totaleElementi, 26);
+    });
+
+    test('offline with no stock ever received is unavailable, not "nothing is short"', () async {
+      final container = buildContainer(online: false, api: _FakeApiClient());
+      addTearDown(container.dispose);
+
+      await expectLater(
+        container.read(giacenzeProvider(const GiacenzeQuery(soloSottoScorta: true)).future),
+        throwsA(isA<MagazzinoOfflineException>()),
+      );
+    });
+
+    test('online the server answers what is short, and an unsent scarico can only add to it', () async {
+      await stockLine('m1', 'Tassello', 3, minimo: 2); // 3 - 2 unsent = below 2
+      await stockLine('m2', 'Vite', 50, minimo: 2); // far above, whatever is unsent
+      await unsentScarico('m1', 2);
+      final api = _FakeApiClient(
+        giacenze: const PagedResult(
+          elementi: [
+            GiacenzaDto(
+              id: 'g9',
+              magazzinoId: 'w-van',
+              materialeId: 'm9',
+              quantita: 0,
+              sottoScorta: true,
+              magazzinoNome: 'Furgone Rossi',
+              materialeNome: 'Guarnizione',
+              stockMinimo: 5,
+            ),
+          ],
+          pagina: 1,
+          dimensionePagina: 1,
+          totaleElementi: 3,
+          totalePagine: 3,
+        ),
+      );
+      final container = buildContainer(online: true, api: api);
+      addTearDown(container.dispose);
+
+      final page = await container.read(
+        giacenzeProvider(const GiacenzeQuery(soloSottoScorta: true)).future,
+      );
+
+      expect(api.lastSottoScorta, isTrue, reason: 'the whole warehouse, not its first page');
+      expect(page.elementi.map((g) => g.materialeId), ['m1', 'm9']);
+      expect(page.elementi.first.quantita, 1);
+      expect(page.elementi.first.inAttesaDiInvio, isTrue);
+      expect(page.totaleElementi, 4, reason: 'the server counts 3, the phone knows one more');
+    });
+
+    test('online, a full server page hides neither its own lines nor the phone-only one', () async {
+      await stockLine('m1', 'Tassello', 3, minimo: 2);
+      await unsentScarico('m1', 2);
+      final container = buildContainer(
+        online: true,
+        api: _FakeApiClient(
+          giacenze: PagedResult(
+            elementi: [
+              for (var i = 0; i < 20; i++)
+                GiacenzaDto(
+                  id: 'g$i',
+                  magazzinoId: 'w-van',
+                  materialeId: 's$i',
+                  quantita: 0,
+                  sottoScorta: true,
+                  stockMinimo: 5,
+                ),
+            ],
+            pagina: 1,
+            dimensionePagina: 20,
+            totaleElementi: 35,
+            totalePagine: 2,
+          ),
+        ),
+      );
+      addTearDown(container.dispose);
+
+      final page = await container.read(
+        giacenzeProvider(const GiacenzeQuery(soloSottoScorta: true, pageSize: 20)).future,
+      );
+
+      expect(page.elementi.map((g) => g.materialeId), ['m1', for (var i = 0; i < 20; i++) 's$i']);
+      expect(page.totaleElementi, 36);
     });
   });
 

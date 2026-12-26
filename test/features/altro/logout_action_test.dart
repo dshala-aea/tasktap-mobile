@@ -28,6 +28,8 @@ import 'package:tasktap_mobile/features/altro/logout_action.dart';
 import 'package:tasktap_mobile/presentation/providers/auth_providers.dart';
 import 'package:tasktap_mobile/presentation/screens/profilo/profilo_screen.dart';
 
+import '../../support/localized_test_app.dart';
+
 class _MockUnsentWorkCounter extends Mock implements UnsentWorkCounter {}
 
 class _MockUnsentWorkFlusher extends Mock implements UnsentWorkFlusher {}
@@ -165,7 +167,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(retry: (_, _) => null, 
         overrides: overrides(),
-        child: MaterialApp(home: screen),
+        child: localizedMaterialApp(home: screen),
       ),
     );
     await tester.pump();

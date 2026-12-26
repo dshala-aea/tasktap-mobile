@@ -1,5 +1,5 @@
 import 'package:intl/intl.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 /// Fallback business zone when the tenant zone is unknown or invalid.
@@ -8,6 +8,10 @@ const kDefaultBusinessZoneId = 'Europe/Rome';
 bool _tzInitialized = false;
 
 /// Loads the bundled IANA database once. No network, no platform channel.
+///
+/// `latest_all`, not `latest`: since timezone 0.11 `latest` leaves out every id that IANA keeps as a
+/// link — `UTC`, `Europe/Oslo`, `Atlantic/Reykjavik`, `Asia/Kuwait` and 250 others. They are valid
+/// ids a tenant can be configured with, and [resolveBusinessZoneId] would answer Rome for them.
 void ensureTimeZonesInitialized() {
   if (_tzInitialized) return;
   tzdata.initializeTimeZones();

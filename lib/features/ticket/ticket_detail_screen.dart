@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:flutter/material.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/utils/phone_launcher.dart';
+import '../../core/utils/read_settled.dart';
 import '../../core/auth/access.dart';
 import '../../core/files/capture_store.dart';
 import '../../core/router/app_router.dart';
@@ -1918,7 +1919,9 @@ class _FabbisognoTabState extends ConsumerState<_FabbisognoTab> {
     final api = ref.read(ticketDetailApiClientProvider);
     await api.setMateriali(widget.ticketId, rows);
 
-    final ticket = await ref.read(ticketByIdProvider(widget.ticketId).future);
+    final ticket = await ref.readSettled(
+      ticketByIdProvider(widget.ticketId).future,
+    );
     if (ticket == null) {
       if (mounted) setState(() => _editing = false);
       return;
@@ -2501,16 +2504,18 @@ class _TicketStatusRowState extends ConsumerState<_TicketStatusRow> {
 
   Future<void> _openStatusSheet() async {
     // The full rows, not `ticketStatusMapProvider`'s id→name map: changing status has to know
-    // whether the chosen one closes the ticket (see [_changeStatus]). The provider already orders
-    // by id, so the sheet lists statuses in a stable, predictable sequence instead of whatever
-    // order SQLite happens to return.
+    // whether the chosen one closes the ticket (see [_changeStatus]). Ordered by id, so the sheet
+    // lists statuses in a stable, predictable sequence instead of whatever order SQLite returns.
     //
-    // Awaited, not read: this provider is `autoDispose` and nothing in this subtree watches it, so
-    // a synchronous read answers `AsyncLoading` on the first tap — the sheet would claim the status
-    // list is unavailable on a device that has it.
+    // Read from the table, not from [ticketStatusesProvider]: nothing in this subtree watches that
+    // provider, and Riverpod pauses a stream nobody watches. Its future then never completes (the
+    // tap did nothing), or answers with the list as it was when some other screen last showed it.
     final List<TicketStatuse> statuses;
     try {
-      statuses = await ref.read(ticketStatusesProvider.future);
+      final db = ref.read(appDatabaseProvider);
+      statuses = await (db.select(
+        db.ticketStatuses,
+      )..orderBy([(s) => OrderingTerm.asc(s.id)])).get();
     } catch (_) {
       _report('Elenco stati non disponibile. Attendi la sincronizzazione.');
       return;

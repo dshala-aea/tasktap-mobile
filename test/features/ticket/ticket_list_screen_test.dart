@@ -889,7 +889,7 @@ void main() {
 
       // The wizard, in its repair wording, opened on Dettagli — the step that owns `agentId` —
       // and not on the first step, which is what it opens for references that live there.
-      expect(find.text('Correggi ticket'), findsOneWidget);
+      expect(find.text('Correggi intervento'), findsOneWidget);
       expect(find.text('Dettagli'), findsOneWidget);
       expect(find.text('2 di 4'), findsOneWidget);
       expect(find.text('Perdita idrica'), findsOneWidget);
@@ -926,7 +926,7 @@ void main() {
       await tester.tap(find.text('Correggi'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Correggi ticket'), findsOneWidget);
+      expect(find.text('Correggi intervento'), findsOneWidget);
       expect(find.text('1 di 4'), findsOneWidget);
       expect(find.text(kBlamedFieldNotice), findsOneWidget);
       // The title lives on step 2 and is not on screen — the seed is there, the step is here.

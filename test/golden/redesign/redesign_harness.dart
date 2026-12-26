@@ -42,6 +42,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasktap_mobile/core/theme/app_theme.dart';
+import 'package:tasktap_mobile/l10n/app_localizations.dart';
 
 /// The phone frame every redesign capture uses.
 const Size redesignViewportSize = Size(390, 844);
@@ -110,6 +111,9 @@ Future<void> captureRedesign(
             theme: theme ?? buildAppTheme(brightness: brightness),
             // A capture is evidence, not a debug session.
             debugShowCheckedModeBanner: false,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('it'),
             home: child,
           ),
         ),

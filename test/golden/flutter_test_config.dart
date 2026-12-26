@@ -12,9 +12,11 @@ import 'dart:async';
 
 import 'package:alchemist/alchemist.dart';
 
+import '../support/widget_test_timeout.dart';
 import 'goldens_config.dart';
 
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
+  limitWidgetTests();
   return AlchemistConfig.runWithConfig(
     config: goldenConfig(),
     run: () async => testMain(),

@@ -11,6 +11,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tasktap_mobile/core/utils/read_settled.dart';
 import 'package:tasktap_mobile/core/location/geocoding_service.dart';
 import 'package:tasktap_mobile/core/time/business_time.dart';
 import 'package:tasktap_mobile/core/time/business_time_providers.dart'
@@ -76,7 +77,7 @@ void main() {
     });
 
     test('returns null when no cantiere matches', () async {
-      final result = await container.read(
+      final result = await container.readSettled(
         cantiereByIdProvider('missing').future,
       );
 
@@ -116,7 +117,7 @@ void main() {
             ),
           );
 
-      final result = await container.read(
+      final result = await container.readSettled(
         ticketsForCantiereProvider('cantiere-1').future,
       );
 
@@ -319,7 +320,7 @@ void main() {
         );
         await insertMirrorRow(id: 'w-other-site', cantiereId: 'site-2');
 
-        final rows = await offlineContainer.read(
+        final rows = await offlineContainer.readSettled(
           cantiereWorkLogMirrorProvider('site-1').future,
         );
 

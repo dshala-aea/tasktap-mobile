@@ -139,6 +139,17 @@ GoRouter _makeCreaRapportinoRouter({required String cantiereId}) => GoRouter(
   ],
 );
 
+/// Closes [db] once nothing on screen reads it any more.
+///
+/// After a push the detail stays mounted under the new route, and Riverpod 3 PAUSES the streams of
+/// a screen nobody can see. A paused subscription never receives `done`, so closing the database
+/// under it waits forever and the test hangs instead of failing.
+Future<void> _unmountAndClose(WidgetTester tester, AppDatabase db) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pumpAndSettle();
+  await db.close();
+}
+
 void main() {
   testWidgets('shows cantiere info and an empty tickets section', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());
@@ -264,7 +275,7 @@ void main() {
 
       expect(find.text('CANTIERE-TIMBRA-MARKER:ticketId=ticket-9'), findsOneWidget);
 
-      await db.close();
+      await _unmountAndClose(tester, db);
     },
   );
 
@@ -462,7 +473,7 @@ void main() {
         );
         expect(drafts.single.isLocalOnly, isTrue);
 
-        await db.close();
+        await _unmountAndClose(tester, db);
       },
     );
   });

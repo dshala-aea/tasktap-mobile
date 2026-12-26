@@ -19,6 +19,15 @@ import 'package:tasktap_mobile/features/ticket/new_ticket_form_state.dart';
 
 class MockDio extends Mock implements Dio {}
 
+/// Unmounts inside the test body and lets the next frame settle.
+///
+/// Disposing the ProviderScope arms drift's zero-duration stream-removal timer. Left to the
+/// framework's own teardown, that timer is still pending when the test is checked for leftovers.
+Future<void> _unmount(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('NewTicketFormState', () {
     test('initial state has all fields null', () {
@@ -631,6 +640,7 @@ void main() {
         expect(find.text('Apri form'), findsOneWidget);
 
         await flushSnackBarTimer(tester);
+        await _unmount(tester);
       },
     );
 
@@ -670,6 +680,7 @@ void main() {
         expect(rows.single.tagsJson, '["urgente","garanzia"]');
 
         await flushSnackBarTimer(tester);
+        await _unmount(tester);
       },
     );
 
@@ -937,6 +948,7 @@ void main() {
           findsOneWidget,
         );
         await flushSnackBarTimer(tester);
+        await _unmount(tester);
       },
     );
 
@@ -1024,6 +1036,7 @@ void main() {
         );
 
         await flushSnackBarTimer(tester);
+        await _unmount(tester);
       },
     );
 
@@ -1071,6 +1084,7 @@ void main() {
           findsOneWidget,
         );
         await flushSnackBarTimer(tester);
+        await _unmount(tester);
       },
     );
 
@@ -1102,6 +1116,7 @@ void main() {
       expect(rows.single.statusId, 2);
 
       await flushSnackBarTimer(tester);
+      await _unmount(tester);
     });
 
     testWidgets(
@@ -1148,6 +1163,7 @@ void main() {
         final synced = await db.select(db.pendingTickets).get();
         expect(synced.single.state, 'submitted');
         expect(synced.single.serverTicketId, 'server-ticket-1');
+        await _unmount(tester);
       },
     );
   });

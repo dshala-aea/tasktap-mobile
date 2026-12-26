@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:tasktap_mobile/core/icons/app_lucide_icons.dart';
 
+import '../utils/read_settled.dart';
 import '../../domain/auth/auth_user.dart';
 import '../../presentation/providers/auth_providers.dart';
 import '../theme/app_colors.dart';
@@ -225,7 +226,9 @@ class _BiometricLockState extends ConsumerState<BiometricLock> with WidgetsBindi
     // session". Wait for the auth state to resolve, bounded.
     _sessionWaitTimedOut = false;
     try {
-      final user = await ref.read(authStateProvider.future).timeout(widget.sessionWait);
+      final user = await ref
+          .readSettled(authStateProvider.future)
+          .timeout(widget.sessionWait);
       return user != null || repo.currentUser != null;
     } catch (_) {
       final has = repo.currentUser != null;

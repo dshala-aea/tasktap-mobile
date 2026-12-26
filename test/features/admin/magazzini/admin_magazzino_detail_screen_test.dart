@@ -2,7 +2,7 @@
 // test/features/admin/magazzini/admin_magazzino_detail_screen_test.dart
 //
 // The redesigned Magazzino detail on the wave-0 summary shell: SummaryHero + Modifica, then
-// Sintesi (sotto scorta) → Movimenti → Documenti, with no FAB. Stock and movements are online-only
+// Sintesi (sotto scorta) → Movimenti → Documenti, with no FAB. Stock and movements are read on demand
 // and must stay on demand: opening the detail performs no network read.
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -338,7 +338,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.giacenzeCalls, 0);
-    expect(find.textContaining('solo online'), findsOneWidget);
+    expect(find.textContaining('non ha ancora scaricato le giacenze'), findsOneWidget);
     expect(find.text('Riprova'), findsOneWidget);
 
     await _unmount(tester);

@@ -14,6 +14,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tasktap_mobile/core/utils/read_settled.dart';
 import 'package:tasktap_mobile/core/location/location_service.dart';
 import 'package:tasktap_mobile/core/time/business_time.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
@@ -440,7 +441,7 @@ void main() {
 
       // Today's view — the sessions card and the "Ore lavorate oggi" total use it — cannot see it.
       final today = deriveShiftState(
-        await container.read(todaySessionsProvider.future),
+        await container.readSettled(todaySessionsProvider.future),
       );
       expect(today.isOnShift, isFalse);
 

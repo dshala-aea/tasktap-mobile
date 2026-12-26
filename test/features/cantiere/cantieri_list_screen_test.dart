@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show Value;
+import 'package:dio/dio.dart' show Dio;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,17 @@ import 'package:tasktap_mobile/core/time/business_time.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart';
 import 'package:tasktap_mobile/features/cantiere/cantieri_list_screen.dart';
+
+/// A sync that counts its runs instead of reaching the network, whose platform channels never answer
+/// in a widget test — with the real one the pull below could never finish.
+class _CountingSync extends SyncNotifier {
+  _CountingSync(AppDatabase db) : super(SyncService(db: db, dio: Dio()), db);
+
+  int runs = 0;
+
+  @override
+  Future<void> performSync() async => runs++;
+}
 
 Future<void> _pumpScreen(
   WidgetTester tester,
@@ -117,7 +129,12 @@ void main() {
     // technician to pull down, and the one this test is about.
     await db.setLastSync(DateTime.utc(2026, 10, 1));
 
-    await _pumpScreen(tester, db);
+    final sync = _CountingSync(db);
+    await _pumpScreen(
+      tester,
+      db,
+      extraOverrides: [syncProvider.overrideWith((ref) => sync)],
+    );
 
     expect(find.text('Nessun cantiere in corso'), findsOneWidget);
     expect(find.byType(RefreshIndicator), findsOneWidget);
@@ -133,6 +150,7 @@ void main() {
     await tester.pump();
     expect(find.byType(RefreshProgressIndicator), findsOneWidget);
     await tester.pumpAndSettle();
+    expect(sync.runs, 1, reason: 'the pull has to start a sync, not only draw the spinner');
 
     await db.close();
   });

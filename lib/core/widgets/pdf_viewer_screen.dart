@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_pdfview/flutter_pdfview.dart';
 
+import 'screen_header.dart';
+
 /// In-app PDF viewer for ticket/report attachments.
 ///
 /// A PDF used to leave the app through `open_filex`, which reads as "download it first" even when
@@ -38,9 +40,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
   Widget build(BuildContext context) {
     final viewerBuilder = widget.viewerBuilder;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      ),
+      appBar: ScreenHeaderBar(title: widget.title),
       body: viewerBuilder != null
           ? viewerBuilder(widget.filePath)
           : _error != null
