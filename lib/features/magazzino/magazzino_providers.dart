@@ -42,22 +42,29 @@ final giacenzeProvider = FutureProvider.autoDispose
           page = await client.getGiacenze(
             q: query.q,
             magazzinoId: query.magazzinoId,
-            // Never let the server's pre-netting verdict decide which rows exist: a draft scarico
-            // can push a line below its minimum after the server computed `sottoScorta`.
-            sottoScorta: null,
+            // The shortage question is answered by the server, over the whole warehouse. Filtering
+            // here a page asked for without the flag only looked at its first `pageSize` lines, and
+            // the screen then said "tutte sopra soglia" for shortages further down the list. The
+            // lines only this phone knows are short are added below, by [_onlyShort].
+            sottoScorta: query.soloSottoScorta ? true : null,
             pageSize: query.pageSize,
           );
         } catch (e) {
           // A transport/server fault falls back to the last synced mirror; a 4xx (permission,
           // validation) must surface, because the mirror would hide a real refusal.
           if (!isTransportOrServerFault(e)) rethrow;
+          if (!await _hasStockMirror(ref)) rethrow;
           page = await _giacenzeFromMirror(ref, query);
         }
       } else {
+        // An empty mirror is a phone that never received any stock, not a warehouse with nothing
+        // short: answering an empty page made the screens say every material is above its minimum.
+        if (!await _hasStockMirror(ref)) throw const MagazzinoOfflineException();
         page = await _giacenzeFromMirror(ref, query);
       }
-      final netted = await _netPendingDrafts(ref, page);
-      return query.soloSottoScorta ? _onlyShort(netted) : netted;
+      final pending = await _pendingScarichi(ref);
+      final netted = _netPendingDrafts(page, pending);
+      return query.soloSottoScorta ? _onlyShort(ref, query, netted, pending) : netted;
     });
 
 /// Timestamp of the last stock payload applied to this device, for the offline "aggiornato alle
@@ -71,6 +78,15 @@ final giacenzeMirrorSyncedAtProvider = FutureProvider.autoDispose<DateTime?>((re
   return row?.read(db.giacenze.lastSyncedAt.max());
 });
 
+/// Whether this device has ever received a stock line.
+Future<bool> _hasStockMirror(Ref ref) async {
+  final db = ref.watch(appDatabaseProvider);
+  return await (db.select(db.giacenze)..limit(1)).getSingleOrNull() != null;
+}
+
+/// The mirror's lines for [query], shortage filter excluded: a line can fall below its minimum only
+/// once the unsent scarico is subtracted, so [_onlyShort] applies it — and, for the same reason, a
+/// shortage query gets every line here and is cut to [GiacenzeQuery.pageSize] there.
 Future<PagedResult<GiacenzaDto>> _giacenzeFromMirror(
   Ref ref,
   GiacenzeQuery query,
@@ -80,8 +96,6 @@ Future<PagedResult<GiacenzaDto>> _giacenzeFromMirror(
   if (query.magazzinoId != null) {
     select = select..where((g) => g.magazzinoId.equals(query.magazzinoId!));
   }
-  // The shortage filter is applied after draft netting, never here: a line can fall below its
-  // minimum only once the unsent scarico is subtracted.
   final rows = await (select
         ..orderBy([
           (g) => OrderingTerm.asc(g.materialeNome),
@@ -101,7 +115,7 @@ Future<PagedResult<GiacenzaDto>> _giacenzeFromMirror(
             )
             .toList();
 
-  final page = filtered.take(query.pageSize).map((g) {
+  final page = (query.soloSottoScorta ? filtered : filtered.take(query.pageSize)).map((g) {
     final min = g.stockMinimo;
     return GiacenzaDto(
       id: '${g.magazzinoId}:${g.materialeId}',
@@ -127,12 +141,11 @@ Future<PagedResult<GiacenzaDto>> _giacenzeFromMirror(
   );
 }
 
-/// Draft report lines have not reached `/submit`, so the server has not created their scarico
-/// yet. The screen shows the server/mirror quantity net of them, flagged "in attesa di invio".
-Future<PagedResult<GiacenzaDto>> _netPendingDrafts(
-  Ref ref,
-  PagedResult<GiacenzaDto> page,
-) async {
+String _lineKey(String magazzinoId, String materialeId) => '$magazzinoId:$materialeId';
+
+/// Quantities on draft report lines, by [_lineKey]. They have not reached `/submit`, so the server
+/// has not created their scarico yet.
+Future<Map<String, double>> _pendingScarichi(Ref ref) async {
   final db = ref.watch(appDatabaseProvider);
   final drafts = await (db.select(db.draftReports)
         ..where(
@@ -141,7 +154,7 @@ Future<PagedResult<GiacenzaDto>> _netPendingDrafts(
               d.submissionState.isNotValue('submitted'),
         ))
       .get();
-  if (drafts.isEmpty) return page;
+  if (drafts.isEmpty) return const {};
 
   final reportIds = drafts.map((d) => d.id).toSet();
   final lines = await (db.select(db.reportMateriali)
@@ -149,19 +162,27 @@ Future<PagedResult<GiacenzaDto>> _netPendingDrafts(
           (m) => m.reportId.isIn(reportIds) & m.magazzinoId.isNotNull(),
         ))
       .get();
-  if (lines.isEmpty) return page;
 
   final pending = <String, double>{};
   for (final line in lines) {
     final magazzinoId = line.magazzinoId;
-    if (magazzinoId == null || line.materialeId == null) continue;
-    final key = '$magazzinoId:${line.materialeId}';
+    final materialeId = line.materialeId;
+    if (magazzinoId == null || materialeId == null) continue;
+    final key = _lineKey(magazzinoId, materialeId);
     pending[key] = (pending[key] ?? 0) + line.quantity;
   }
+  return pending;
+}
+
+/// The page net of [pending], each touched line flagged "in attesa di invio".
+PagedResult<GiacenzaDto> _netPendingDrafts(
+  PagedResult<GiacenzaDto> page,
+  Map<String, double> pending,
+) {
   if (pending.isEmpty) return page;
 
   final items = page.elementi.map((g) {
-    final deducted = pending['${g.magazzinoId}:${g.materialeId}'];
+    final deducted = pending[_lineKey(g.magazzinoId, g.materialeId)];
     if (deducted == null || deducted <= 0) return g;
     final net = g.quantita - deducted;
     final min = g.stockMinimo;
@@ -191,14 +212,43 @@ Future<PagedResult<GiacenzaDto>> _netPendingDrafts(
   );
 }
 
-PagedResult<GiacenzaDto> _onlyShort(PagedResult<GiacenzaDto> page) {
-  final items = page.elementi.where((g) => g.sottoScorta).toList();
+/// The short lines of [page], plus the ones only this phone knows about: a draft scarico can push a
+/// line below its minimum while the server, which has not received it, still counts it as fine and
+/// leaves it out of its shortage list. Those come from the mirror.
+Future<PagedResult<GiacenzaDto>> _onlyShort(
+  Ref ref,
+  GiacenzeQuery query,
+  PagedResult<GiacenzaDto> page,
+  Map<String, double> pending,
+) async {
+  final short = page.elementi.where((g) => g.sottoScorta).toList();
+  // Lines the source counted as short and did not send, because they are past its page.
+  final notSent = page.totaleElementi - page.elementi.length;
+
+  if (pending.isNotEmpty) {
+    final listed = {for (final g in page.elementi) _lineKey(g.magazzinoId, g.materialeId)};
+    final mirror = await _giacenzeFromMirror(ref, query);
+    final onlyHere = PagedResult(
+      elementi: [
+        for (final g in mirror.elementi)
+          // Already short without the draft: the server lists it, on this page or a later one.
+          if (!g.sottoScorta && !listed.contains(_lineKey(g.magazzinoId, g.materialeId))) g,
+      ],
+      pagina: 1,
+      dimensionePagina: query.pageSize,
+      totaleElementi: mirror.totaleElementi,
+      totalePagine: 1,
+    );
+    short.addAll(_netPendingDrafts(onlyHere, pending).elementi.where((g) => g.sottoScorta));
+  }
+
+  final total = short.length + notSent;
   return PagedResult(
-    elementi: items,
+    elementi: short.take(query.pageSize).toList(),
     pagina: page.pagina,
-    dimensionePagina: page.dimensionePagina,
-    totaleElementi: items.length,
-    totalePagine: items.isEmpty ? 0 : 1,
+    dimensionePagina: query.pageSize,
+    totaleElementi: total,
+    totalePagine: (total + query.pageSize - 1) ~/ query.pageSize,
   );
 }
 
