@@ -203,6 +203,9 @@ void main() {
         // carried that table since schema 24. Without it here the step crashes with
         // `no such table`; today's DDL already declares the column, so the guard skips the add.
         'ticket_materiali',
+        // `schedule_assignees` too: schema 65 adds its crew provenance columns, and every v33 device
+        // has carried that table since schema 6. Same fixture gap as `schedules` above.
+        'schedule_assignees',
       ]);
     });
 

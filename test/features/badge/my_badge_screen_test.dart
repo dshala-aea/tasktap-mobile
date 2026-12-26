@@ -19,6 +19,7 @@ import 'package:tasktap_mobile/features/altro/altro_hub_screen.dart';
 import 'package:tasktap_mobile/features/badge/badge_providers.dart';
 import 'package:tasktap_mobile/features/badge/my_badge_screen.dart';
 import 'package:tasktap_mobile/presentation/providers/auth_providers.dart';
+import 'package:tasktap_mobile/l10n/app_localizations.dart';
 
 BadgeCard _card(String token, {String? photoUrl, String status = 'Active'}) => BadgeCard(
   badgeId: 'b1',
@@ -409,7 +410,12 @@ void main() {
           authRepositoryProvider.overrideWithValue(repo),
           cachedEntitlementProvider.overrideWith((ref) async => null),
         ],
-        child: MaterialApp.router(routerConfig: router),
+        child: MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('it'),
+        ),
       ),
     );
     await tester.pumpAndSettle();

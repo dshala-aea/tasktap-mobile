@@ -507,12 +507,14 @@ void main() {
   });
 
   group('onRequest — proactive refresh backoff (identity provider unreachable)', () {
-    AuthUser stale() => AuthUser(
+    // Expired five minutes before [now], on the interceptor's own clock: measured against the wall
+    // clock instead, the token stops being stale the day the calendar passes the fixed `now`.
+    AuthUser stale(DateTime now) => AuthUser(
       id: 'u1',
       email: 'tech@tasktap.io',
       accessToken: 'stale-token',
       refreshToken: 'refresh',
-      expiresAt: DateTime.now().toUtc().subtract(const Duration(minutes: 5)),
+      expiresAt: now.toUtc().subtract(const Duration(minutes: 5)),
     );
 
     Future<void> send(AuthInterceptor i) async {
@@ -526,7 +528,7 @@ void main() {
     test('after a NetworkError the next request within 45 s skips the refresh; after it, retries',
         () async {
       var now = DateTime.utc(2026, 11, 25, 10);
-      when(() => repo.currentUser).thenReturn(stale());
+      when(() => repo.currentUser).thenReturn(stale(now));
       when(
         () => repo.refreshSession(),
       ).thenAnswer((_) async => (user: null, failure: const NetworkError()));
@@ -547,7 +549,7 @@ void main() {
 
     test('UnknownAuthError backs off too; a success clears the backoff', () async {
       var now = DateTime.utc(2026, 11, 25, 10);
-      when(() => repo.currentUser).thenReturn(stale());
+      when(() => repo.currentUser).thenReturn(stale(now));
       when(
         () => repo.refreshSession(),
       ).thenAnswer((_) async => (user: null, failure: const UnknownAuthError('x')));
@@ -567,7 +569,7 @@ void main() {
     });
 
     test('SessionExpired does not back off (the 401 path owns the forced end)', () async {
-      when(() => repo.currentUser).thenReturn(stale());
+      when(() => repo.currentUser).thenReturn(stale(DateTime.now()));
       when(
         () => repo.refreshSession(),
       ).thenAnswer((_) async => (user: null, failure: const SessionExpired()));

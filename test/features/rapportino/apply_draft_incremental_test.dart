@@ -277,13 +277,17 @@ void main() {
     expect(after.kmTraveled, 20, reason: 'a field the technician did not touch still updates');
   });
 
-  test('Applying_never_sets_signoff_or_submits', () async {
+  test('Applying_never_signs_or_submits', () async {
     await h.feed.apply(
       _session,
       _draft(workers: [_worker(_me, hours: 3)], signoff: 'Il cliente ha accettato'),
     );
     final r = await h.header();
-    expect(r.customerSignoffText, isNull, reason: 'sign-off is never written by an AI path');
+    // The TEXT ("Osservazioni cliente") is one of the header fields the draft fills since
+    // 2026-11-16, editable until the customer signs. What no AI path may write is the act of
+    // signing: the moment of sign-off, either signature, or the submission.
+    expect(r.customerSignoffText, 'Il cliente ha accettato');
+    expect(r.customerSignoffAt, isNull, reason: 'the sign-off is never dated by an AI path');
     expect(r.customerSignatureAllegatoId, isNull);
     expect(r.technicianSignatureAllegatoId, isNull);
     expect(r.stato, 'Bozza');

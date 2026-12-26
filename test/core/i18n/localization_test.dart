@@ -20,7 +20,8 @@ void main() {
       ),
     );
 
-    expect(l10n.navInterventi, 'Interventi');
-    expect(l10n.navFeriePermessi, 'Ferie e Permessi');
+    // The nouns come from the domain lexicon (a tenant may rename them), so they are arguments.
+    expect(l10n.navInterventi('Interventi'), 'Interventi');
+    expect(l10n.navFeriePermessi('Ferie e Permessi'), 'Ferie e Permessi');
   });
 }

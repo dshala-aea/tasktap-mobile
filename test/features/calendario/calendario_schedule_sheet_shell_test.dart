@@ -29,6 +29,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:tasktap_mobile/core/router/app_router.dart';
 import 'package:tasktap_mobile/core/widgets/bottom_nav.dart';
 import 'package:tasktap_mobile/data/api/dio_client.dart';
+import 'package:tasktap_mobile/data/entitlements/entitlement_repository.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart';
 import 'package:tasktap_mobile/domain/auth/auth_user.dart';
@@ -127,6 +128,15 @@ void main() {
   testWidgets('a Calendario event sheet is hosted by the root navigator (clears AppBottomNav)', (
     tester,
   ) async {
+    // The Calendario tab belongs to the `pianificazione` module: a device that has never been
+    // answered by /auth/me offers only the field-seat baseline, which does not include it.
+    await EntitlementRepository(db).write(
+      features: ['clienti', 'team', 'sistema', 'rapportini', 'pianificazione'],
+      capabilities: ['pianificazione.schedule.read'],
+      seatType: 'field',
+      fetchedAt: DateTime.utc(2026, 6, 21),
+    );
+
     await tester.pumpWidget(
       ProviderScope(retry: (_, _) => null, 
         overrides: [
