@@ -264,6 +264,11 @@ void main() {
 
       expect(find.text('CANTIERE-TIMBRA-MARKER:ticketId=ticket-9'), findsOneWidget);
 
+      // The detail is still mounted under the pushed route, and Riverpod 3 PAUSES the streams of a
+      // screen nobody can see. A paused subscription never receives `done`, so closing the database
+      // under it waits forever: unmount first.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
       await db.close();
     },
   );

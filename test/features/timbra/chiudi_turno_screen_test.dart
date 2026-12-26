@@ -23,6 +23,8 @@ import 'package:tasktap_mobile/data/timbratura/cantiere_worklog_api_client.dart'
 import 'package:tasktap_mobile/data/timbratura/gps_enabled_flag.dart';
 import 'package:tasktap_mobile/features/timbra/chiudi_turno_screen.dart';
 
+import '../../support/server_time_label.dart';
+
 // ── Fakes ─────────────────────────────────────────────────────────────────────
 
 class _FakeLocationService extends ILocationService {
@@ -105,8 +107,8 @@ class _FakeApiClient extends CantiereWorklogApiClient {
           (s) => CantiereMobileSessionResult(
             clientId: s.clientId,
             cantiereWorkLogId: 'wl-${s.clientId}',
-            startTime: s.startTime,
-            endTime: s.endTime,
+            startTime: serverTimeLabel(s.startTime),
+            endTime: s.endTime == null ? null : serverTimeLabel(s.endTime!),
             isActive: s.endTime == null,
           ),
         )

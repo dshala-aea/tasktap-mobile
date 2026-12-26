@@ -14,6 +14,8 @@ import 'package:tasktap_mobile/data/sync/sync_service.dart';
 import 'package:tasktap_mobile/data/timbratura/cantiere_worklog_api_client.dart';
 import 'package:tasktap_mobile/features/cantiere/cantiere_close_sheet.dart';
 
+import '../../support/server_time_label.dart';
+
 // ── Fakes ─────────────────────────────────────────────────────────────────────
 
 class _FakeApiClient extends CantiereWorklogApiClient {
@@ -72,8 +74,8 @@ class _FakeApiClient extends CantiereWorklogApiClient {
           (s) => CantiereMobileSessionResult(
             clientId: s.clientId,
             cantiereWorkLogId: 'wl-${s.clientId}',
-            startTime: s.startTime,
-            endTime: s.endTime,
+            startTime: serverTimeLabel(s.startTime),
+            endTime: s.endTime == null ? null : serverTimeLabel(s.endTime!),
             isActive: s.endTime == null,
           ),
         )

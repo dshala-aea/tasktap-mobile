@@ -34,6 +34,8 @@ import 'package:tasktap_mobile/features/cantiere/cantiere_providers.dart';
 import 'package:tasktap_mobile/features/timbra/cantiere_timbra_screen.dart';
 import 'package:tasktap_mobile/presentation/providers/auth_providers.dart';
 
+import '../../support/server_time_label.dart';
+
 // ── Fakes ─────────────────────────────────────────────────────────────────────
 
 /// Fake LocationService that always returns a fixed coord.
@@ -192,8 +194,8 @@ class _FakeApiClient extends CantiereWorklogApiClient {
           (s) => CantiereMobileSessionResult(
             clientId: s.clientId,
             cantiereWorkLogId: 'wl-${s.clientId}',
-            startTime: s.startTime,
-            endTime: s.endTime,
+            startTime: serverTimeLabel(s.startTime),
+            endTime: s.endTime == null ? null : serverTimeLabel(s.endTime!),
             isActive: s.endTime == null,
           ),
         )
