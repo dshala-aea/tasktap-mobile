@@ -26,9 +26,8 @@ import '../../ticket/steps/step_assegnazione.dart' show techniciansProvider;
 ///
 /// The warehouse travels as `extra` from the list row that pushed here (there is no
 /// `GET /api/magazzino/{id}` call site to re-fetch it), so the screen reads no entity at open.
-/// Stock and movements are online-only and arrive through the existing giacenze/movimenti
-/// providers, but only after a tap: a warehouse detail must not spend two network reads just to
-/// open, and a stale quantity is worse than an explicit "load from the server" affordance.
+/// Stock and movements arrive through the existing giacenze/movimenti providers, but only after a
+/// tap: a warehouse detail must not spend two network reads just to open.
 ///
 /// The prototype's `148 articoli` total and its `6 sotto scorta` hero status are not in the
 /// warehouse entity. The short-stock count is shown once the on-demand read lands; the article
@@ -194,10 +193,8 @@ class _AdminMagazzinoDetailScreenState extends ConsumerState<AdminMagazzinoDetai
         else
           async.when(
             loading: () => const _LoadingRow(label: 'Caricamento scorte…'),
-            error: (_, _) => _ErrorBlock(
-              message:
-                  'Le scorte si leggono solo online: un valore vecchio è '
-                  'peggio di nessun valore.',
+            error: (e, _) => _ErrorBlock(
+              message: giacenzeUnavailableMessage(e),
               onRetry: () => ref.invalidate(giacenzeProvider(query)),
             ),
             data: (page) => page.elementi.isEmpty

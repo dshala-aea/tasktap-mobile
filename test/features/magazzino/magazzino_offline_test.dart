@@ -243,6 +243,53 @@ void main() {
       expect(page.totaleElementi, 1);
     });
 
+    test('a line exactly at its minimum is short, as it is for the server', () async {
+      await stockLine('at', 'Al minimo', 5, minimo: 5);
+      await stockLine('above', 'Sopra', 6, minimo: 5);
+      await stockLine('drafted', 'Portato al minimo', 7, minimo: 5);
+      await unsentScarico('drafted', 2);
+      final container = buildContainer(online: false, api: _FakeApiClient());
+      addTearDown(container.dispose);
+
+      final page = await container.read(
+        giacenzeProvider(const GiacenzeQuery(soloSottoScorta: true)).future,
+      );
+
+      expect(page.elementi.map((g) => g.materialeId), ['drafted', 'at']);
+      expect(page.totaleElementi, 2);
+    });
+
+    test('a synced phone with no stock lines has nothing short; that is the real answer', () async {
+      await db.setLastSync(DateTime.utc(2026, 12, 16));
+      final container = buildContainer(online: false, api: _FakeApiClient());
+      addTearDown(container.dispose);
+
+      final page = await container.read(
+        giacenzeProvider(const GiacenzeQuery(soloSottoScorta: true)).future,
+      );
+
+      expect(page.elementi, isEmpty);
+      expect(page.totaleElementi, 0);
+    });
+
+    test('offline, a line short because of a draft is not cut off by a full page', () async {
+      for (var i = 0; i < 25; i++) {
+        await stockLine('s$i', 'A materiale $i', 1, minimo: 5);
+      }
+      await stockLine('mine', 'Z ultimo', 6, minimo: 5);
+      await unsentScarico('mine', 2);
+      final container = buildContainer(online: false, api: _FakeApiClient());
+      addTearDown(container.dispose);
+
+      final page = await container.read(
+        giacenzeProvider(const GiacenzeQuery(soloSottoScorta: true, pageSize: 20)).future,
+      );
+
+      expect(page.elementi.first.materialeId, 'mine');
+      expect(page.elementi, hasLength(21));
+      expect(page.totaleElementi, 26);
+    });
+
     test('offline with no stock ever received is unavailable, not "nothing is short"', () async {
       final container = buildContainer(online: false, api: _FakeApiClient());
       addTearDown(container.dispose);
@@ -285,10 +332,45 @@ void main() {
       );
 
       expect(api.lastSottoScorta, isTrue, reason: 'the whole warehouse, not its first page');
-      expect(page.elementi.map((g) => g.materialeId), ['m9', 'm1']);
-      expect(page.elementi.last.quantita, 1);
-      expect(page.elementi.last.inAttesaDiInvio, isTrue);
+      expect(page.elementi.map((g) => g.materialeId), ['m1', 'm9']);
+      expect(page.elementi.first.quantita, 1);
+      expect(page.elementi.first.inAttesaDiInvio, isTrue);
       expect(page.totaleElementi, 4, reason: 'the server counts 3, the phone knows one more');
+    });
+
+    test('online, a full server page hides neither its own lines nor the phone-only one', () async {
+      await stockLine('m1', 'Tassello', 3, minimo: 2);
+      await unsentScarico('m1', 2);
+      final container = buildContainer(
+        online: true,
+        api: _FakeApiClient(
+          giacenze: PagedResult(
+            elementi: [
+              for (var i = 0; i < 20; i++)
+                GiacenzaDto(
+                  id: 'g$i',
+                  magazzinoId: 'w-van',
+                  materialeId: 's$i',
+                  quantita: 0,
+                  sottoScorta: true,
+                  stockMinimo: 5,
+                ),
+            ],
+            pagina: 1,
+            dimensionePagina: 20,
+            totaleElementi: 35,
+            totalePagine: 2,
+          ),
+        ),
+      );
+      addTearDown(container.dispose);
+
+      final page = await container.read(
+        giacenzeProvider(const GiacenzeQuery(soloSottoScorta: true, pageSize: 20)).future,
+      );
+
+      expect(page.elementi.map((g) => g.materialeId), ['m1', for (var i = 0; i < 20; i++) 's$i']);
+      expect(page.totaleElementi, 36);
     });
   });
 

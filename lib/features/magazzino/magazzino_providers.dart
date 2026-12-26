@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/utils/error_message.dart' show isTransportOrServerFault;
+import '../../core/utils/error_message.dart' show humanErrorMessage, isTransportOrServerFault;
 import '../../data/local/app_database.dart';
 import '../../data/magazzino/magazzino_api_client.dart';
 import '../../data/sync/connectivity_provider.dart';
@@ -19,17 +19,15 @@ final materialiCatalogProvider =
           .watch();
     });
 
-/// Current stock, straight from the server.
+/// Current stock: the server's answer online, the last synced copy when it cannot be reached.
 ///
-/// Not a Drift stream like the catalogue above, and not cached. A stock level is the one figure in
-/// this app that is actively harmful when stale: a technician who reads "4 in stock" from Tuesday's
-/// mirror and drives out without the part has been misled by the app, where "non disponibile
-/// offline" would have sent them to the phone instead. So this reads through, and the screen says
-/// so when it cannot.
+/// A stale quantity can send a technician out without the part, so the server always wins when it
+/// answers, and the screen dates the copy it shows offline ([giacenzeMirrorSyncedAtProvider]). A
+/// phone that has never synced has no copy to show: that is [MagazzinoOfflineException], never an
+/// empty list, which the screens read as "nothing is short".
 ///
-/// It watches [isOnlineProvider] — not for the value, but because that watch is what brings the
-/// list back on its own. Without it the provider kept its failure from the offline moment until
-/// the technician pulled to refresh, on a screen that was by then perfectly connected.
+/// It watches [isOnlineProvider] — not for the value, but because that watch is what replaces the
+/// offline copy on its own when the signal comes back.
 ///
 /// Autodisposed and family-keyed on the search term so switching filters does not hold a stale
 /// page alive behind the new one.
@@ -57,14 +55,14 @@ final giacenzeProvider = FutureProvider.autoDispose
           page = await _giacenzeFromMirror(ref, query);
         }
       } else {
-        // An empty mirror is a phone that never received any stock, not a warehouse with nothing
-        // short: answering an empty page made the screens say every material is above its minimum.
+        // Never synced: an empty page here made the screens say every material is above its minimum.
         if (!await _hasStockMirror(ref)) throw const MagazzinoOfflineException();
         page = await _giacenzeFromMirror(ref, query);
       }
       final pending = await _pendingScarichi(ref);
-      final netted = _netPendingDrafts(page, pending);
-      return query.soloSottoScorta ? _onlyShort(ref, query, netted, pending) : netted;
+      return query.soloSottoScorta
+          ? _onlyShort(ref, query, page, pending)
+          : _netPendingDrafts(page, pending);
     });
 
 /// Timestamp of the last stock payload applied to this device, for the offline "aggiornato alle
@@ -78,13 +76,16 @@ final giacenzeMirrorSyncedAtProvider = FutureProvider.autoDispose<DateTime?>((re
   return row?.read(db.giacenze.lastSyncedAt.max());
 });
 
-/// Whether this device has ever received a stock line.
+/// Whether the mirror can speak for the tenant's stock. Once something has synced, an empty mirror
+/// is the real answer (no stock lines); before that it only means "not downloaded yet". Same rule as
+/// [magazziniProvider].
 Future<bool> _hasStockMirror(Ref ref) async {
   final db = ref.watch(appDatabaseProvider);
-  return await (db.select(db.giacenze)..limit(1)).getSingleOrNull() != null;
+  return await (db.select(db.giacenze)..limit(1)).getSingleOrNull() != null ||
+      await db.getLastSync() != null;
 }
 
-/// The mirror's lines for [query], shortage filter excluded: a line can fall below its minimum only
+/// The mirror's lines for [query], shortage filter excluded: a line can become short only
 /// once the unsent scarico is subtracted, so [_onlyShort] applies it — and, for the same reason, a
 /// shortage query gets every line here and is cut to [GiacenzeQuery.pageSize] there.
 Future<PagedResult<GiacenzaDto>> _giacenzeFromMirror(
@@ -122,7 +123,7 @@ Future<PagedResult<GiacenzaDto>> _giacenzeFromMirror(
       magazzinoId: g.magazzinoId,
       materialeId: g.materialeId,
       quantita: g.quantita,
-      sottoScorta: min != null && g.quantita < min,
+      sottoScorta: _isShort(g.quantita, min),
       magazzinoNome: g.magazzinoNome,
       materialeNome: g.materialeNome,
       unitOfMeasure: g.unitaDiMisura,
@@ -140,6 +141,10 @@ Future<PagedResult<GiacenzaDto>> _giacenzeFromMirror(
         : (filtered.length + query.pageSize - 1) ~/ query.pageSize,
   );
 }
+
+/// The server's own rule (`AppMagazzinoReadModel`): a line AT its minimum is already short. Needed
+/// here only for the quantities the server has not judged, the mirror's and those net of drafts.
+bool _isShort(double quantita, double? minimo) => minimo != null && quantita <= minimo;
 
 String _lineKey(String magazzinoId, String materialeId) => '$magazzinoId:$materialeId';
 
@@ -193,7 +198,7 @@ PagedResult<GiacenzaDto> _netPendingDrafts(
       quantita: net,
       // Never clear the server's own shortage verdict with client arithmetic; local netting may
       // only escalate it.
-      sottoScorta: g.sottoScorta || (min != null && net < min),
+      sottoScorta: g.sottoScorta || _isShort(net, min),
       magazzinoNome: g.magazzinoNome,
       magazzinoTipo: g.magazzinoTipo,
       materialeNome: g.materialeNome,
@@ -212,39 +217,45 @@ PagedResult<GiacenzaDto> _netPendingDrafts(
   );
 }
 
-/// The short lines of [page], plus the ones only this phone knows about: a draft scarico can push a
-/// line below its minimum while the server, which has not received it, still counts it as fine and
+/// The short lines of [page], plus the ones only this phone knows about: a draft scarico can bring a
+/// line down to its minimum while the server, which has not received it, still counts it as fine and
 /// leaves it out of its shortage list. Those come from the mirror.
+///
+/// They come first and are never cut: nothing else tells the technician about them, and after a full
+/// server page they would fall off the end.
 Future<PagedResult<GiacenzaDto>> _onlyShort(
   Ref ref,
   GiacenzeQuery query,
   PagedResult<GiacenzaDto> page,
   Map<String, double> pending,
 ) async {
-  final short = page.elementi.where((g) => g.sottoScorta).toList();
-  // Lines the source counted as short and did not send, because they are past its page.
-  final notSent = page.totaleElementi - page.elementi.length;
+  final short = <GiacenzaDto>[];
+  final shortHereOnly = <GiacenzaDto>[];
+  final listed = <String>{};
 
-  if (pending.isNotEmpty) {
-    final listed = {for (final g in page.elementi) _lineKey(g.magazzinoId, g.materialeId)};
-    final mirror = await _giacenzeFromMirror(ref, query);
-    final onlyHere = PagedResult(
-      elementi: [
-        for (final g in mirror.elementi)
-          // Already short without the draft: the server lists it, on this page or a later one.
-          if (!g.sottoScorta && !listed.contains(_lineKey(g.magazzinoId, g.materialeId))) g,
-      ],
-      pagina: 1,
-      dimensionePagina: query.pageSize,
-      totaleElementi: mirror.totaleElementi,
-      totalePagine: 1,
-    );
-    short.addAll(_netPendingDrafts(onlyHere, pending).elementi.where((g) => g.sottoScorta));
+  void add(PagedResult<GiacenzaDto> source, {required bool alreadyShort}) {
+    final netted = _netPendingDrafts(source, pending).elementi;
+    for (final (i, before) in source.elementi.indexed) {
+      if (!listed.add(_lineKey(before.magazzinoId, before.materialeId))) continue;
+      if (before.sottoScorta) {
+        if (alreadyShort) short.add(netted[i]);
+      } else if (netted[i].sottoScorta) {
+        shortHereOnly.add(netted[i]);
+      }
+    }
   }
 
-  final total = short.length + notSent;
+  add(page, alreadyShort: true);
+  if (pending.isNotEmpty) {
+    // Short in the mirror without the draft: the server lists it, on this page or a later one.
+    add(await _giacenzeFromMirror(ref, query), alreadyShort: false);
+  }
+
+  // Lines the source counted as short and did not send, because they are past its page.
+  final notSent = page.totaleElementi - page.elementi.length;
+  final total = shortHereOnly.length + short.length + notSent;
   return PagedResult(
-    elementi: short.take(query.pageSize).toList(),
+    elementi: [...shortHereOnly, ...short.take(query.pageSize)],
     pagina: page.pagina,
     dimensionePagina: query.pageSize,
     totaleElementi: total,
@@ -285,8 +296,8 @@ class GiacenzeQuery {
   int get hashCode => Object.hash(q, magazzinoId, soloSottoScorta, pageSize);
 }
 
-/// Recent stock movements, most recent first. Same online-only reasoning — and the same
-/// reconnect watch — as [giacenzeProvider].
+/// Recent stock movements, most recent first. Online only: unlike the stock, movements
+/// are not mirrored. Same reconnect watch as [giacenzeProvider].
 final movimentiProvider = FutureProvider.autoDispose<PagedResult<MovimentoDto>>(
   (ref) async {
     if (!ref.watch(isOnlineProvider)) throw const MagazzinoOfflineException();
@@ -387,19 +398,24 @@ final magazziniProvider = FutureProvider.autoDispose<List<MagazzinoDto>>((
   return fromMirror();
 });
 
-/// Stock and movement reads refused locally because there is no backend to read them from.
+/// A warehouse read this phone cannot answer without the server: movements, which are not mirrored,
+/// or stock on a device that has never synced.
 ///
 /// Thrown before the request so an offline device does not queue a doomed call and report it as a
-/// transport error: the screen's own copy already says quantities are online-only, and this keeps
-/// the reason honest for anything that logs it. The list comes back by itself when
-/// [isOnlineProvider] flips — the providers watch it.
+/// transport error. The list comes back by itself when [isOnlineProvider] flips — the providers
+/// watch it.
 class MagazzinoOfflineException implements Exception {
   const MagazzinoOfflineException();
 
   @override
-  String toString() =>
-      'Magazzino offline: giacenze e movimenti si leggono solo online.';
+  String toString() => 'Magazzino offline: dato non presente su questo telefono.';
 }
+
+/// Why [giacenzeProvider] has nothing to show, for the screens that render its error.
+String giacenzeUnavailableMessage(Object error) => error is MagazzinoOfflineException
+    ? 'Questo telefono non ha ancora scaricato le giacenze. Arrivano con la prima '
+          'sincronizzazione: riprova quando hai segnale.'
+    : humanErrorMessage(error);
 
 /// The warehouses live on the server but this device has never downloaded them.
 ///

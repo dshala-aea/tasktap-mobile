@@ -132,7 +132,7 @@ class _MagazzinoBody extends ConsumerWidget {
         AppLocalizations.of(context)?.ddtInIngresso ?? 'DDT in ingresso';
     return RefreshIndicator(
       onRefresh: () async {
-        // Articoli is the offline mirror (synced); Giacenze/Movimenti are online-only reads —
+        // Articoli is the offline mirror (synced); Giacenze/Movimenti read the server first —
         // pull-to-refresh needs to cover both, same as the rest of the app's list screens. The
         // sync half goes through the shared helper so a failed pull says so instead of stopping
         // the spinner in silence.
@@ -404,15 +404,13 @@ class _MagazzinoBody extends ConsumerWidget {
         ),
       async.when(
         loading: () => const SliverToBoxAdapter(child: _Spinner()),
-        // Only a server refusal (permission/validation) reaches this branch: transport failures
-        // fall back to the last synced mirror above, with its own timestamp.
+        // A server refusal (permission/validation), or a phone that has never synced: any other
+        // failure falls back to the last synced mirror, with its own timestamp above.
         error: (e, _) => SliverToBoxAdapter(
           child: UnavailableState(
             icon: LucideIcons.wifiOff,
             titolo: 'Giacenze non disponibili',
-            motivo:
-                'Le quantità in magazzino si leggono solo online, perché un valore '
-                'vecchio è peggio di nessun valore. Riprova quando hai segnale.',
+            motivo: giacenzeUnavailableMessage(e),
             action: AppButton(
               label: 'Riprova',
               size: AppButtonSize.sm,
