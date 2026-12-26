@@ -526,7 +526,7 @@ void main() {
         expect(find.bySemanticsLabel('Modifica'), findsNothing);
         expect(find.bySemanticsLabel('Assegna'), findsNothing);
         expect(find.text('Crea report'), findsNothing);
-        expect(find.text('AI Copilot'), findsNothing);
+        expect(find.text('Assistente AI'), findsNothing);
 
         // The status stays on screen — it is also how the ticket is read — but is no longer a
         // control, and the reason is stated rather than left to an opaque refusal.
@@ -1160,7 +1160,7 @@ void main() {
       await pump(tester);
 
       expect(find.text('Crea report'), findsOneWidget);
-      expect(find.text('AI Copilot'), findsOneWidget);
+      expect(find.text('Assistente AI'), findsOneWidget);
       expect(find.text('Timbra cantiere'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -1191,7 +1191,7 @@ void main() {
         await pump(tester);
 
         expect(find.text('Crea report'), findsNothing);
-        expect(find.text('AI Copilot'), findsNothing);
+        expect(find.text('Assistente AI'), findsNothing);
         // The hero explains why the timer cannot start, not just hiding the action.
         expect(
           find.text('Intervento chiuso: riaprilo dallo stato qui sopra.'),
@@ -3156,14 +3156,15 @@ void main() {
     );
 
     testWidgets(
-      'Sintesi renders Cliente, Sede and Tecnico as a facts grid, not in the hero',
+      'Sintesi renders Cliente, Sede and Operatore as a facts grid, not in the hero',
       (tester) async {
         await seedBase(db);
         await pump(tester);
 
         final grid = find.byType(DetailFactsGrid);
         expect(grid, findsOneWidget);
-        for (final label in ['CLIENTE', 'SEDE', 'TECNICO']) {
+        // The labels are the domain lexicon's: its default word for `tecnico` is "Operatore".
+        for (final label in ['CLIENTE', 'SEDE', 'OPERATORE']) {
           expect(
             find.descendant(of: grid, matching: find.text(label)),
             findsOneWidget,

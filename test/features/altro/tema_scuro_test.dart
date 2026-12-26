@@ -120,7 +120,7 @@ void main() {
     );
     expect(
       source,
-      contains('darkTheme: buildAppTheme(brightness: Brightness.dark)'),
+      contains('darkTheme: buildAppTheme(brightness: Brightness.dark, accent: accent)'),
       reason: 'a themeMode with no darkTheme silently renders light',
     );
     expect(

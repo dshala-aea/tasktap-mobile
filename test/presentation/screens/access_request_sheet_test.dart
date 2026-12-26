@@ -47,7 +47,15 @@ Future<void> _enter(WidgetTester tester, String key, String text) async {
 }
 
 Future<void> _tapSubmit(WidgetTester tester) async {
-  await tester.ensureVisible(_submit);
+  // The sheet's list builds lazily and the button is its last row: it does not exist until the list
+  // is scrolled to it.
+  await tester.scrollUntilVisible(
+    _submit,
+    100,
+    scrollable: find
+        .descendant(of: find.byType(ListView), matching: find.byType(Scrollable))
+        .first,
+  );
   await tester.pumpAndSettle();
   await tester.tap(_submit);
   await tester.pumpAndSettle();
