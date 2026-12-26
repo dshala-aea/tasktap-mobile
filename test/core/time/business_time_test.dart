@@ -373,6 +373,11 @@ void main() {
     test('zone id is resolved', () {
       expect(_at('Mars/Olympus').zoneId, 'Europe/Rome');
       expect(_at('Asia/Tokyo').zoneId, 'Asia/Tokyo');
+      // Ids IANA stores as links to another zone are still valid ids. A timezone package upgrade once
+      // dropped them from the bundled database, and these tenants silently got Rome's days.
+      for (final link in ['UTC', 'Europe/Oslo', 'Atlantic/Reykjavik', 'Asia/Kuwait']) {
+        expect(_at(link).zoneId, link);
+      }
       expect(_at('Asia/Tokyo').location.name, 'Asia/Tokyo');
     });
 
