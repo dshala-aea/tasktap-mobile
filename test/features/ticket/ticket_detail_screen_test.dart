@@ -44,6 +44,7 @@ import 'package:tasktap_mobile/features/calendario/widgets/schedule_info_sheet.d
 import 'package:tasktap_mobile/features/checklist/checklist_providers.dart'
     show ticketMirrorKnownProvider;
 import 'package:tasktap_mobile/features/ticket/ticket_detail_screen.dart';
+import 'package:tasktap_mobile/features/ticket/ticket_providers.dart' show ticketStatusesProvider;
 import 'package:tasktap_mobile/presentation/providers/auth_providers.dart';
 
 /// Stands in for the platform camera/gallery — the same seam the plugin itself exists for; every
@@ -792,6 +793,40 @@ void main() {
       // The ticket's current status is marked rather than merely listed, so a technician can see
       // what they are changing from.
       expect(find.text('Aperto'), findsWidgets);
+
+      await tester.tapAt(const Offset(10, 10)); // dismiss
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the status sheet lists what the last sync brought, not an older cached list', (
+      tester,
+    ) async {
+      await seedBase(db);
+      await pump(tester);
+
+      // Another screen showed the statuses and was closed: the provider keeps its last list, paused.
+      final container = ProviderScope.containerOf(tester.element(find.byType(StatusPill)));
+      final other = container.listen(ticketStatusesProvider, (_, _) {});
+      await tester.pumpAndSettle();
+      expect(container.read(ticketStatusesProvider).value, isNotEmpty);
+      other.close();
+      await tester.pumpAndSettle();
+
+      await db
+          .into(db.ticketStatuses)
+          .insert(
+            TicketStatusesCompanion.insert(
+              id: const Value(7),
+              tenantId: 'tenant-1',
+              name: 'Appena arrivato',
+            ),
+          );
+      await tester.tap(find.byType(StatusPill));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Appena arrivato'), findsOneWidget);
 
       await tester.tapAt(const Offset(10, 10)); // dismiss
       await tester.pumpAndSettle();
