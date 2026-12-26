@@ -290,6 +290,8 @@ class _CropSurface extends StatelessWidget {
           child: SizedBox(
             width: dst.width,
             height: dst.height,
+            // Bare on purpose: the gesture is a drag of the crop corners, not a press. The frame
+            // following the finger is the feedback, and an ink splash would cover the page.
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onPanStart: (d) => onPanStart(d.localPosition, dst.size),

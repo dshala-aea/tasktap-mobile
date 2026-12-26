@@ -128,7 +128,7 @@ void main() {
   ) async {
     await pump(tester);
     expect(invia(tester), isNotNull);
-    final email = find.widgetWithText(TextField, 'Email del cliente');
+    final email = find.byKey(const ValueKey('customer-copy-email'));
 
     await tester.enterText(email, '');
     await tester.pump();
@@ -157,7 +157,7 @@ void main() {
 
   testWidgets('deleting the signature lifts the copy-address block', (tester) async {
     await pump(tester);
-    await tester.enterText(find.widgetWithText(TextField, 'Email del cliente'), '');
+    await tester.enterText(find.byKey(const ValueKey('customer-copy-email')), '');
     await tester.pump();
     expect(invia(tester), isNull);
 

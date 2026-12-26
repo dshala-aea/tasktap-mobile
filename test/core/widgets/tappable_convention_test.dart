@@ -30,6 +30,8 @@ void main() {
     'lib/features/kiosk/kiosk_display_screen.dart':
         'the corner exit gesture is a deliberately invisible, unlabelled tap target — a ripple '
         'would announce exactly what a kiosk lock screen exists to hide',
+    'lib/features/magazzino/ddt/ddt_crop_screen.dart':
+        'the gesture is a drag of the crop frame, which follows the finger',
   };
 
   test('only the documented exceptions use a bare GestureDetector', () {
