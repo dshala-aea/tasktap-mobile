@@ -129,6 +129,8 @@ void main() {
     await pump(tester);
     expect(invia(tester), isNotNull);
     final email = find.byKey(const ValueKey('customer-copy-email'));
+    // The name a screen reader gives the field, not only the text above it.
+    expect(tester.getSemantics(email).label, contains('EMAIL DEL CLIENTE'));
 
     await tester.enterText(email, '');
     await tester.pump();

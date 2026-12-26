@@ -1406,15 +1406,18 @@ class _CustomerCopyCardState extends ConsumerState<_CustomerCopyCard> {
             },
           ),
           if (_send)
-            AppFieldShell(
-              label: 'Email del cliente',
-              child: TextField(
-                key: const ValueKey('customer-copy-email'),
-                controller: _ctrl,
-                keyboardType: TextInputType.emailAddress,
-                autocorrect: false,
-                decoration: InputDecoration(errorText: _error),
-                onChanged: (_) => _onChanged(),
+            // Merged so a screen reader still names the field by the label above it.
+            MergeSemantics(
+              child: AppFieldShell(
+                label: 'Email del cliente',
+                child: TextField(
+                  key: const ValueKey('customer-copy-email'),
+                  controller: _ctrl,
+                  keyboardType: TextInputType.emailAddress,
+                  autocorrect: false,
+                  decoration: InputDecoration(errorText: _error),
+                  onChanged: (_) => _onChanged(),
+                ),
               ),
             ),
         ],
