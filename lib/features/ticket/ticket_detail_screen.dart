@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/utils/phone_launcher.dart';
+import '../../core/utils/read_settled.dart';
 import '../../core/auth/access.dart';
 import '../../core/files/capture_store.dart';
 import '../../core/router/app_router.dart';
@@ -1918,7 +1919,9 @@ class _FabbisognoTabState extends ConsumerState<_FabbisognoTab> {
     final api = ref.read(ticketDetailApiClientProvider);
     await api.setMateriali(widget.ticketId, rows);
 
-    final ticket = await ref.read(ticketByIdProvider(widget.ticketId).future);
+    final ticket = await ref.readSettled(
+      ticketByIdProvider(widget.ticketId).future,
+    );
     if (ticket == null) {
       if (mounted) setState(() => _editing = false);
       return;
@@ -2505,12 +2508,12 @@ class _TicketStatusRowState extends ConsumerState<_TicketStatusRow> {
     // by id, so the sheet lists statuses in a stable, predictable sequence instead of whatever
     // order SQLite happens to return.
     //
-    // Awaited, not read: this provider is `autoDispose` and nothing in this subtree watches it, so
-    // a synchronous read answers `AsyncLoading` on the first tap — the sheet would claim the status
-    // list is unavailable on a device that has it.
+    // Awaited, and kept listened to while awaited: nothing in this subtree watches the provider, so
+    // a synchronous read answers `AsyncLoading` on the first tap, and `ref.read(….future)` never
+    // completes at all (see [ReadSettled]) — the tap did nothing.
     final List<TicketStatuse> statuses;
     try {
-      statuses = await ref.read(ticketStatusesProvider.future);
+      statuses = await ref.readSettled(ticketStatusesProvider.future);
     } catch (_) {
       _report('Elenco stati non disponibile. Attendi la sincronizzazione.');
       return;
