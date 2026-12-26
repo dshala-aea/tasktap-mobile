@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/widget_test_timeout.dart';
+
 /// Global test setup.
 ///
 /// The flutter_secure_storage platform channel has no host side in `flutter test` and, unlike an
@@ -20,14 +22,6 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
     (call) async => null,
   );
-  // The framework default is TEN MINUTES per widget test. One failed expectation is enough to spend
-  // it: the test body stops before it unmounts the screen, and the `db.close()` in `tearDown` then
-  // waits on Drift streams whose timers belong to the fake clock that just stopped. A dozen of those
-  // cancelled the whole CI job at its limit, hiding every other result. No healthy test here comes
-  // close to two minutes.
-  final binding = TestWidgetsFlutterBinding.instance;
-  if (binding is AutomatedTestWidgetsFlutterBinding) {
-    binding.defaultTestTimeout = const Timeout(Duration(minutes: 2));
-  }
+  limitWidgetTests();
   await testMain();
 }
