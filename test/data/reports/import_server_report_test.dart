@@ -1,4 +1,6 @@
 // dart format width=100
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
@@ -46,6 +48,7 @@ void main() {
     String? cantiereId,
     bool overwriteLocal = false,
     Future<void> Function(String)? prefetchControls,
+    Duration prefetchPatience = const Duration(seconds: 5),
   }) => importServerReport(
     db: db,
     api: api,
@@ -53,6 +56,7 @@ void main() {
     cantiereId: cantiereId,
     overwriteLocal: overwriteLocal,
     prefetchControls: prefetchControls,
+    prefetchPatience: prefetchPatience,
   );
 
   test('writes the header with the server id, real tenant/location and diagnosi/soluzione', () async {
@@ -250,6 +254,15 @@ void main() {
 
     expect(seen, ['33333333-3333-3333-3333-333333333333']);
     expect(await repo.getDraft(_rid), isNotNull);
+  });
+
+  test('a checklist that never arrives does not hold the report closed', () async {
+    await run(
+      prefetchControls: (_) => Completer<void>().future,
+      prefetchPatience: const Duration(milliseconds: 20),
+    ).timeout(const Duration(seconds: 5));
+
+    expect((await repo.getDraft(_rid))!.isLocalOnly, isTrue);
   });
 
   test('the editor hydrates the imported report and edits do not duplicate controls', () async {

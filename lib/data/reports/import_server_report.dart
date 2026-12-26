@@ -175,6 +175,7 @@ Future<void> importServerReport({
   bool overwriteLocal = false,
   Future<void> Function(String ticketId)? prefetchControls,
   Future<void> Function()? refreshLookups,
+  Duration prefetchPatience = const Duration(seconds: 5),
 }) async {
   if (!overwriteLocal) {
     final local = await (db.select(
@@ -326,7 +327,10 @@ Future<void> importServerReport({
   final ticketId = report.ticketId;
   if (prefetchControls != null && ticketId != null) {
     try {
-      await prefetchControls(ticketId);
+      // Bounded: the report itself is already on the phone, and a checklist read that hangs on a bad
+      // connection would otherwise keep the tap waiting for the client's full timeout (45 s). The
+      // read goes on by itself and still fills the cache if it lands later.
+      await prefetchControls(ticketId).timeout(prefetchPatience);
     } catch (e) {
       debugPrint('importServerReport: checklist prefetch failed ($e); editor falls back to cache');
     }
