@@ -12127,6 +12127,56 @@
         }
       }
     },
+    "/api/fatture-ricevute/scadenziario": {
+      "get": {
+        "tags": [
+          "FattureRicevute"
+        ],
+        "summary": "Whether invoices are confirmed for the payment schedule. Only that, for those who read invoices without the\npermission for the schedule itself.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FattureScadenziarioDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FattureScadenziarioDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FattureScadenziarioDto"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fatture-ricevute/da-confermare": {
       "get": {
         "tags": [
@@ -28277,7 +28327,7 @@
         "tags": [
           "Scadenziario"
         ],
-        "summary": "Records a payment on an entry; without an amount, of everything that is open, if that is still \u0060apertoAtteso\u0060:\notherwise a 409 \u0060scadenza_modificata\u0060. Refused with \u0060pagamento_supera_aperto\u0060 beyond what is open. Sending\nit again with the same \u0060clientId\u0060 records nothing more.",
+        "summary": "Records a payment on an entry; without an amount, of everything that is open, if that is still \u0060apertoAtteso\u0060:\notherwise a 409 \u0060scadenza_modificata\u0060. Refused with \u0060pagamento_supera_aperto\u0060 beyond what is open. Sending\nit again with the same \u0060clientId\u0060 records nothing more, and is refused with \u0060client_id_reused\u0060 if the\nentry, amount, date, method or note is another.",
         "parameters": [
           {
             "name": "id",
@@ -55451,6 +55501,19 @@
         },
         "description": "An invoice to confirm, as it was in the list."
       },
+      "FattureScadenziarioDto": {
+        "required": [
+          "attivo"
+        ],
+        "type": "object",
+        "properties": {
+          "attivo": {
+            "type": "boolean",
+            "description": "It has a start date: confirmed invoices are loaded into it."
+          }
+        },
+        "description": "All that somebody who only confirms invoices has to know about the payment schedule."
+      },
       "FieldBindingDto": {
         "required": [
           "targetField",
@@ -61131,7 +61194,7 @@
         "properties": {
           "clientId": {
             "type": "string",
-            "description": "Chosen by the client, so that sending the request again does not record a second payment.",
+            "description": "Chosen by the client, so that sending the request again does not record a second payment. With another\nentry, amount, date, method or note it is refused with a 409 \u0060client_id_reused\u0060.",
             "format": "uuid"
           },
           "data": {
