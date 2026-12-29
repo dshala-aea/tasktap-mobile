@@ -7528,7 +7528,7 @@
         "tags": [
           "Documents"
         ],
-        "summary": "Generate an Excel export from a generic columns/rows payload.\nEPPlus-based. Body must include a \u0060columns\u0060 array and a \u0060rows\u0060 array\nwhere each row is a dictionary keyed by column name.\nThis generic endpoint is useful for ad-hoc exports; resource-specific exports\n(reports, worklog, cantiere) live on their respective controllers.",
+        "summary": "Generate an Excel export from a generic columns/rows payload.\nBody must include a \u0060columns\u0060 array and a \u0060rows\u0060 array\nwhere each row is a dictionary keyed by column name.\nThis generic endpoint is useful for ad-hoc exports; resource-specific exports\n(reports, worklog, cantiere) live on their respective controllers.",
         "requestBody": {
           "description": "Export request with fileName, columns[], and rows[].",
           "content": {
@@ -11806,6 +11806,425 @@
         }
       }
     },
+    "/api/fatture-ricevute/{id}/dati-contabili": {
+      "get": {
+        "tags": [
+          "FattureRicevute"
+        ],
+        "summary": "What the document says about its payment, and whether somebody confirmed it.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatiContabiliFatturaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatiContabiliFatturaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatiContabiliFatturaDto"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-ricevute/{id}/conferma-dati": {
+      "post": {
+        "tags": [
+          "FattureRicevute"
+        ],
+        "summary": "Confirms the data of an invoice, so that it can count in the payment schedule. On a PDF or a photo what was read wrong\ncan be corrected. Refused with \u0060fattura_non_letta\u0060, \u0060fattura_dati_incompleti\u0060,\n\u0060fattura_xml_non_modificabile\u0060, \u0060fattura_correzioni_non_valide\u0060, \u0060fattura_file_non_disponibile\u0060 (try\nlater) or \u0060fattura_file_non_leggibile\u0060 (confirm it \u0060senzaDatiPagamento\u0060). A 409 is \u0060fattura_modificata\u0060\nwhen it changed meanwhile; with goods loaded from it, \u0060fattura_carichi_collegati\u0060 for a change to or from a credit\nnote and \u0060fattura_duplicata\u0060 when it would match another loaded invoice.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfermaDatiRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfermaDatiRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfermaDatiRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatiContabiliFatturaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatiContabiliFatturaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatiContabiliFatturaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-ricevute/conferma-dati": {
+      "post": {
+        "tags": [
+          "FattureRicevute"
+        ],
+        "summary": "Confirms up to 50 invoices as they were in the list. Each one on its own: those that changed, that cannot be confirmed or\nthat have to be opened first are skipped, with the reason. One that is confirmed already counts as confirmed.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfermaDatiInsiemeRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfermaDatiInsiemeRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfermaDatiInsiemeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConfermaDatiEsitoDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConfermaDatiEsitoDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConfermaDatiEsitoDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fatture-ricevute/da-confermare": {
+      "get": {
+        "tags": [
+          "FattureRicevute"
+        ],
+        "summary": "Invoices read but not confirmed, dated from the start of the payment schedule or without a date, oldest first. A 409\n\u0060scadenziario_non_attivo\u0060 until the schedule is switched on.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResultOfFatturaDaConfermareDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResultOfFatturaDaConfermareDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResultOfFatturaDaConfermareDto"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fleet/vehicles": {
       "get": {
         "tags": [
@@ -13165,6 +13584,271 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/Fornitori/{id}/termini-pagamento": {
+      "get": {
+        "tags": [
+          "Fornitori"
+        ],
+        "summary": "The payment terms of a supplier; 204 when none are set.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminiPagamentoFornitoreDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminiPagamentoFornitoreDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminiPagamentoFornitoreDto"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Fornitori"
+        ],
+        "summary": "Sets the payment terms of a supplier. Entries already in the payment schedule do not change. A 400\n\u0060termini_non_validi\u0060 for days or instalments that are not allowed.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TerminiPagamentoFornitoreDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TerminiPagamentoFornitoreDto"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/TerminiPagamentoFornitoreDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminiPagamentoFornitoreDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminiPagamentoFornitoreDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminiPagamentoFornitoreDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Fornitori"
+        ],
+        "summary": "Removes the payment terms of a supplier, if any.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -23524,7 +24208,7 @@
         "tags": [
           "Reports"
         ],
-        "summary": "Export reports to Excel (EPPlus). Operates on the FULL filtered set \u2014 ignores paging.\nAccepts the same filter parameters as the list endpoint. The data query is entirely\nowned by Task\u0026lt;IReadOnlyList\u0026lt;Report\u0026gt;\u0026gt; IReportService.GetExportDataAsync(ReportExportQuery query, CancellationToken ct = default(CancellationToken)) (W3 Task 8) \u2014 this action only\nbinds the query-string filters and renders the returned rows as an .xlsx workbook.",
+        "summary": "Export reports to Excel. Operates on the FULL filtered set \u2014 ignores paging.\nAccepts the same filter parameters as the list endpoint. The data query is entirely\nowned by Task\u0026lt;IReadOnlyList\u0026lt;Report\u0026gt;\u0026gt; IReportService.GetExportDataAsync(ReportExportQuery query, CancellationToken ct = default(CancellationToken)) (W3 Task 8) \u2014 this action only\nbinds the query-string filters and renders the returned rows as an .xlsx workbook.",
         "parameters": [
           {
             "name": "scheduleId",
@@ -26975,6 +27659,2517 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/stato": {
+      "get": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Whether the payment schedule is switched on, and what can feed it.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenziarioStatoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenziarioStatoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenziarioStatoDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/impostazioni": {
+      "put": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Chooses the start date, which switches the payment schedule on. Later it can only move earlier: a later date is\nrefused with \u0060scadenziario_data_inizio_posteriore\u0060.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImpostazioniScadenziarioRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImpostazioniScadenziarioRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ImpostazioniScadenziarioRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenziarioStatoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenziarioStatoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenziarioStatoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario": {
+      "get": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Entries by due date, with the totals of all that match.",
+        "parameters": [
+          {
+            "name": "verso",
+            "in": "query",
+            "description": "Only to collect, or only to pay.",
+            "schema": {
+              "$ref": "#/components/schemas/VersoScadenza"
+            }
+          },
+          {
+            "name": "dal",
+            "in": "query",
+            "description": "Due from this day.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "al",
+            "in": "query",
+            "description": "Due up to this day.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "situazione",
+            "in": "query",
+            "description": "Which entries; the open ones when missing.",
+            "schema": {
+              "$ref": "#/components/schemas/VistaScadenziario"
+            }
+          },
+          {
+            "name": "clienteId",
+            "in": "query",
+            "description": "Only this customer.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fornitoreId",
+            "in": "query",
+            "description": "Only this supplier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "categoria",
+            "in": "query",
+            "description": "Only this category.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fonte",
+            "in": "query",
+            "description": "Only entries from this source.",
+            "schema": {
+              "$ref": "#/components/schemas/FonteScadenza"
+            }
+          },
+          {
+            "name": "potenziale",
+            "in": "query",
+            "description": "Whether to include expected turnover, which is left out otherwise.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "Page",
+            "in": "query",
+            "description": "1-based page number. Defaults to 1.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "description": "Items per page. Defaults to 20; clamped to 1\u2013100.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "Sort",
+            "in": "query",
+            "description": "Sort field. Prefix with \u0027-\u0027 for descending (e.g. \u0022-nome\u0022).\nAllowed fields are defined per-endpoint via a whitelist; unknown values are rejected.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Q",
+            "in": "query",
+            "description": "Free-text search term (applied per-endpoint).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "SafePage",
+            "in": "query",
+            "description": "Page clamped to [1, \u221E).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "SafePageSize",
+            "in": "query",
+            "description": "PageSize clamped to [1, 100].",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenziarioElencoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenziarioElencoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenziarioElencoDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/export": {
+      "get": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "The entries of the list as an Excel file, all pages together, with their totals. More than 10 000 are refused with\n\u0060export_troppo_grande\u0060, and a file that would lack invoices with a 409 \u0060export_incompleto\u0060: they are still being\nloaded, customer invoices cannot be read now, or some could not be read and nobody has looked at them.",
+        "parameters": [
+          {
+            "name": "verso",
+            "in": "query",
+            "description": "Only to collect, or only to pay.",
+            "schema": {
+              "$ref": "#/components/schemas/VersoScadenza"
+            }
+          },
+          {
+            "name": "dal",
+            "in": "query",
+            "description": "Due from this day.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "al",
+            "in": "query",
+            "description": "Due up to this day.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "situazione",
+            "in": "query",
+            "description": "Which entries; the open ones when missing.",
+            "schema": {
+              "$ref": "#/components/schemas/VistaScadenziario"
+            }
+          },
+          {
+            "name": "clienteId",
+            "in": "query",
+            "description": "Only this customer.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fornitoreId",
+            "in": "query",
+            "description": "Only this supplier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "categoria",
+            "in": "query",
+            "description": "Only this category.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fonte",
+            "in": "query",
+            "description": "Only entries from this source.",
+            "schema": {
+              "$ref": "#/components/schemas/FonteScadenza"
+            }
+          },
+          {
+            "name": "potenziale",
+            "in": "query",
+            "description": "Whether to include expected turnover, which is left out otherwise.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Text to look for in counterparty, description and document number.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContentResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContentResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContentResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/{id}": {
+      "get": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "One entry with the payments and credit notes on it, cancelled payments included.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenzaDettaglioDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenzaDettaglioDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenzaDettaglioDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/categorie": {
+      "get": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Categories to choose from: those in use and the common ones.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/{id}/pagamenti": {
+      "post": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Records a payment on an entry; without an amount, of everything that is open, if that is still \u0060apertoAtteso\u0060:\notherwise a 409 \u0060scadenza_modificata\u0060. Refused with \u0060pagamento_supera_aperto\u0060 beyond what is open. Sending\nit again with the same \u0060clientId\u0060 records nothing more.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PagamentoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PagamentoRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PagamentoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenzaDettaglioDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenzaDettaglioDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenzaDettaglioDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/pagamenti/{fondoId}/annulla": {
+      "post": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Cancels a payment and reopens every entry it counted on. It stays visible, with who cancelled it.",
+        "parameters": [
+          {
+            "name": "fondoId",
+            "in": "path",
+            "description": "Id of the payment, from the \u0060movimenti\u0060 of an entry.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/voci": {
+      "post": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Creates a manual entry, or all the entries of a series with \u0060ripetizione\u0060: up to 120, otherwise refused with\n\u0060serie_troppo_lunga\u0060, and with \u0060serie_fine_non_valida\u0060 if its end makes no sense. Sending it again with the\nsame \u0060clientId\u0060 creates nothing more and answers the same, or a 409 \u0060scadenza_eliminata\u0060 if it was deleted\nmeanwhile.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NuovaVoceRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NuovaVoceRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NuovaVoceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/VociCreateDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VociCreateDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VociCreateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/voci/{id}": {
+      "put": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Replaces a manual entry, if it is still at the version that was read. An entry of an invoice is refused with\n\u0060scadenza_non_manuale\u0060. With \u0060ambito\u0060 Seguenti, what changed on it also changes on the active entries after\nit in its series, and a new date moves them all; those with money recorded on them are left as they are and counted.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModificaVoceRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModificaVoceRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ModificaVoceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/VociModificateDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VociModificateDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VociModificateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Deletes a manual entry, if it is still at the version that was read. Refused with \u0060scadenza_con_pagamenti\u0060\nwhile money is recorded on it. With \u0060ambito\u0060 Seguenti also the active entries after it in its series; there, those\nwith money recorded on them are left as they are and counted.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the entry.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versione",
+            "in": "query",
+            "description": "The version that was read. If the entry has changed since, the answer is a 409.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ambito",
+            "in": "query",
+            "description": "Only this entry, or this and those after it in its series.",
+            "schema": {
+              "default": 0,
+              "$ref": "#/components/schemas/AmbitoSerie"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/VociModificateDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VociModificateDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VociModificateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/{id}/archivia": {
+      "post": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Puts an entry aside, out of the list and the totals. Any entry without payments or credit notes; needs a reason.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiviaScadenzaRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiviaScadenzaRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiviaScadenzaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenzaDettaglioDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenzaDettaglioDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenzaDettaglioDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/{id}/ripristina": {
+      "post": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Brings back an entry that was put aside. If its invoice does not count now, it is suspended until it does.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenzaDettaglioDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenzaDettaglioDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScadenzaDettaglioDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/da-sistemare": {
+      "get": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "The invoices that need attention: first those that could not be read, then the others from the latest.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page, from 1.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "Invoices per page.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResultOfDaSistemareDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResultOfDaSistemareDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResultOfDaSistemareDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/documenti": {
+      "post": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Loads an invoice that is older than the start date. If it is there already nothing changes. A supplier invoice is refused\nwith \u0060fattura_non_confermata\u0060 until its data is confirmed, a customer invoice with \u0060fattura_non_emessa\u0060 when it is\na draft or was rejected, and with \u0060fatture_non_attive\u0060 where they are not issued in TaskTap.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AggiungiDocumentoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AggiungiDocumentoRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/AggiungiDocumentoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentoScadenziarioDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentoScadenziarioDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentoScadenziarioDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "An invoice of the payment schedule, looked for by its own id. 204 when it is not in the schedule.",
+        "parameters": [
+          {
+            "name": "fonte",
+            "in": "query",
+            "description": "Customer invoice or supplier invoice.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/FonteScadenza"
+            }
+          },
+          {
+            "name": "documentoId",
+            "in": "query",
+            "description": "Id of the invoice itself.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentoScadenziarioDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentoScadenziarioDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentoScadenziarioDto"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/documenti/{id}": {
+      "get": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "An invoice of the payment schedule, with its instalments.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id in the payment schedule, from the \u0060documento\u0060 of an entry.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentoScadenziarioDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentoScadenziarioDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentoScadenziarioDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/documenti/{id}/rate": {
+      "put": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Replaces the instalments of a supplier invoice, if it is still at the version that was read: otherwise a 409\n\u0060documento_modificato\u0060. Refused with \u0060rate_somma_diversa\u0060 if they do not make \u0060importoDovuto\u0060, with\n\u0060rate_nota_mancante\u0060 if that is not what the invoice says and there is no note, and with\n\u0060importo_sotto_pagato\u0060 if an instalment with money on it is removed or becomes less than that.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateDocumentoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateDocumentoRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/RateDocumentoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentoScadenziarioDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentoScadenziarioDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentoScadenziarioDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/documenti/{id}/controllato": {
+      "post": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Says that somebody has looked at an invoice that needed attention, if it is still at the version they have seen: otherwise\na 409 \u0060documento_modificato\u0060.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentoControllatoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentoControllatoRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentoControllatoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/crediti": {
+      "get": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "The credits with something left: credit notes, and what payments have left when an invoice becomes worth less. They are\nnot in the totals.",
+        "parameters": [
+          {
+            "name": "verso",
+            "in": "query",
+            "description": "Only on amounts to collect, or only on amounts to pay.",
+            "schema": {
+              "$ref": "#/components/schemas/VersoScadenza"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Text to look for in counterparty and document number.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "chiusi",
+            "in": "query",
+            "description": "Those that were given up, in place of the others.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page, from 1.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "Credits per page.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResultOfCreditoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResultOfCreditoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResultOfCreditoDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/crediti/{id}/applica": {
+      "post": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Uses a credit on active entries of the same counterparty and direction, all or none. Refused with a 409\n\u0060credito_modificato\u0060 if what is left of it is not \u0060residuoAtteso\u0060 any more, with \u0060credito_insufficiente\u0060\nbeyond that, with \u0060credito_supera_aperto\u0060 beyond what is open on an entry, and with\n\u0060credito_controparte_diversa\u0060.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicaCreditoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicaCreditoRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicaCreditoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/imputazioni/{id}/annulla": {
+      "post": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Takes a credit off an entry and gives it back. Refused with \u0060imputazione_di_pagamento\u0060 for a payment on its own\nentry: that is cancelled as a whole.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The \u0060imputazioneId\u0060, from the \u0060movimenti\u0060 of an entry.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/crediti/{id}/chiudi": {
+      "post": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Gives up what is left of a credit, with a reason.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChiudiCreditoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChiudiCreditoRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ChiudiCreditoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/crediti/{id}/riapri": {
+      "post": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Offers again what is left of a credit that was given up.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "text/plain": {
                 "schema": {
@@ -37042,7 +40237,7 @@
         "tags": [
           "WorkLog"
         ],
-        "summary": "Export work log entries to Excel (EPPlus): one sheet, technician \u00D7 tipo \u00D7 day\n(Ordinario/Supplementare/Straordinario/Festivo/Notturno), plus an Incomplete Records sheet for any\nforgotten clock-outs in the period. Overtime follows the daily rule: each day is judged against the\ncontracted day (weekly hours / 5), and on non-working days every hour is straordinario.",
+        "summary": "Export work log entries to Excel: one sheet, technician \u00D7 tipo \u00D7 day\n(Ordinario/Supplementare/Straordinario/Festivo/Notturno), plus an Incomplete Records sheet for any\nforgotten clock-outs in the period. Overtime follows the daily rule: each day is judged against the\ncontracted day (weekly hours / 5), and on non-working days every hour is straordinario.",
         "parameters": [
           {
             "name": "year",
@@ -39381,6 +42576,25 @@
         },
         "description": "A contract fee to add to a draft."
       },
+      "AggiungiDocumentoRequest": {
+        "required": [
+          "fonte",
+          "documentoId"
+        ],
+        "type": "object",
+        "properties": {
+          "fonte": {
+            "description": "Customer invoice or supplier invoice.",
+            "$ref": "#/components/schemas/FonteScadenza"
+          },
+          "documentoId": {
+            "type": "string",
+            "description": "Id of the invoice itself.",
+            "format": "uuid"
+          }
+        },
+        "description": "An invoice to load although it is older than the start date."
+      },
       "AggiungiRapportiniRequest": {
         "required": [
           "versione",
@@ -41002,6 +44216,14 @@
         "type": "integer",
         "description": "What an Allegato is, as distinct from what it belongs to."
       },
+      "AmbitoSerie": {
+        "enum": [
+          "Solo",
+          "Seguenti"
+        ],
+        "description": "Which entries of a series a change is for.",
+        "default": 0
+      },
       "AnnouncementResponse": {
         "required": [
           "recipients",
@@ -41070,6 +44292,59 @@
           }
         },
         "description": "Public (non-secret) OIDC client configuration for the mobile app."
+      },
+      "ApplicaCreditoRequest": {
+        "required": [
+          "residuoAtteso",
+          "applicazioni"
+        ],
+        "type": "object",
+        "properties": {
+          "residuoAtteso": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What was left of it when the user looked. If it has changed since, the answer is a 409.",
+            "format": "double"
+          },
+          "applicazioni": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ApplicazioneCreditoRequest"
+            },
+            "description": "From 1 to 100 entries."
+          }
+        },
+        "description": "Where to use a credit."
+      },
+      "ApplicazioneCreditoRequest": {
+        "required": [
+          "scadenzaId",
+          "importo"
+        ],
+        "type": "object",
+        "properties": {
+          "scadenzaId": {
+            "type": "string",
+            "description": "An active entry of the same counterparty and direction.",
+            "format": "uuid"
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Up to what is open on it.",
+            "format": "double"
+          }
+        },
+        "description": "How much of a credit goes on an entry."
       },
       "ApprendiMaterialeFornitoreRequest": {
         "required": [
@@ -41275,6 +44550,22 @@
             ]
           }
         }
+      },
+      "ArchiviaScadenzaRequest": {
+        "required": [
+          "motivo"
+        ],
+        "type": "object",
+        "properties": {
+          "motivo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Up to 200 characters."
+          }
+        },
+        "description": "Why an entry is put aside."
       },
       "AssignStrumentoHolderRequest": {
         "required": [
@@ -42148,6 +45439,16 @@
           }
         }
       },
+      "CadenzaScadenza": {
+        "enum": [
+          "Mensile",
+          "Bimestrale",
+          "Trimestrale",
+          "Semestrale",
+          "Annuale"
+        ],
+        "description": "Interval of a repeating entry; the value is the number of months."
+      },
       "Cantiere": {
         "type": "object",
         "properties": {
@@ -42899,6 +46200,22 @@
           }
         }
       },
+      "ChiudiCreditoRequest": {
+        "required": [
+          "motivo"
+        ],
+        "type": "object",
+        "properties": {
+          "motivo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Up to 200 characters."
+          }
+        },
+        "description": "Why what is left of a credit is given up."
+      },
       "ChiudiOrdineFornitoreRequest": {
         "required": [
           "motivo"
@@ -43512,6 +46829,75 @@
           }
         },
         "description": "One composite binding, as exposed over the wire: several controls answering one PDF\n    field, each from a different maintenance template. Combine defaults to \u0022AnyTrue\u0022."
+      },
+      "ConfermaDatiEsitoDto": {
+        "required": [
+          "id",
+          "esito",
+          "codice"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The invoice.",
+            "format": "uuid"
+          },
+          "esito": {
+            "description": "Whether it is confirmed now.",
+            "$ref": "#/components/schemas/EsitoConfermaFattura"
+          },
+          "codice": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it was skipped: the code that confirming it alone answers or, for what has to be opened first,\n\u0060fattura_piu_documenti\u0060, \u0060fattura_pagamento_incompleto\u0060 or \u0060fattura_rate_diverse_dal_totale\u0060."
+          }
+        }
+      },
+      "ConfermaDatiInsiemeRequest": {
+        "required": [
+          "fatture"
+        ],
+        "type": "object",
+        "properties": {
+          "fatture": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FatturaVistaDto"
+            }
+          }
+        }
+      },
+      "ConfermaDatiRequest": {
+        "required": [
+          "versione",
+          "correzioni"
+        ],
+        "type": "object",
+        "properties": {
+          "versione": {
+            "type": "string",
+            "description": "The version that was read."
+          },
+          "correzioni": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What was read wrong. Refused on XML.",
+                "$ref": "#/components/schemas/CorrezioniFattura"
+              }
+            ]
+          },
+          "senzaDatiPagamento": {
+            "type": "boolean",
+            "description": "Confirms an XML whose file can never be read. Recorded on the invoice; a 409 when the data can be read.",
+            "default": false
+          }
+        }
       },
       "ConfermaDdtRequest": {
         "type": "object",
@@ -44367,6 +47753,55 @@
             ]
           }
         }
+      },
+      "CorrezioniFattura": {
+        "type": "object",
+        "properties": {
+          "numero": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "tipoDocumento": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "valuta": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "totaleDocumento": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "ritenuta": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "What a person corrects while confirming a PDF or a photo; null leaves the value as it was read."
       },
       "CreaBozzeRequest": {
         "required": [
@@ -46483,6 +49918,111 @@
           }
         }
       },
+      "CreditoDto": {
+        "required": [
+          "id",
+          "origine",
+          "verso",
+          "documento",
+          "data",
+          "customerId",
+          "fornitoreId",
+          "controparte",
+          "importo",
+          "residuo",
+          "chiusoAt",
+          "motivoChiusura"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Id of the credit note or payment.",
+            "format": "uuid"
+          },
+          "origine": {
+            "description": "Credit note, or what a payment has left.",
+            "$ref": "#/components/schemas/OrigineCredito"
+          },
+          "verso": {
+            "description": "On amounts to collect, or on amounts to pay.",
+            "$ref": "#/components/schemas/VersoScadenza"
+          },
+          "documento": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The credit note, or the invoice the payment was made on.",
+                "$ref": "#/components/schemas/DocumentoScadenzaDto"
+              }
+            ]
+          },
+          "data": {
+            "type": "string",
+            "description": "Date of the credit note or payment.",
+            "format": "date"
+          },
+          "customerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer, when it is one of the tenant\u0027s.",
+            "format": "uuid"
+          },
+          "fornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The supplier, when it is one of the tenant\u0027s.",
+            "format": "uuid"
+          },
+          "controparte": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Customer or supplier."
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Its whole amount.",
+            "format": "double"
+          },
+          "residuo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is left of it.",
+            "format": "double"
+          },
+          "chiusoAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the user gave up what was left.",
+            "format": "date-time"
+          },
+          "motivoChiusura": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why."
+          }
+        },
+        "description": "A credit that can be used on other entries of the same counterparty."
+      },
       "CrewAssigneeDto": {
         "required": [
           "userId",
@@ -47000,6 +50540,205 @@
           }
         },
         "description": "Read-only projection of a customer for other modules. No entity crosses this boundary."
+      },
+      "DaSistemareDto": {
+        "required": [
+          "id",
+          "versione",
+          "motivo",
+          "avvisi",
+          "fonte",
+          "documentoId",
+          "numero",
+          "data",
+          "controparte",
+          "importo"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Id in the payment schedule.",
+            "format": "uuid"
+          },
+          "versione": {
+            "type": "string",
+            "description": "Changes with the invoice; sent back to say that somebody has looked at it."
+          },
+          "motivo": {
+            "type": "string",
+            "description": "The first thing to look at.\n\u0060da_completare\u0060: number, date, counterparty or a positive amount is missing. \u0060valuta_non_supportata\u0060: not in euro.\n\u0060errore\u0060: it could not be read. \u0060da_confermare\u0060: its data is not confirmed any more, and money is recorded on it.\n\u0060piu_documenti_nel_file\u0060: the file holds other invoices, to be paid apart. \u0060da_controllare\u0060: it changed after\nmoney was recorded on it, or its payment data was not clear. \u0060copia_diversa\u0060: another copy of it, which is left out, says\nanother amount or other instalments. \u0060copia_con_pagamenti\u0060: one of two copies had money recorded on it, which is on the\nother one now or is an unused credit. \u0060possibile_doppione\u0060: number, date and total are those of an invoice of another counterparty.\n\u0060nota_senza_data\u0060: a credit note that does not say the date of its invoice, found by its number.\n\u0060nota_piu_fatture\u0060: a credit note about several invoices. \u0060nota_usata_meno\u0060: less of a credit note is used than\nbefore. \u0060nota_non_usata\u0060: a credit note about this invoice has something left. \u0060scartata_con_pagamenti\u0060: SDI rejected\nthe invoice, and the payments and credits recorded on it wait for it to be issued again."
+          },
+          "avvisi": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Everything there is to look at, with the same codes. May be empty when \u0060Motivo\u0060 says it all."
+          },
+          "fonte": {
+            "description": "Customer invoice or supplier invoice.",
+            "$ref": "#/components/schemas/FonteScadenza"
+          },
+          "documentoId": {
+            "type": "string",
+            "description": "Id of the invoice itself.",
+            "format": "uuid"
+          },
+          "numero": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Number of the invoice."
+          },
+          "data": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Date of the invoice.",
+            "format": "date"
+          },
+          "controparte": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Customer or supplier."
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What is owed or, when that is not known, the total of the invoice.",
+            "format": "double"
+          }
+        },
+        "description": "An invoice that needs attention."
+      },
+      "DatiContabiliFatturaDto": {
+        "required": [
+          "versione",
+          "confermataAt",
+          "correggibile",
+          "rate",
+          "ritenuta",
+          "fattureCollegate",
+          "documentiNelFile",
+          "mancanti",
+          "letti",
+          "erroreLettura",
+          "incompleto",
+          "note",
+          "versioneLettore",
+          "senzaDatiPagamento",
+          "avvisi"
+        ],
+        "type": "object",
+        "properties": {
+          "versione": {
+            "type": "string",
+            "description": "Changes with every change of the invoice; sent back when confirming it."
+          },
+          "confermataAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was confirmed; null while it is to be.",
+            "format": "date-time"
+          },
+          "correggibile": {
+            "type": "boolean",
+            "description": "Whether number, date, type, currency and total can be corrected: on a PDF or a photo."
+          },
+          "rate": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RataRicevuta"
+            },
+            "description": "Instalments, as the document states them. They may not add up to the total, and rows with \u0060condizioni\u0060 TP02 can be the\nsame payment on different accounts."
+          },
+          "ritenuta": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Tax withheld, which is not paid to the supplier.",
+            "format": "double"
+          },
+          "fattureCollegate": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FatturaRiferimentoDto"
+            },
+            "description": "For a credit note, the invoices it is about."
+          },
+          "documentiNelFile": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many invoices the file holds. Only the first is read.",
+            "format": "int32"
+          },
+          "mancanti": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What must be there before confirming: numero, data, totaleDocumento, fornitore."
+          },
+          "letti": {
+            "type": "boolean",
+            "description": "False when the payment data is not known: see ErroreLettura."
+          },
+          "erroreLettura": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the file could not be read. \u0060fattura_file_non_disponibile\u0060: the storage does not answer, try later.\n\u0060fattura_file_non_leggibile\u0060: it never will be, and the invoice can only be confirmed with\n\u0060senzaDatiPagamento\u0060."
+          },
+          "incompleto": {
+            "type": "boolean",
+            "description": "Some payment data in the file was left out: Note says what."
+          },
+          "note": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What was left out, in Italian and without the values."
+          },
+          "versioneLettore": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Version of the reader the data comes from; 0 when unknown.",
+            "format": "int32"
+          },
+          "senzaDatiPagamento": {
+            "type": "boolean",
+            "description": "It was confirmed knowing that the payment data cannot be read."
+          },
+          "avvisi": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What to look at before confirming: \u0060dati_mancanti\u0060, \u0060pagamento_non_letto\u0060, \u0060piu_documenti_nel_file\u0060,\n\u0060pagamento_incompleto\u0060, \u0060rate_diverse_dal_totale\u0060."
+          }
+        },
+        "description": "What the document says about its payment, to be confirmed by a person."
       },
       "DaVerificareMotivoEnum": {
         "type": "integer"
@@ -48243,6 +51982,203 @@
             "format": "uuid"
           }
         }
+      },
+      "DocumentoControllatoRequest": {
+        "required": [
+          "versione"
+        ],
+        "type": "object",
+        "properties": {
+          "versione": {
+            "type": "string",
+            "description": "The version they have seen. If the invoice has changed since, the answer is a 409."
+          }
+        },
+        "description": "Somebody has looked at an invoice."
+      },
+      "DocumentoScadenzaDto": {
+        "required": [
+          "id",
+          "fonteId",
+          "numero",
+          "data",
+          "tipo",
+          "daControllare"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Id in the payment schedule.",
+            "format": "uuid"
+          },
+          "fonteId": {
+            "type": "string",
+            "description": "Id of the invoice itself, issued or received depending on the source of the entry.",
+            "format": "uuid"
+          },
+          "numero": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Number of the invoice."
+          },
+          "data": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Date of the invoice.",
+            "format": "date"
+          },
+          "tipo": {
+            "description": "Invoice or credit note.",
+            "$ref": "#/components/schemas/TipoDocumentoScadenza"
+          },
+          "daControllare": {
+            "type": "boolean",
+            "description": "The invoice changed after money was recorded on it."
+          }
+        },
+        "description": "The invoice an entry is an instalment of."
+      },
+      "DocumentoScadenziarioDto": {
+        "required": [
+          "id",
+          "versione",
+          "fonte",
+          "documentoId",
+          "tipo",
+          "numero",
+          "data",
+          "controparte",
+          "stato",
+          "motivo",
+          "avvisi",
+          "importoDocumento",
+          "importoDovutoFonte",
+          "importoDovuto",
+          "notaImporto",
+          "rateModificate",
+          "daControllare",
+          "rate"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Id in the payment schedule.",
+            "format": "uuid"
+          },
+          "versione": {
+            "type": "string",
+            "description": "Changes with the instalments, with the money on them and with what there is to look at; sent back when editing them, or to say\nthat somebody has looked."
+          },
+          "fonte": {
+            "description": "Customer invoice or supplier invoice.",
+            "$ref": "#/components/schemas/FonteScadenza"
+          },
+          "documentoId": {
+            "type": "string",
+            "description": "Id of the invoice itself.",
+            "format": "uuid"
+          },
+          "tipo": {
+            "description": "Invoice or credit note. A credit note has no instalments.",
+            "$ref": "#/components/schemas/TipoDocumentoScadenza"
+          },
+          "numero": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Number of the invoice."
+          },
+          "data": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Date of the invoice.",
+            "format": "date"
+          },
+          "controparte": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Customer or supplier."
+          },
+          "stato": {
+            "description": "Whether it counts, and if not why.",
+            "$ref": "#/components/schemas/StatoDocumentoScadenziario"
+          },
+          "motivo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What is wrong with it, with the codes of the list of what needs attention; or \u0060scartata\u0060: SDI rejected it, and it was not\nissued again yet."
+          },
+          "avvisi": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Everything there is to look at, with the same codes."
+          },
+          "importoDocumento": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Total of the invoice, without sign.",
+            "format": "double"
+          },
+          "importoDovutoFonte": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is owed according to the invoice: its instalments, or its total less withholding.",
+            "format": "double"
+          },
+          "importoDovuto": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is owed; the user may have corrected it.",
+            "format": "double"
+          },
+          "notaImporto": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the user corrected it."
+          },
+          "rateModificate": {
+            "type": "boolean",
+            "description": "The user edited the instalments."
+          },
+          "daControllare": {
+            "type": "boolean",
+            "description": "Somebody has to look at it."
+          },
+          "rate": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RataDocumentoDto"
+            },
+            "description": "The instalments, dismissed ones included."
+          }
+        },
+        "description": "An invoice in the payment schedule, with its instalments."
       },
       "DocumentType": {
         "type": "integer"
@@ -49766,6 +53702,12 @@
         "type": "integer",
         "description": "ADR-0007 \u00A78. Queued and Running are the live states (at most one live run per tenant, system and entity type). The stored\ncursor advances only on Completed and CompletedWithWarnings."
       },
+      "EsitoConfermaFattura": {
+        "enum": [
+          "Confermata",
+          "Saltata"
+        ]
+      },
       "ExcelExportRequest": {
         "type": "object",
         "properties": {
@@ -49803,6 +53745,64 @@
           }
         },
         "description": "The exclusion body: one local date. Nullable so an omitted \u0060date\u0060 fails model validation\nwith a 400 instead of binding to \u00600001-01-01\u0060 \u2014 a \u0060DateOnly\u0060 struct is never null on\nits own."
+      },
+      "FasceScadenziarioDto": {
+        "required": [
+          "scaduto",
+          "entro7",
+          "entro30",
+          "oltre",
+          "totale"
+        ],
+        "type": "object",
+        "properties": {
+          "scaduto": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Due before today.",
+            "format": "double"
+          },
+          "entro7": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Due from today to 7 days ahead.",
+            "format": "double"
+          },
+          "entro30": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Due from 8 to 30 days ahead.",
+            "format": "double"
+          },
+          "oltre": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Due later.",
+            "format": "double"
+          },
+          "totale": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Sum of the four.",
+            "format": "double"
+          }
+        },
+        "description": "Open amounts by due date. The four buckets do not overlap and add up to the total."
       },
       "FatturaBozzaRequest": {
         "required": [
@@ -50078,6 +54078,101 @@
             "format": "double"
           }
         }
+      },
+      "FatturaDaConfermareDto": {
+        "required": [
+          "id",
+          "stato",
+          "origine",
+          "fornitoreId",
+          "fornitoreDenominazione",
+          "fornitorePartitaIva",
+          "numero",
+          "data",
+          "totaleDocumento",
+          "createdAt",
+          "notaCredito",
+          "giaRiconciliata",
+          "versione",
+          "avvisi"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stato": {
+            "type": "string"
+          },
+          "origine": {
+            "type": "string"
+          },
+          "fornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "fornitoreDenominazione": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fornitorePartitaIva": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "numero": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "totaleDocumento": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "notaCredito": {
+            "type": "boolean"
+          },
+          "giaRiconciliata": {
+            "type": "boolean",
+            "description": "All its lines are linked to loads or marked non-warehouse: somebody went through it."
+          },
+          "versione": {
+            "type": "string",
+            "description": "Sent back when confirming it."
+          },
+          "avvisi": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "As in the payment data of the single invoice, from what is stored: no file is opened for the list."
+          }
+        },
+        "description": "A row of the invoices to confirm."
       },
       "FatturaDto": {
         "required": [
@@ -51339,6 +55434,23 @@
           }
         }
       },
+      "FatturaVistaDto": {
+        "required": [
+          "id",
+          "versione"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versione": {
+            "type": "string"
+          }
+        },
+        "description": "An invoice to confirm, as it was in the list."
+      },
       "FieldBindingDto": {
         "required": [
           "targetField",
@@ -51514,6 +55626,14 @@
           }
         },
         "description": "Request for saving the customer signature as a base64 PNG."
+      },
+      "FonteScadenza": {
+        "enum": [
+          "FatturaEmessa",
+          "FatturaRicevuta",
+          "Manuale"
+        ],
+        "description": "Where an entry comes from."
       },
       "FornitoreDto": {
         "required": [
@@ -52681,6 +56801,20 @@
           }
         },
         "description": "The tenant\u0027s fiscal settings for its customer invoices. A PUT replaces all of them."
+      },
+      "ImpostazioniScadenziarioRequest": {
+        "required": [
+          "dataInizio"
+        ],
+        "type": "object",
+        "properties": {
+          "dataInizio": {
+            "type": "string",
+            "description": "Later on it can only move earlier.",
+            "format": "date"
+          }
+        },
+        "description": "The start date. The first one switches the payment schedule on."
       },
       "InArrivoDto": {
         "required": [
@@ -55263,6 +59397,94 @@
         "type": "integer",
         "description": "The model roles a call site can ask for \u2014 named for what the call is *for*, not for a\nrelative capability label that goes stale the moment a cheaper model gets good enough to do\nthe job. See the design spec\u0027s Component 1 for the full role semantics.\nModelRole.DocumentExtraction is the vision/document role (EPIC 25 D-3): structured\nextraction from a photographed document through the same gateway (ZDR, EU endpoint setting,\ncall logging). It is separate from ModelRole.Agent so a cheaper vision model can be picked\nwithout touching the copilot."
       },
+      "ModificaVoceRequest": {
+        "required": [
+          "versione",
+          "data",
+          "importo",
+          "customerId",
+          "fornitoreId",
+          "controparte",
+          "descrizione",
+          "categoria",
+          "note",
+          "potenziale"
+        ],
+        "type": "object",
+        "properties": {
+          "versione": {
+            "type": "string",
+            "description": "The version that was read. If the entry has changed since, the request is refused with a 409."
+          },
+          "data": {
+            "type": "string",
+            "description": "Due date.",
+            "format": "date"
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Not less than what is already paid and credited.",
+            "format": "double"
+          },
+          "customerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A customer of the tenant.",
+            "format": "uuid"
+          },
+          "fornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A supplier of the tenant.",
+            "format": "uuid"
+          },
+          "controparte": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Name of anybody else, up to 200 characters."
+          },
+          "descrizione": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it is for, up to 200 characters."
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free category, up to 60 characters."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Up to 2000 characters."
+          },
+          "potenziale": {
+            "type": "boolean",
+            "description": "Expected turnover, not yet owed. Only on amounts to collect."
+          },
+          "ambito": {
+            "description": "Only this entry, or this and those after it in its series.",
+            "$ref": "#/components/schemas/AmbitoSerie"
+          }
+        },
+        "description": "The whole manual entry: a PUT replaces everything but its direction."
+      },
       "MonthlyGridCell": {
         "required": [
           "giorno",
@@ -55676,6 +59898,114 @@
             ]
           }
         }
+      },
+      "MovimentoScadenzaDto": {
+        "required": [
+          "imputazioneId",
+          "fondoId",
+          "tipo",
+          "daCredito",
+          "data",
+          "importo",
+          "importoFondo",
+          "metodo",
+          "nota",
+          "automatico",
+          "registratoAt",
+          "registratoDa",
+          "annullatoAt",
+          "annullatoDa"
+        ],
+        "type": "object",
+        "properties": {
+          "imputazioneId": {
+            "type": "string",
+            "description": "Id of its use on this entry; the one to undo when \u0060daCredito\u0060.",
+            "format": "uuid"
+          },
+          "fondoId": {
+            "type": "string",
+            "description": "Id of the payment or credit note; the one to cancel when it is a payment made here.",
+            "format": "uuid"
+          },
+          "tipo": {
+            "description": "Payment or credit note.",
+            "$ref": "#/components/schemas/TipoFondo"
+          },
+          "daCredito": {
+            "type": "boolean",
+            "description": "An unused credit applied here: a credit note, or what was left of a payment on another invoice."
+          },
+          "data": {
+            "type": "string",
+            "description": "Date it was paid, or date of the credit note.",
+            "format": "date"
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "How much of it counts on this entry.",
+            "format": "double"
+          },
+          "importoFondo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Its whole amount, which may be spread over several entries.",
+            "format": "double"
+          },
+          "metodo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FatturaPA payment method, MP01 to MP23."
+          },
+          "nota": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free note."
+          },
+          "automatico": {
+            "type": "boolean",
+            "description": "Recorded because the invoice says it was paid on the spot."
+          },
+          "registratoAt": {
+            "type": "string",
+            "description": "When it was recorded.",
+            "format": "date-time"
+          },
+          "registratoDa": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Name of who recorded it."
+          },
+          "annullatoAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was cancelled; null while it counts.",
+            "format": "date-time"
+          },
+          "annullatoDa": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Name of who cancelled it."
+          }
+        },
+        "description": "A payment or credit note on an entry."
       },
       "MovimentoTipoEnum": {
         "type": "integer"
@@ -56094,6 +60424,107 @@
           }
         },
         "description": "A new draft: for a customer, or from rapportini that share the customer to bill. One of the two is required."
+      },
+      "NuovaVoceRequest": {
+        "required": [
+          "clientId",
+          "verso",
+          "data",
+          "importo",
+          "customerId",
+          "fornitoreId",
+          "controparte",
+          "descrizione",
+          "categoria",
+          "note",
+          "potenziale"
+        ],
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "description": "Chosen by the client, so that sending the request again does not create a second entry.",
+            "format": "uuid"
+          },
+          "verso": {
+            "description": "To collect or to pay. It cannot be changed later.",
+            "$ref": "#/components/schemas/VersoScadenza"
+          },
+          "data": {
+            "type": "string",
+            "description": "Due date.",
+            "format": "date"
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "More than zero, with up to two decimals.",
+            "format": "double"
+          },
+          "customerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A customer of the tenant.",
+            "format": "uuid"
+          },
+          "fornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A supplier of the tenant.",
+            "format": "uuid"
+          },
+          "controparte": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Name of anybody else, up to 200 characters."
+          },
+          "descrizione": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it is for, up to 200 characters."
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free category, up to 60 characters."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Up to 2000 characters."
+          },
+          "potenziale": {
+            "type": "boolean",
+            "description": "Expected turnover, not yet owed. Only on amounts to collect."
+          },
+          "ripetizione": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Creates a series of entries like this one; null for this one alone.",
+                "$ref": "#/components/schemas/RipetizioneRequest"
+              }
+            ]
+          }
+        },
+        "description": "A new manual entry. At most one of customer, supplier and free name."
       },
       "OdometerSource": {
         "type": "integer",
@@ -56670,6 +61101,13 @@
           }
         }
       },
+      "OrigineCredito": {
+        "enum": [
+          "NotaCredito",
+          "Eccedenza"
+        ],
+        "description": "Where an unused credit comes from."
+      },
       "OrigineRiga": {
         "enum": [
           "Materiale",
@@ -56679,6 +61117,64 @@
           "Bollo"
         ],
         "description": "Where an invoice line comes from. OrigineRiga.Bollo lines are only ever computed."
+      },
+      "PagamentoRequest": {
+        "required": [
+          "clientId",
+          "data",
+          "importo",
+          "apertoAtteso",
+          "metodo",
+          "nota"
+        ],
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "description": "Chosen by the client, so that sending the request again does not record a second payment.",
+            "format": "uuid"
+          },
+          "data": {
+            "type": "string",
+            "description": "Date it was paid, not after today.",
+            "format": "date"
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Up to what is open; null for all of it, which then needs \u0060apertoAtteso\u0060.",
+            "format": "double"
+          },
+          "apertoAtteso": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What was open when the user looked. If it has changed since, the request is refused with a 409.",
+            "format": "double"
+          },
+          "metodo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FatturaPA payment method, MP01 to MP23."
+          },
+          "nota": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free note, up to 2000 characters."
+          }
+        },
+        "description": "A payment on an entry."
       },
       "PagedResultOfTenantActivityEntry": {
         "required": [
@@ -56976,6 +61472,104 @@
         },
         "description": "Paginated result wrapper."
       },
+      "PaginatedResultOfCreditoDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditoDto"
+            },
+            "description": "Items for current page."
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Current page number.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of items per page.",
+            "format": "int32"
+          },
+          "totalItems": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Total number of items across all pages.",
+            "format": "int32"
+          },
+          "totalPages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Total number of pages.",
+            "format": "int32"
+          }
+        },
+        "description": "Paginated result wrapper."
+      },
+      "PaginatedResultOfDaSistemareDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DaSistemareDto"
+            },
+            "description": "Items for current page."
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Current page number.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of items per page.",
+            "format": "int32"
+          },
+          "totalItems": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Total number of items across all pages.",
+            "format": "int32"
+          },
+          "totalPages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Total number of pages.",
+            "format": "int32"
+          }
+        },
+        "description": "Paginated result wrapper."
+      },
       "PaginatedResultOfDdtIngressoListItemDto": {
         "type": "object",
         "properties": {
@@ -57130,6 +61724,55 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ErpSyncRunDto"
+            },
+            "description": "Items for current page."
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Current page number.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of items per page.",
+            "format": "int32"
+          },
+          "totalItems": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Total number of items across all pages.",
+            "format": "int32"
+          },
+          "totalPages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Total number of pages.",
+            "format": "int32"
+          }
+        },
+        "description": "Paginated result wrapper."
+      },
+      "PaginatedResultOfFatturaDaConfermareDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FatturaDaConfermareDto"
             },
             "description": "Items for current page."
           },
@@ -59640,6 +64283,211 @@
           }
         },
         "description": "One staff row on the rapportino detail screen."
+      },
+      "RataDocumentoDto": {
+        "required": [
+          "id",
+          "ordine",
+          "data",
+          "dataDaConfermare",
+          "importo",
+          "pagato",
+          "stornato",
+          "aperto",
+          "stato"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Id of the entry.",
+            "format": "uuid"
+          },
+          "ordine": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Position, from 1.",
+            "format": "int32"
+          },
+          "data": {
+            "type": "string",
+            "description": "Due date.",
+            "format": "date"
+          },
+          "dataDaConfermare": {
+            "type": "boolean",
+            "description": "The due date is a guess that the user still has to confirm."
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Its amount.",
+            "format": "double"
+          },
+          "pagato": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Covered by payments.",
+            "format": "double"
+          },
+          "stornato": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Covered by credit notes.",
+            "format": "double"
+          },
+          "aperto": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Still open.",
+            "format": "double"
+          },
+          "stato": {
+            "description": "Active, suspended with its invoice, or put aside.",
+            "$ref": "#/components/schemas/StatoScadenza"
+          }
+        },
+        "description": "An instalment of an invoice."
+      },
+      "RataDocumentoRequest": {
+        "required": [
+          "id",
+          "data",
+          "importo"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The instalment it is; null for a new one. Those that are not sent are removed.",
+            "format": "uuid"
+          },
+          "data": {
+            "type": "string",
+            "description": "Due date.",
+            "format": "date"
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Not less than what is already paid and credited.",
+            "format": "double"
+          }
+        },
+        "description": "An instalment to keep, change or add."
+      },
+      "RataRicevuta": {
+        "required": [
+          "data",
+          "importo",
+          "metodo",
+          "iban"
+        ],
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Due date; null when the file gives none.",
+            "format": "date"
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Never zero. Negative only if the file says so.",
+            "format": "double"
+          },
+          "metodo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FatturaPA payment method, MP01 to MP23."
+          },
+          "iban": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Account to pay to."
+          },
+          "condizioni": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Of the block it is in: TP01 in instalments, TP02 in full, TP03 in advance. Rows that are TP02 can be the same money on\ndifferent accounts: see IReadOnlyList\u0026lt;RataRicevuta\u0026gt; FatturaDatiContabili.RateDaPagare(decimal? totale)."
+          }
+        },
+        "description": "One instalment as the supplier\u0027s file states it."
+      },
+      "RateDocumentoRequest": {
+        "required": [
+          "versione",
+          "importoDovuto",
+          "nota",
+          "rate"
+        ],
+        "type": "object",
+        "properties": {
+          "versione": {
+            "type": "string",
+            "description": "The version that was read. If the invoice has changed since, the answer is a 409."
+          },
+          "importoDovuto": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is owed: the sum of the instalments.",
+            "format": "double"
+          },
+          "nota": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it is not what the invoice says; required then, and not kept otherwise."
+          },
+          "rate": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RataDocumentoRequest"
+            },
+            "description": "From 1 to 60."
+          }
+        },
+        "description": "All the instalments of a supplier invoice, in place of those it has."
       },
       "RecordConsentRequest": {
         "type": "object",
@@ -62254,6 +67102,39 @@
         },
         "description": "One line of an invoice."
       },
+      "RipetizioneRequest": {
+        "required": [
+          "cadenza",
+          "fine",
+          "numero"
+        ],
+        "type": "object",
+        "properties": {
+          "cadenza": {
+            "description": "Every how many months.",
+            "$ref": "#/components/schemas/CadenzaScadenza"
+          },
+          "fine": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Last day an entry may fall on.",
+            "format": "date"
+          },
+          "numero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "How many entries, from 1 to 120.",
+            "format": "int32"
+          }
+        },
+        "description": "How an entry repeats, from its own date on: up to an end date or a number of times, one of the two."
+      },
       "RolePermissionDto": {
         "required": [
           "role",
@@ -62376,6 +67257,509 @@
           }
         },
         "description": "One due date and the amount falling due on it."
+      },
+      "ScadenzaDettaglioDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free notes."
+          },
+          "iban": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Account the supplier\u0027s invoice asks to pay to."
+          },
+          "motivoArchiviazione": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the user archived it."
+          },
+          "movimenti": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MovimentoScadenzaDto"
+            },
+            "description": "Payments and credit notes on it, oldest first, cancelled payments included."
+          },
+          "id": {
+            "type": "string",
+            "description": "Id of the entry.",
+            "format": "uuid"
+          },
+          "versione": {
+            "type": "string",
+            "description": "Changes with every change of the entry; sent back when editing it."
+          },
+          "verso": {
+            "description": "To collect or to pay.",
+            "$ref": "#/components/schemas/VersoScadenza"
+          },
+          "fonte": {
+            "description": "Customer invoice, supplier invoice or manual.",
+            "$ref": "#/components/schemas/FonteScadenza"
+          },
+          "documento": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The invoice it comes from; null on a manual entry.",
+                "$ref": "#/components/schemas/DocumentoScadenzaDto"
+              }
+            ]
+          },
+          "serieId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The series of repeating entries it belongs to.",
+            "format": "uuid"
+          },
+          "ordine": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Position among the instalments of its document or series, from 1.",
+            "format": "int32"
+          },
+          "rateTotali": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many instalments its document or series has.",
+            "format": "int32"
+          },
+          "data": {
+            "type": "string",
+            "description": "Due date.",
+            "format": "date"
+          },
+          "scaduta": {
+            "type": "boolean",
+            "description": "Open and due before today."
+          },
+          "dataDaConfermare": {
+            "type": "boolean",
+            "description": "The due date is a guess that the user still has to confirm."
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Amount of the entry.",
+            "format": "double"
+          },
+          "pagato": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Paid so far.",
+            "format": "double"
+          },
+          "stornato": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Settled by credit notes so far.",
+            "format": "double"
+          },
+          "aperto": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is left.",
+            "format": "double"
+          },
+          "stato": {
+            "description": "Active, suspended with its document, or archived by the user.",
+            "$ref": "#/components/schemas/StatoScadenza"
+          },
+          "situazione": {
+            "description": "How much of it is settled.",
+            "$ref": "#/components/schemas/SituazioneScadenza"
+          },
+          "customerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer, if it is one of the tenant\u0027s.",
+            "format": "uuid"
+          },
+          "fornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The supplier, if it is one of the tenant\u0027s.",
+            "format": "uuid"
+          },
+          "controparte": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Name of the customer or supplier when the entry was saved, or free text."
+          },
+          "descrizione": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it is for."
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free category."
+          },
+          "potenziale": {
+            "type": "boolean",
+            "description": "Expected turnover, not yet owed."
+          },
+          "metodo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FatturaPA payment method, MP01 to MP23."
+          }
+        },
+        "description": "An entry with its notes and everything that was paid and credited on it."
+      },
+      "ScadenzaDto": {
+        "required": [
+          "id",
+          "versione",
+          "verso",
+          "fonte",
+          "documento",
+          "serieId",
+          "ordine",
+          "rateTotali",
+          "data",
+          "scaduta",
+          "dataDaConfermare",
+          "importo",
+          "pagato",
+          "stornato",
+          "aperto",
+          "stato",
+          "situazione",
+          "customerId",
+          "fornitoreId",
+          "controparte",
+          "descrizione",
+          "categoria",
+          "potenziale",
+          "metodo"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Id of the entry.",
+            "format": "uuid"
+          },
+          "versione": {
+            "type": "string",
+            "description": "Changes with every change of the entry; sent back when editing it."
+          },
+          "verso": {
+            "description": "To collect or to pay.",
+            "$ref": "#/components/schemas/VersoScadenza"
+          },
+          "fonte": {
+            "description": "Customer invoice, supplier invoice or manual.",
+            "$ref": "#/components/schemas/FonteScadenza"
+          },
+          "documento": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The invoice it comes from; null on a manual entry.",
+                "$ref": "#/components/schemas/DocumentoScadenzaDto"
+              }
+            ]
+          },
+          "serieId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The series of repeating entries it belongs to.",
+            "format": "uuid"
+          },
+          "ordine": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Position among the instalments of its document or series, from 1.",
+            "format": "int32"
+          },
+          "rateTotali": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many instalments its document or series has.",
+            "format": "int32"
+          },
+          "data": {
+            "type": "string",
+            "description": "Due date.",
+            "format": "date"
+          },
+          "scaduta": {
+            "type": "boolean",
+            "description": "Open and due before today."
+          },
+          "dataDaConfermare": {
+            "type": "boolean",
+            "description": "The due date is a guess that the user still has to confirm."
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Amount of the entry.",
+            "format": "double"
+          },
+          "pagato": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Paid so far.",
+            "format": "double"
+          },
+          "stornato": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Settled by credit notes so far.",
+            "format": "double"
+          },
+          "aperto": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is left.",
+            "format": "double"
+          },
+          "stato": {
+            "description": "Active, suspended with its document, or archived by the user.",
+            "$ref": "#/components/schemas/StatoScadenza"
+          },
+          "situazione": {
+            "description": "How much of it is settled.",
+            "$ref": "#/components/schemas/SituazioneScadenza"
+          },
+          "customerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer, if it is one of the tenant\u0027s.",
+            "format": "uuid"
+          },
+          "fornitoreId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The supplier, if it is one of the tenant\u0027s.",
+            "format": "uuid"
+          },
+          "controparte": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Name of the customer or supplier when the entry was saved, or free text."
+          },
+          "descrizione": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it is for."
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free category."
+          },
+          "potenziale": {
+            "type": "boolean",
+            "description": "Expected turnover, not yet owed."
+          },
+          "metodo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FatturaPA payment method, MP01 to MP23."
+          }
+        },
+        "description": "An amount to collect or to pay on a date."
+      },
+      "ScadenziarioElencoDto": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalItems",
+          "totali",
+          "daConfermare",
+          "daSistemare",
+          "avvisi"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScadenzaDto"
+            },
+            "description": "The entries, by due date."
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "1-based page number.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Entries per page.",
+            "format": "int32"
+          },
+          "totalItems": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Entries on all pages.",
+            "format": "int32"
+          },
+          "totali": {
+            "description": "What is still open, on all pages.",
+            "$ref": "#/components/schemas/TotaliScadenziarioDto"
+          },
+          "daConfermare": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Supplier invoices whose data must be confirmed before they count.",
+            "format": "int32"
+          },
+          "daSistemare": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Documents and entries that need attention.",
+            "format": "int32"
+          },
+          "avvisi": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What is not complete this time: \u0060allineamento_in_corso\u0060, there are more invoices to load and asking again goes on;\n\u0060fatture_emesse_non_disponibili\u0060, customer invoices could not be read now and are as they were the last time."
+          }
+        },
+        "description": "A page of the payment schedule, with the totals of everything that matches the filters."
+      },
+      "ScadenziarioStatoDto": {
+        "required": [
+          "attivo",
+          "dataInizio",
+          "magazzino",
+          "onda",
+          "fattureEmesse"
+        ],
+        "type": "object",
+        "properties": {
+          "attivo": {
+            "type": "boolean",
+            "description": "False until a start date is chosen."
+          },
+          "dataInizio": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Invoices dated from this day are loaded.",
+            "format": "date"
+          },
+          "magazzino": {
+            "type": "boolean",
+            "description": "Whether the tenant has the warehouse module, which receives supplier invoices."
+          },
+          "onda": {
+            "type": "boolean",
+            "description": "Whether customer invoices are issued by the tenant\u0027s ERP."
+          },
+          "fattureEmesse": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether customer invoices are issued in TaskTap; null when that cannot be known now."
+          }
+        },
+        "description": "Whether the tenant uses the payment schedule, and what can feed it."
       },
       "ScartaDdtRequest": {
         "required": [
@@ -64106,6 +69490,15 @@
         },
         "description": "Response of GET /api/signup/plans."
       },
+      "SituazioneScadenza": {
+        "enum": [
+          "Aperta",
+          "Parziale",
+          "Pagata",
+          "Stornata"
+        ],
+        "description": "How much of an entry is settled, always derived. SituazioneScadenza.Stornata: closed by credits only."
+      },
       "SmtpTestRequest": {
         "required": [
           "recipientEmail"
@@ -64552,6 +69945,15 @@
         },
         "description": "Request model for starting work (clock in). Moved from \u0060WorkLogController\u0060 \u2014\nthe Api layer references this type directly (it already depends on Application)."
       },
+      "StatoDocumentoScadenziario": {
+        "enum": [
+          "Attivo",
+          "Sospeso",
+          "Duplicato",
+          "NonImportabile"
+        ],
+        "description": "State of a document in the payment schedule."
+      },
       "StatoFattura": {
         "enum": [
           "Bozza",
@@ -64559,6 +69961,15 @@
           "Scartata"
         ],
         "description": "Lifecycle of a customer invoice."
+      },
+      "StatoScadenza": {
+        "enum": [
+          "Attiva",
+          "Sospesa",
+          "Archiviata",
+          "Eliminata"
+        ],
+        "description": "Stored state of an entry. StatoScadenza.Sospesa: the document it comes from is not valid now."
       },
       "StatoSdiFatturaRequest": {
         "required": [
@@ -68955,6 +74366,39 @@
         },
         "description": "One of this tenant\u0027s own report templates, as exposed over the wire."
       },
+      "TerminiPagamentoFornitoreDto": {
+        "required": [
+          "giorni",
+          "fineMese",
+          "rate"
+        ],
+        "type": "object",
+        "properties": {
+          "giorni": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "0, 30, 60 or 90 days from the invoice date.",
+            "format": "int32"
+          },
+          "fineMese": {
+            "type": "boolean",
+            "description": "Due dates fall at the end of the month."
+          },
+          "rate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of instalments, 1 to 12.",
+            "format": "int32"
+          }
+        },
+        "description": "When a supplier is paid, for the invoices that state no due date."
+      },
       "TextLineDto": {
         "required": [
           "kind",
@@ -70072,6 +75516,20 @@
         ],
         "description": "FatturaPA document type."
       },
+      "TipoDocumentoScadenza": {
+        "enum": [
+          "Fattura",
+          "NotaCredito"
+        ],
+        "description": "Kind of document an entry comes from."
+      },
+      "TipoFondo": {
+        "enum": [
+          "Pagamento",
+          "NotaCredito"
+        ],
+        "description": "What settles an entry: money, or a credit note."
+      },
       "TotaliFatturaDto": {
         "required": [
           "imponibile",
@@ -70144,6 +75602,34 @@
           }
         },
         "description": "The amounts of an invoice."
+      },
+      "TotaliScadenziarioDto": {
+        "required": [
+          "daIncassare",
+          "daPagare",
+          "saldo"
+        ],
+        "type": "object",
+        "properties": {
+          "daIncassare": {
+            "description": "Amounts to collect.",
+            "$ref": "#/components/schemas/FasceScadenziarioDto"
+          },
+          "daPagare": {
+            "description": "Amounts to pay.",
+            "$ref": "#/components/schemas/FasceScadenziarioDto"
+          },
+          "saldo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "To collect minus to pay.",
+            "format": "double"
+          }
+        },
+        "description": "What is still open."
       },
       "TrasferimentoRequest": {
         "required": [
@@ -74328,6 +79814,70 @@
           }
         }
       },
+      "VersoScadenza": {
+        "enum": [
+          "DaIncassare",
+          "DaPagare"
+        ],
+        "description": "Direction of an amount: to collect or to pay."
+      },
+      "VistaScadenziario": {
+        "type": "integer"
+      },
+      "VociCreateDto": {
+        "required": [
+          "serieId",
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "serieId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The series; null for a single entry.",
+            "format": "uuid"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The entries, by due date."
+          }
+        },
+        "description": "What a request created."
+      },
+      "VociModificateDto": {
+        "required": [
+          "modificate",
+          "saltate"
+        ],
+        "type": "object",
+        "properties": {
+          "modificate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Entries changed or deleted.",
+            "format": "int32"
+          },
+          "saltate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Entries left as they were because money is recorded on them.",
+            "format": "int32"
+          }
+        },
+        "description": "How many entries a request changed."
+      },
       "WorkLogAction": {
         "enum": [
           "ClockIn",
@@ -75243,6 +80793,9 @@
     },
     {
       "name": "RolePermissions"
+    },
+    {
+      "name": "Scadenziario"
     },
     {
       "name": "ScheduleBlocks"
