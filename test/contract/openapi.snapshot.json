@@ -37849,6 +37849,214 @@
         }
       }
     },
+    "/api/unita-misura": {
+      "get": {
+        "tags": [
+          "UnitaMisura"
+        ],
+        "summary": "Every unit, merged and deactivated ones included.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UnitaMisuraDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UnitaMisuraDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UnitaMisuraDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "UnitaMisura"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUnitaMisuraRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUnitaMisuraRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUnitaMisuraRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitaMisuraCreataDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitaMisuraCreataDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitaMisuraCreataDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/unita-misura/{id}": {
+      "put": {
+        "tags": [
+          "UnitaMisura"
+        ],
+        "summary": "The code cannot be changed. Spellings and state left out keep their values.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUnitaMisuraRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUnitaMisuraRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUnitaMisuraRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitaMisuraCreataDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitaMisuraCreataDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitaMisuraCreataDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/unita-misura/{id}/unisci": {
+      "post": {
+        "tags": [
+          "UnitaMisura"
+        ],
+        "summary": "Merges this unit into another one.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnisciUnitaMisuraRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnisciUnitaMisuraRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UnisciUnitaMisuraRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitaMisuraCreataDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitaMisuraCreataDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitaMisuraCreataDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/Users": {
       "get": {
         "tags": [
@@ -49851,6 +50059,34 @@
           }
         }
       },
+      "CreateUnitaMisuraRequest": {
+        "type": "object",
+        "properties": {
+          "codice": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descrizione": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sinonimi": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "CreateUserRequest": {
         "type": "object",
         "properties": {
@@ -59404,6 +59640,13 @@
               "$ref": "#/components/schemas/SyncFleetBookingDto"
             },
             "description": "Bookings from today through the next 30 days."
+          },
+          "unitaMisura": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncUnitaMisuraDto"
+            },
+            "description": "Every active unit of measure of the company, in picker order. Sent whole on every full sync, whatever DateTime? MobileUserSyncResult.Since\nsays; empty in a checklist-only answer, so the device replaces its list only with a non-empty one."
           },
           "draftReports": {
             "type": "array",
@@ -74053,6 +74296,22 @@
         },
         "description": "One ticket timer session the authenticated technician owns, as the device mirrors it."
       },
+      "SyncUnitaMisuraDto": {
+        "required": [
+          "codice",
+          "descrizione"
+        ],
+        "type": "object",
+        "properties": {
+          "codice": {
+            "type": "string"
+          },
+          "descrizione": {
+            "type": "string"
+          }
+        },
+        "description": "A unit of measure as the pickers need it."
+      },
       "TableBindingDto": {
         "required": [
           "source",
@@ -76197,6 +76456,70 @@
           "Voice"
         ],
         "description": "How the operator\u0027s text reached the server. Serialized as a string; absent in old Redis JSON means TurnSource.Typed."
+      },
+      "UnisciUnitaMisuraRequest": {
+        "type": "object",
+        "properties": {
+          "inUnitaId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "UnitaMisuraCreataDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "UnitaMisuraDto": {
+        "required": [
+          "id",
+          "codice",
+          "descrizione",
+          "sinonimi",
+          "attiva",
+          "origine",
+          "unitaPrincipaleId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "codice": {
+            "type": "string"
+          },
+          "descrizione": {
+            "type": "string"
+          },
+          "sinonimi": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "attiva": {
+            "type": "boolean"
+          },
+          "origine": {
+            "type": "string"
+          },
+          "unitaPrincipaleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
       },
       "UnscheduledInterventoDto": {
         "required": [
@@ -78617,6 +78940,34 @@
               "string"
             ],
             "description": "Capped at the column width (varchar(1000))."
+          }
+        }
+      },
+      "UpdateUnitaMisuraRequest": {
+        "type": "object",
+        "properties": {
+          "descrizione": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sinonimi": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "attiva": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -81260,6 +81611,9 @@
     },
     {
       "name": "TrasfertaRequests"
+    },
+    {
+      "name": "UnitaMisura"
     },
     {
       "name": "Users"

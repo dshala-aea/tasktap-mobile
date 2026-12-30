@@ -114,6 +114,53 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('offers the company units and keeps the article\'s own spelling', (tester) async {
+    await db.update(db.materiali).write(const MaterialiCompanion(unitOfMeasure: Value('PZ')));
+    await db.batch(
+      (b) => b.insertAll(db.unitaMisuraLocali, [
+        UnitaMisuraLocaliCompanion.insert(codice: 'pz', descrizione: 'Pezzi', ordine: 0),
+        UnitaMisuraLocaliCompanion.insert(codice: 'Tanica', descrizione: 'Tanica', ordine: 1),
+      ]),
+    );
+    when(
+      () => dio.get<Map<String, dynamic>>(
+        '/api/app/magazzino/giacenze',
+        queryParameters: any(named: 'queryParameters'),
+      ),
+    ).thenAnswer(
+      (_) async => Response<Map<String, dynamic>>(
+        requestOptions: RequestOptions(path: '/api/app/magazzino/giacenze'),
+        statusCode: 200,
+        data: _giacenzeResponse([]),
+      ),
+    );
+
+    MaterialePickerResult? result;
+    await tester.pumpWidget(_build(db: db, dio: dio, online: true, onResult: (r) => result = r));
+    await openAndPick(tester);
+
+    await tester.tap(find.text('Unità: PZ'));
+    await tester.pumpAndSettle();
+    final dropdown = find.byType(DropdownButtonFormField<String?>);
+    await tester.ensureVisible(dropdown);
+    await tester.tap(dropdown);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tanica'), findsWidgets);
+    expect(find.text('PZ'), findsWidgets);
+    expect(find.text('pz'), findsNothing);
+    expect(find.text('box'), findsNothing);
+
+    await tester.tap(find.text('PZ').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aggiungi'));
+    await tester.pumpAndSettle();
+
+    expect(result?.unitOfMeasure, 'PZ');
+
+    await _unmount(tester);
+  });
+
   testWidgets('a single giacenza is selected automatically', (tester) async {
     when(
       () => dio.get<Map<String, dynamic>>(

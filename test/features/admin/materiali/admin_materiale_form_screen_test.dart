@@ -148,6 +148,56 @@ void main() {
     });
   });
 
+  group('AdminMaterialeFormScreen — units of measure', () {
+    Future<void> companyUnits() => db.batch(
+      (b) => b.insertAll(db.unitaMisuraLocali, [
+        UnitaMisuraLocaliCompanion.insert(codice: 'pz', descrizione: 'Pezzi', ordine: 0),
+        UnitaMisuraLocaliCompanion.insert(codice: 'Tanica', descrizione: 'Tanica', ordine: 1),
+      ]),
+    );
+
+    testWidgets('offers the company units and saves the stored spelling untouched', (
+      tester,
+    ) async {
+      await companyUnits();
+      await db
+          .into(db.materiali)
+          .insert(
+            MaterialiCompanion.insert(
+              id: 'mat-1',
+              tenantId: 't1',
+              createdAt: DateTime.utc(2026, 1, 1),
+              code: 'ART-1',
+              name: 'Vite',
+              unitOfMeasure: const Value('PZ'),
+            ),
+          );
+      when(
+        () => mockDio.put<dynamic>('/api/materiali/mat-1', data: any(named: 'data')),
+      ).thenAnswer((_) async => _okResponse(null, '/api/materiali/mat-1'));
+
+      await pump(tester, const AdminMaterialeFormScreen(materialeId: 'mat-1'));
+
+      await tester.tap(find.byType(DropdownButtonFormField<String?>));
+      await tester.pumpAndSettle();
+      expect(find.text('Tanica'), findsWidgets);
+      expect(find.text('pz'), findsNothing);
+      await tester.tap(find.text('PZ').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Salva modifiche'));
+      await tester.pumpAndSettle();
+
+      final sent =
+          verify(
+                () => mockDio.put<dynamic>('/api/materiali/mat-1', data: captureAny(named: 'data')),
+              ).captured.single
+              as Map;
+      expect(sent['unitOfMeasure'], 'PZ');
+      await teardown(tester);
+    });
+  });
+
   group('AdminMaterialeFormScreen — prices', () {
     Future<void> fill(WidgetTester tester, String salePrice) async {
       await pump(tester, const AdminMaterialeFormScreen());

@@ -20,6 +20,7 @@ import '../magazzino/magazzino_providers.dart';
 import '../ticket/ticket_detail_api_client.dart' show TicketMaterialeDto;
 import '../ticket/ticket_providers.dart' show ticketMaterialiProvider;
 import 'materiale_qty_field.dart';
+import 'unita_misura_providers.dart';
 
 /// What the shared material picker returns. The caller decides how to store it: the rapportino
 /// maps it to a [MaterialeRow] (including `magazzinoId`, which books the scarico), the ticket
@@ -351,6 +352,7 @@ class _MaterialePickerDialogState extends ConsumerState<MaterialePickerDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final unita = ref.watch(unitaMisuraProvider).value ?? kUnitOfMeasureOptions;
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
@@ -482,7 +484,7 @@ class _MaterialePickerDialogState extends ConsumerState<MaterialePickerDialog> {
                           hint: const Text('pz'),
                           items: [
                             const DropdownMenuItem<String?>(value: null, child: Text('Nessuna')),
-                            for (final u in materialeSelectOptions(kUnitOfMeasureOptions, _uom))
+                            for (final u in materialeSelectOptions(unita, _uom))
                               DropdownMenuItem<String?>(value: u, child: Text(u)),
                           ],
                           onChanged: (v) => setState(() => _uom = v),

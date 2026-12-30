@@ -727,6 +727,20 @@ class Magazzini extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+// ── unità di misura ──────────────────────────────────────────────────────────
+// The company's units of measure, for the pickers with no signal. Replaced whole by any sync that
+// carries a non-empty list; empty until then, and the pickers fall back to the standard codes.
+class UnitaMisuraLocali extends Table {
+  TextColumn get codice => text()();
+  TextColumn get descrizione => text()();
+
+  /// Position in the server's list, which is the order the pickers show.
+  IntColumn get ordine => integer()();
+
+  @override
+  Set<Column> get primaryKey => {codice};
+}
+
 // ── giacenze ─────────────────────────────────────────────────────────────────
 // EPIC 25 M0-8: the last server-known stock per warehouse × material, for offline reads.
 // Replaced whole on every sync (no delta): a movement changes the quantity, and a row absent from
@@ -1907,13 +1921,14 @@ class ChecklistOmittedTickets extends Table {
     TicketHistory,
     CantiereWorkLogs,
     AbsenceRequests,
+    UnitaMisuraLocali,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 69;
+  int get schemaVersion => 70;
 
   @override
   MigrationStrategy get migration {
@@ -2810,6 +2825,11 @@ class AppDatabase extends _$AppDatabase {
           if (!await _columnExists(m.database, 'cantiere_punches', 'overruled_end')) {
             await m.addColumn(cantierePunches, cantierePunches.overruledEnd);
           }
+        }
+        if (from < 70) {
+          // The company's units of measure. Additive table only; `IF NOT EXISTS` keeps rewind
+          // fixtures safe.
+          await m.createTable(unitaMisuraLocali);
         }
       },
     );

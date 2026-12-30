@@ -126,6 +126,8 @@ void main() {
     // re-sends the whole set and the applier replaces from it — so only the row shape is pinned.
     'SyncAbsenceRequestDto': SyncAbsenceRequestDto.wireKeys,
     'SyncCantiereCrewAssignmentDto': SyncCantiereCrewAssignmentDto.wireKeys,
+    // The company's units of measure, mirrored for the offline pickers.
+    'SyncUnitaMisuraDto': SyncUnitaMisuraDto.wireKeys,
     // P2-7: the tenant's custom-field definitions ("campi aggiuntivi"), mirrored so the section
     // renders offline instead of silently disappearing.
     'SyncExtensionFieldDefinitionDto': SyncExtensionFieldDefinitionDto.wireKeys,
