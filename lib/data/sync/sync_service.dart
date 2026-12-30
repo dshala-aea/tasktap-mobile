@@ -93,6 +93,7 @@ class SyncService {
       await _upsertMaterialeBarcodes(payload.materialiBarcodes);
       if (payload.carriesMagazzini) await _replaceMagazzini(payload.magazzini);
       if (payload.carriesGiacenze) await _replaceGiacenze(payload.giacenze);
+      await _replaceUnitaMisura(payload.unitaMisura);
       await _upsertCantieri(payload.cantieri);
       await _replaceCantiereCrewAssignments(payload);
       await _replaceColleagues(payload.colleagues);
@@ -711,6 +712,33 @@ class SyncService {
             ),
           ),
         ),
+      );
+    });
+  }
+
+  /// The company's units of measure, replaced whole like [_replaceColleagues]. An empty list is
+  /// an older server or a checklist-only answer, never "the company has no units".
+  Future<void> _replaceUnitaMisura(List<SyncUnitaMisuraDto> list) async {
+    // A blank or repeated code is skipped: `codice` is the key, and one bad row must not roll
+    // back the whole sync.
+    final codes = <String>{};
+    final rows = [
+      for (final u in list)
+        if (u.codice.trim().isNotEmpty && codes.add(u.codice)) u,
+    ];
+    if (rows.isEmpty) return;
+
+    await db.transaction(() async {
+      await db.delete(db.unitaMisuraLocali).go();
+      await db.batch(
+        (b) => b.insertAll(db.unitaMisuraLocali, [
+          for (final (i, u) in rows.indexed)
+            UnitaMisuraLocaliCompanion.insert(
+              codice: u.codice,
+              descrizione: u.descrizione,
+              ordine: i,
+            ),
+        ]),
       );
     });
   }

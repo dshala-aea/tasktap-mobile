@@ -30,6 +30,10 @@ class SyncResultDto {
   /// picker both needed a live call, and an offline line was saved with no provenance at all.
   final List<SyncMagazzinoDto> magazzini;
 
+  /// The company's active units of measure, in picker order. Empty from a server that predates
+  /// them and from a checklist-only answer, so an empty list says nothing.
+  final List<SyncUnitaMisuraDto> unitaMisura;
+
   /// Stock rows for those warehouses (EPIC 25 M0-8). Re-sent whole; the device replaces its
   /// mirror, and `lastSyncedAt` is stamped locally when applied.
   final List<SyncGiacenzaDto> giacenze;
@@ -246,6 +250,7 @@ class SyncResultDto {
     'cantiereCrewAssignments',
     'extensionFieldDefinitions',
     'magazzini',
+    'unitaMisura',
   };
 
   /// The sync-v2 additions that travel beside the row lists: the authoritative scope and the
@@ -282,6 +287,7 @@ class SyncResultDto {
     required this.materiali,
     this.materialiBarcodes = const [],
     this.magazzini = const [],
+    this.unitaMisura = const [],
     this.giacenze = const [],
     required this.cantieri,
     this.cantiereCrewAssignments = const [],
@@ -353,6 +359,7 @@ class SyncResultDto {
         MaterialeBarcodeDto.fromJson,
       ),
       magazzini: _list(j['magazzini'], SyncMagazzinoDto.fromJson),
+      unitaMisura: _list(j['unitaMisura'], SyncUnitaMisuraDto.fromJson),
       giacenze: _list(j['giacenze'], SyncGiacenzaDto.fromJson),
       cantieri: _list(j['cantieri'], CantiereDto.fromJson),
       cantiereCrewAssignments: _list(
@@ -1063,6 +1070,23 @@ class MaterialeBarcodeDto {
         barcodeType: j['barcodeType'] as String?,
         isPrimary: j['isPrimary'] as bool? ?? false,
       );
+}
+
+// ── Unità di misura ──────────────────────────────────────────────────────────
+class SyncUnitaMisuraDto {
+  final String codice;
+  final String descrizione;
+
+  const SyncUnitaMisuraDto({required this.codice, required this.descrizione});
+
+  /// The exact keys `fromJson` reads — compared with the OpenAPI snapshot by the inbound
+  /// contract gate.
+  static const Set<String> wireKeys = {'codice', 'descrizione'};
+
+  factory SyncUnitaMisuraDto.fromJson(Map<String, dynamic> j) => SyncUnitaMisuraDto(
+    codice: j['codice'] as String? ?? '',
+    descrizione: j['descrizione'] as String? ?? '',
+  );
 }
 
 // ── Magazzino ────────────────────────────────────────────────────────────────
