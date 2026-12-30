@@ -18,6 +18,7 @@ import '../../../core/utils/offline_guard.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/sync/sync_freshness_provider.dart';
 import '../../../data/sync/sync_service.dart';
+import '../../materiali/unita_misura_providers.dart';
 import '../admin_api_client.dart';
 
 import 'package:tasktap_mobile/core/theme/app_palette.dart';
@@ -43,7 +44,7 @@ class _AdminMaterialeFormScreenState extends ConsumerState<AdminMaterialeFormScr
   final _aliquotaIvaCtrl = TextEditingController();
   bool _isSaving = false;
 
-  // ── Unità di misura — closed vocabulary (catalog_constants.dart), not free text. ───
+  // ── Unità di misura — picked from the company's list, not free text. ─────────────
   String? _unitOfMeasure;
 
   // ── Marca/Categoria — pick an existing value or type a new one (Group 2: not validated
@@ -456,6 +457,7 @@ class _AdminMaterialeFormScreenState extends ConsumerState<AdminMaterialeFormScr
 
   @override
   Widget build(BuildContext context) {
+    final unita = ref.watch(unitaMisuraProvider).value ?? kUnitOfMeasureOptions;
     if (_isEditing && _prefillFailed) {
       return Scaffold(
         backgroundColor: context.colors.bg2,
@@ -526,10 +528,7 @@ class _AdminMaterialeFormScreenState extends ConsumerState<AdminMaterialeFormScr
                           hint: const Text('pz, kg, mt…'),
                           items: [
                             const DropdownMenuItem<String?>(value: null, child: Text('Nessuna')),
-                            for (final u in materialeSelectOptions(
-                              kUnitOfMeasureOptions,
-                              _unitOfMeasure,
-                            ))
+                            for (final u in materialeSelectOptions(unita, _unitOfMeasure))
                               DropdownMenuItem<String?>(value: u, child: Text(u)),
                           ],
                           onChanged: (v) => setState(() => _unitOfMeasure = v),
