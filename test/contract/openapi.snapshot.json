@@ -27835,7 +27835,7 @@
         "tags": [
           "Scadenziario"
         ],
-        "summary": "Entries by due date, with the totals of all that match.",
+        "summary": "Entries by due date, with the totals of all that match. Where the tenant has the amounts to collect of Onda they are among\nthem, and opening the list asks for a new read of Onda when the last one is older than 15 minutes.",
         "parameters": [
           {
             "name": "verso",
@@ -28022,6 +28022,26 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -28031,7 +28051,7 @@
         "tags": [
           "Scadenziario"
         ],
-        "summary": "The entries of the list as an Excel file, all pages together, with their totals. More than 10 000 are refused with\n\u0060export_troppo_grande\u0060, and a file that would lack invoices with a 409 \u0060export_incompleto\u0060: they are still being\nloaded, customer invoices cannot be read now, or some could not be read and nobody has looked at them.",
+        "summary": "The entries of the list as an Excel file, all pages together, with their totals. More than 10 000 are refused with\n\u0060export_troppo_grande\u0060, and a file that would lack invoices with a 409 \u0060export_incompleto\u0060: they are still being\nloaded, customer invoices cannot be read now, or some could not be read and nobody has looked at them; or Onda was never read,\nor it cannot be known whether the tenant has it, unless the filter leaves it out. The file says when Onda was read.",
         "parameters": [
           {
             "name": "verso",
@@ -28161,6 +28181,97 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scadenziario/onda/aggiorna": {
+      "post": {
+        "tags": [
+          "Scadenziario"
+        ],
+        "summary": "Asks Onda again for what is still to collect. It is read in the background: the list says \u0060onda_in_lettura\u0060 until it is\ndone. Refused with a 409 \u0060onda_non_attiva\u0060 where the tenant does not have it, and with a 503\n\u0060onda_non_disponibile\u0060 when that cannot be known now.",
+        "description": "It changes nothing but the copy of what is shown, so seeing the page is enough.",
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AggiornaOndaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AggiornaOndaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AggiornaOndaDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "text/plain": {
                 "schema": {
@@ -42595,6 +42706,19 @@
         },
         "description": "Request model for an admin/supervisor force-close of another user\u0027s open entry."
       },
+      "AggiornaOndaDto": {
+        "required": [
+          "richiesta"
+        ],
+        "type": "object",
+        "properties": {
+          "richiesta": {
+            "type": "boolean",
+            "description": "False when one was tried less than a minute ago, or is under way."
+          }
+        },
+        "description": "Whether a read of Onda was asked for."
+      },
       "AggiungiContrattoRequest": {
         "required": [
           "versione",
@@ -52046,6 +52170,39 @@
         },
         "description": "Somebody has looked at an invoice."
       },
+      "DocumentoOndaDto": {
+        "required": [
+          "numero",
+          "data",
+          "tipoDocumento"
+        ],
+        "type": "object",
+        "properties": {
+          "numero": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its number."
+          },
+          "data": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its date.",
+            "format": "date"
+          },
+          "tipoDocumento": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The code Onda has for its type."
+          }
+        },
+        "description": "What Onda says of the document an amount is of."
+      },
       "DocumentoScadenzaDto": {
         "required": [
           "id",
@@ -52262,6 +52419,42 @@
           }
         },
         "description": "One tenant override as sent by the admin (null singular\u002Bplural = reset to default)."
+      },
+      "DoppioniOndaDto": {
+        "required": [
+          "quanti",
+          "importo",
+          "righe"
+        ],
+        "type": "object",
+        "properties": {
+          "quanti": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many pairs.",
+            "format": "int32"
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What they add up to, each pair once.",
+            "format": "double"
+          },
+          "righe": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GruppoDoppioniDto"
+            },
+            "description": "The first 100 dates and amounts."
+          }
+        },
+        "description": "Amounts to collect that are in Onda and in TaskTap with the same due date and the same open amount, and may be the same invoice.\nBoth are in the totals."
       },
       "DotazioneMaterialeDto": {
         "required": [
@@ -55694,9 +55887,10 @@
         "enum": [
           "FatturaEmessa",
           "FatturaRicevuta",
-          "Manuale"
+          "Manuale",
+          "Onda"
         ],
-        "description": "Where an entry comes from."
+        "description": "Where an entry comes from. FonteScadenza.Onda is only for the rows copied from Onda, which are shown and never stored as entries."
       },
       "FornitoreDto": {
         "required": [
@@ -56121,6 +56315,56 @@
           }
         },
         "description": "One layout row: 1\u20133 cells side by side."
+      },
+      "GruppoDoppioniDto": {
+        "required": [
+          "data",
+          "importo",
+          "coppie",
+          "onda",
+          "taskTap"
+        ],
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "description": "Due date.",
+            "format": "date"
+          },
+          "importo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is open on each.",
+            "format": "double"
+          },
+          "coppie": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many pairs they make, also when there are more names than those listed.",
+            "format": "int32"
+          },
+          "onda": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The customers in Onda or, without a name, the descriptions: the first 20 by name."
+          },
+          "taskTap": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The same, of the entries of TaskTap."
+          }
+        },
+        "description": "The amounts of one due date that are alike."
       },
       "HeaderFooterOptionsDto": {
         "required": [
@@ -60592,6 +60836,61 @@
       "OdometerSource": {
         "type": "integer",
         "description": "Where an odometer reading came from; the reading itself is append-only."
+      },
+      "OndaScadenziarioDto": {
+        "required": [
+          "lettoAt",
+          "inCorso",
+          "errore",
+          "vecchia",
+          "comprese",
+          "crediti",
+          "doppioni"
+        ],
+        "type": "object",
+        "properties": {
+          "lettoAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When Onda was asked for the amounts that are shown; null when it was never read.",
+            "format": "date-time"
+          },
+          "inCorso": {
+            "type": "boolean",
+            "description": "It is being read, or somebody asked for it."
+          },
+          "errore": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the last read failed; null when it did not. \u0060connessione_non_leggibile\u0060: the password or the setup of the connection.\n\u0060non_raggiungibile\u0060: no answer, or an HTTP error. \u0060accesso_rifiutato\u0060: user, password, permission or licence.\n\u0060errore_onda\u0060: Onda says that something is wrong. \u0060risposta_non_valida\u0060: an answer that cannot be trusted.\n\u0060tempo_scaduto\u0060: more than 5 minutes. \u0060interrotta\u0060: TaskTap was stopped meanwhile. \u0060errore\u0060: our fault."
+          },
+          "vecchia": {
+            "type": "boolean",
+            "description": "The amounts are more than a day old."
+          },
+          "comprese": {
+            "type": "boolean",
+            "description": "Whether rows and totals have the amounts of Onda: not if it was never read or the filters leave it out."
+          },
+          "crediti": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "How much the credits of the customers lower the total to collect, as a positive number.",
+            "format": "double"
+          },
+          "doppioni": {
+            "description": "What the total may count twice.",
+            "$ref": "#/components/schemas/DoppioniOndaDto"
+          }
+        },
+        "description": "What is known of the amounts to collect of Onda, and how they weigh on the totals of the list."
       },
       "OpenMaintenanceJobRequest": {
         "required": [
@@ -67366,7 +67665,7 @@
             "$ref": "#/components/schemas/VersoScadenza"
           },
           "fonte": {
-            "description": "Customer invoice, supplier invoice or manual.",
+            "description": "Customer invoice, supplier invoice, manual, or read from Onda.",
             "$ref": "#/components/schemas/FonteScadenza"
           },
           "documento": {
@@ -67375,7 +67674,7 @@
                 "type": "null"
               },
               {
-                "description": "The invoice it comes from; null on a manual entry.",
+                "description": "The invoice it comes from; null on a manual entry and on a row of Onda.",
                 "$ref": "#/components/schemas/DocumentoScadenzaDto"
               }
             ]
@@ -67425,7 +67724,7 @@
               "number",
               "string"
             ],
-            "description": "Amount of the entry.",
+            "description": "Amount of the entry; of a row of Onda, what is left of it.",
             "format": "double"
           },
           "pagato": {
@@ -67510,6 +67809,17 @@
               "string"
             ],
             "description": "FatturaPA payment method, MP01 to MP23."
+          },
+          "onda": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The document in Onda; null on an entry of TaskTap.",
+                "$ref": "#/components/schemas/DocumentoOndaDto"
+              }
+            ]
           }
         },
         "description": "An entry with its notes and everything that was paid and credited on it."
@@ -67557,7 +67867,7 @@
             "$ref": "#/components/schemas/VersoScadenza"
           },
           "fonte": {
-            "description": "Customer invoice, supplier invoice or manual.",
+            "description": "Customer invoice, supplier invoice, manual, or read from Onda.",
             "$ref": "#/components/schemas/FonteScadenza"
           },
           "documento": {
@@ -67566,7 +67876,7 @@
                 "type": "null"
               },
               {
-                "description": "The invoice it comes from; null on a manual entry.",
+                "description": "The invoice it comes from; null on a manual entry and on a row of Onda.",
                 "$ref": "#/components/schemas/DocumentoScadenzaDto"
               }
             ]
@@ -67616,7 +67926,7 @@
               "number",
               "string"
             ],
-            "description": "Amount of the entry.",
+            "description": "Amount of the entry; of a row of Onda, what is left of it.",
             "format": "double"
           },
           "pagato": {
@@ -67701,9 +68011,20 @@
               "string"
             ],
             "description": "FatturaPA payment method, MP01 to MP23."
+          },
+          "onda": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The document in Onda; null on an entry of TaskTap.",
+                "$ref": "#/components/schemas/DocumentoOndaDto"
+              }
+            ]
           }
         },
-        "description": "An amount to collect or to pay on a date."
+        "description": "An amount to collect or to pay on a date. With \u0060fonte\u0060 Onda it is only shown: it has no detail and takes no action, and\nbelow zero it is a credit of the customer."
       },
       "ScadenziarioElencoDto": {
         "required": [
@@ -67714,7 +68035,8 @@
           "totali",
           "daConfermare",
           "daSistemare",
-          "avvisi"
+          "avvisi",
+          "onda"
         ],
         "type": "object",
         "properties": {
@@ -67723,7 +68045,7 @@
             "items": {
               "$ref": "#/components/schemas/ScadenzaDto"
             },
-            "description": "The entries, by due date."
+            "description": "The entries and the rows of Onda, by due date."
           },
           "page": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -67779,7 +68101,18 @@
             "items": {
               "type": "string"
             },
-            "description": "What is not complete this time: \u0060allineamento_in_corso\u0060, there are more invoices to load and asking again goes on;\n\u0060fatture_emesse_non_disponibili\u0060, customer invoices could not be read now and are as they were the last time."
+            "description": "What is not complete this time: \u0060allineamento_in_corso\u0060, there are more invoices to load and asking again goes on;\n\u0060fatture_emesse_non_disponibili\u0060, customer invoices could not be read now and are as they were the last time. Of Onda:\n\u0060onda_mai_letta\u0060, rows and totals are without it; \u0060onda_in_lettura\u0060, it is being read, and asking again shows when it\nis done; \u0060onda_lettura_fallita\u0060, the last read failed; \u0060onda_copia_vecchia\u0060, the amounts are more than a day old;\n\u0060onda_non_disponibile\u0060, whether the tenant has it cannot be known now, and the amounts are those of the last read;\n\u0060onda_esclusa_dai_filtri\u0060, alone: its customers are not linked to those of TaskTap, so a filter by customer, supplier or\ncategory leaves it out."
+          },
+          "onda": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The amounts to collect read from Onda; null where the tenant does not have them, or when the filter asks for something else.",
+                "$ref": "#/components/schemas/OndaScadenziarioDto"
+              }
+            ]
           }
         },
         "description": "A page of the payment schedule, with the totals of everything that matches the filters."
@@ -67790,7 +68123,8 @@
           "dataInizio",
           "magazzino",
           "onda",
-          "fattureEmesse"
+          "fattureEmesse",
+          "ondaCompresa"
         ],
         "type": "object",
         "properties": {
@@ -67820,6 +68154,10 @@
               "boolean"
             ],
             "description": "Whether customer invoices are issued in TaskTap; null when that cannot be known now."
+          },
+          "ondaCompresa": {
+            "type": "boolean",
+            "description": "Whether what Onda says is still to collect is read and counted here. False with \u0060onda\u0060 true: those amounts are missing."
           }
         },
         "description": "Whether the tenant uses the payment schedule, and what can feed it."
