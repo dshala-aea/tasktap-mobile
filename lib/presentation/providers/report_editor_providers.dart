@@ -161,6 +161,8 @@ class MaterialeRow {
     this.unitOfMeasure,
     this.notes,
     this.magazzinoId,
+    this.convertiUnita = false,
+    this.fattoreMostrato,
   });
 
   final String id;
@@ -176,6 +178,10 @@ class MaterialeRow {
   /// no-ops when this is null). Defaults to the technician's assigned
   /// furgone; see `_showAddMaterialeDialog` in step_materiali_fold.dart.
   final String? magazzinoId;
+
+  /// See `ReportMateriali.convertiUnita` and `ReportMateriali.fattoreMostrato`.
+  final bool convertiUnita;
+  final double? fattoreMostrato;
 
   String get displayName => freeTextName ?? materialeId ?? '';
 
@@ -196,6 +202,13 @@ class MaterialeRow {
       unitOfMeasure: unitOfMeasure ?? this.unitOfMeasure,
       notes: notes ?? this.notes,
       magazzinoId: magazzinoId ?? this.magazzinoId,
+      convertiUnita: convertiUnita,
+      // The factor was shown for that article in that unit: another of either drops it.
+      fattoreMostrato:
+          (materialeId ?? this.materialeId) == this.materialeId &&
+              (unitOfMeasure ?? this.unitOfMeasure) == this.unitOfMeasure
+          ? fattoreMostrato
+          : null,
     );
   }
 }
@@ -770,6 +783,8 @@ class ReportEditorNotifier extends StateNotifier<ReportEditorState> {
             unitOfMeasure: m.unitOfMeasure,
             notes: m.notes,
             magazzinoId: m.magazzinoId,
+            convertiUnita: m.convertiUnita,
+            fattoreMostrato: m.fattoreMostrato,
           ),
       ],
       controlloRows: [
@@ -1617,6 +1632,8 @@ class ReportEditorNotifier extends StateNotifier<ReportEditorState> {
       unitOfMeasure: Value(row.unitOfMeasure),
       notes: Value(row.notes),
       magazzinoId: Value(row.magazzinoId),
+      convertiUnita: Value(row.convertiUnita),
+      fattoreMostrato: Value(row.fattoreMostrato),
     );
   }
 

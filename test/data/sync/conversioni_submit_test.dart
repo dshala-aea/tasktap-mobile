@@ -19,6 +19,7 @@ import 'package:tasktap_mobile/data/reports/server_report_api_client.dart';
 import 'package:tasktap_mobile/data/reports/server_report_dto.dart';
 import 'package:tasktap_mobile/data/reports/submit_report_request.dart';
 import 'package:tasktap_mobile/data/sync/submission_queue.dart';
+import 'package:tasktap_mobile/presentation/providers/report_editor_providers.dart';
 
 import '../reports/server_report_dto_test.dart' show backendFixture;
 
@@ -188,5 +189,22 @@ void main() {
     expect(rows['converted']!['convertiUnita'], isTrue);
     expect(rows['unconverted']!.containsKey('convertiUnita'), isFalse);
     expect(rows.values.any((r) => r.containsKey('fattoreMostrato')), isFalse);
+  });
+
+  test('the editor reopens a row with its marker and factor, and a quantity edit keeps both', () async {
+    await localDraft(converti: true, mostrato: 100);
+    final notifier = ReportEditorNotifier(
+      initialState: const ReportEditorState(reportId: _rid),
+      repo: repo,
+    );
+    await notifier.ready;
+    await notifier.updateMateriale(notifier.state.materialeRows.single.copyWith(quantity: 3));
+    notifier.dispose();
+    await queue();
+
+    final row = await submitted();
+    expect(row['quantity'], 3);
+    expect(row['convertiUnita'], isTrue);
+    expect(row['fattoreMostrato'], 100);
   });
 }

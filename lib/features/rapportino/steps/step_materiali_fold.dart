@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../../core/widgets/widgets.dart';
+import '../../materiali/conversioni.dart';
 import '../../materiali/materiale_picker_dialog.dart';
 import '../../materiali/materiale_qty_field.dart';
 
@@ -239,6 +240,8 @@ class StepMaterialiFold extends ConsumerWidget {
         quantity: result.quantity,
         unitOfMeasure: result.unitOfMeasure,
         magazzinoId: result.magazzinoId,
+        convertiUnita: result.convertiUnita,
+        fattoreMostrato: result.fattoreMostrato,
       ),
     );
   }
@@ -457,6 +460,17 @@ class _MaterialeQtyStepperState extends ConsumerState<_MaterialeQtyStepper> {
         row.freeTextName ??
         resolvedName ??
         (row.materialeId != null ? 'Materiale non ancora sincronizzato' : '');
+    // Only a row the server will convert says what it converts to.
+    String? equivalente;
+    if (row.convertiUnita && row.materialeId != null) {
+      final conversioni =
+          ref.watch(conversioniArticoloProvider(row.materialeId!)).value ??
+          ConversioniArticolo.nessuna;
+      equivalente = conversioni.inUnitaBase(
+        row.quantity,
+        row.fattoreMostrato ?? conversioni.fattore(row.unitOfMeasure),
+      );
+    }
 
     return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base, vertical: 10),
@@ -483,7 +497,9 @@ class _MaterialeQtyStepperState extends ConsumerState<_MaterialeQtyStepper> {
                     ),
                     if (row.unitOfMeasure != null)
                       Text(
-                        row.unitOfMeasure!,
+                        equivalente == null
+                            ? row.unitOfMeasure!
+                            : '${row.unitOfMeasure} · = $equivalente',
                         style: TextStyle(color: context.colors.inkMuted, fontSize: 11),
                       ),
                     if (row.notes?.isNotEmpty ?? false)

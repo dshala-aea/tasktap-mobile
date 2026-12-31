@@ -19,6 +19,7 @@ import '../../presentation/providers/schedule_providers.dart';
 import '../magazzino/magazzino_providers.dart';
 import '../ticket/ticket_detail_api_client.dart' show TicketMaterialeDto;
 import '../ticket/ticket_providers.dart' show ticketMaterialiProvider;
+import 'conversioni.dart';
 import 'materiale_qty_field.dart';
 import 'unita_misura_providers.dart';
 
@@ -35,6 +36,8 @@ class MaterialePickerResult {
     this.magazzinoNome,
     this.materialeNome,
     this.materialeCodice,
+    this.convertiUnita = false,
+    this.fattoreMostrato,
   });
 
   final String? materialeId;
@@ -45,6 +48,12 @@ class MaterialePickerResult {
   final String? magazzinoNome;
   final String? materialeNome;
   final String? materialeCodice;
+
+  /// The unit was chosen here, where its conversion is shown.
+  final bool convertiUnita;
+
+  /// The factor on screen when "Aggiungi" was pressed; null when no conversion was shown.
+  final double? fattoreMostrato;
 }
 
 class _PickedMateriale {
@@ -244,10 +253,19 @@ class _MaterialePickerDialogState extends ConsumerState<MaterialePickerDialog> {
 
   double get _qty => parseMaterialeQty(_qtyCtrl.text) ?? 0;
 
+  /// Of the article selected now; [ConversioniArticolo.nessuna] for free text.
+  ConversioniArticolo _conversioni() => _materialeId == null
+      ? ConversioniArticolo.nessuna
+      : ref.read(conversioniArticoloProvider(_materialeId!)).value ?? ConversioniArticolo.nessuna;
+
   bool get _canAdd {
     final identified = _materialeId != null || (_freeTextName?.trim().isNotEmpty ?? false);
     final sourcePending = widget.showSource && _picked != null && _source.loading;
-    return identified && _qty > 0 && !sourcePending;
+    // Not before the article's conversions are read: the row would say a unit was chosen knowing
+    // what it converts to when nothing had been shown.
+    final conversioniPending =
+        _materialeId != null && ref.read(conversioniArticoloProvider(_materialeId!)).isLoading;
+    return identified && _qty > 0 && !sourcePending && !conversioniPending;
   }
 
   @override
@@ -335,6 +353,8 @@ class _MaterialePickerDialogState extends ConsumerState<MaterialePickerDialog> {
   void _submit() {
     if (!_canAdd) return;
     final typed = _freeTextName?.trim();
+    final conversioni = _conversioni();
+    final fattore = conversioni.fattore(_uom);
     Navigator.pop(
       context,
       MaterialePickerResult(
@@ -346,13 +366,34 @@ class _MaterialePickerDialogState extends ConsumerState<MaterialePickerDialog> {
         magazzinoNome: _source.magazzinoNome,
         materialeNome: _picked?.name,
         materialeCodice: _picked?.code,
+        convertiUnita: convertiUnitaDi(_materialeId, _uom),
+        fattoreMostrato: conversioni.inUnitaBase(_qty, fattore) == null ? null : fattore,
       ),
     );
+  }
+
+  /// The article's own unit and its secondary ones first, then the rest of the company's.
+  List<String> _opzioniUnita(List<String> aziendali, ConversioniArticolo conversioni) {
+    if (conversioni.secondarie.isEmpty) return materialeSelectOptions(aziendali, _uom);
+    final viste = <String>{};
+    return materialeSelectOptions([
+      for (final u in [
+        ?conversioni.unitaBase,
+        for (final c in conversioni.secondarie) c.unita,
+        ...aziendali,
+      ])
+        if (u.trim().isNotEmpty && viste.add(unitaChiave(u))) u,
+    ], _uom);
   }
 
   @override
   Widget build(BuildContext context) {
     final unita = ref.watch(unitaMisuraProvider).value ?? kUnitOfMeasureOptions;
+    if (_materialeId != null) ref.watch(conversioniArticoloProvider(_materialeId!));
+    final conversioni = _conversioni();
+    final equivalente = conversioni.inUnitaBase(_qty, conversioni.fattore(_uom));
+    // An article with secondary units offers them without opening anything.
+    final unitaAperta = _showAdvanced || conversioni.secondarie.isNotEmpty;
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
@@ -425,6 +466,18 @@ class _MaterialePickerDialogState extends ConsumerState<MaterialePickerDialog> {
                       onPlus: () => _bumpQty(1),
                       errorText: _qty > 0 ? null : 'Inserisci una quantità valida.',
                     ),
+                    if (equivalente != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          '${formatMaterialeQty(_qty)} $_uom = $equivalente',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: context.colors.ink,
+                          ),
+                        ),
+                      ),
                     if (widget.showSource && _picked != null) ...[
                       const SizedBox(height: 10),
                       MaterialeSourceSection(
@@ -463,7 +516,7 @@ class _MaterialePickerDialogState extends ConsumerState<MaterialePickerDialog> {
                               ),
                             ),
                             AnimatedRotation(
-                              turns: _showAdvanced ? 0.5 : 0,
+                              turns: unitaAperta ? 0.5 : 0,
                               duration: const Duration(milliseconds: 150),
                               child: Icon(
                                 LucideIcons.chevronDown,
@@ -475,17 +528,28 @@ class _MaterialePickerDialogState extends ConsumerState<MaterialePickerDialog> {
                         ),
                       ),
                     ),
-                    if (_showAdvanced) ...[
+                    if (unitaAperta) ...[
                       const SizedBox(height: 8),
                       AppFieldShell(
                         label: 'Unità',
                         child: DropdownButtonFormField<String?>(
+                          // Picking another article changes the unit under the field.
+                          key: ValueKey('unita|$_materialeId|$_uom'),
                           initialValue: _uom,
                           hint: const Text('pz'),
                           items: [
                             const DropdownMenuItem<String?>(value: null, child: Text('Nessuna')),
-                            for (final u in materialeSelectOptions(unita, _uom))
-                              DropdownMenuItem<String?>(value: u, child: Text(u)),
+                            for (final u in _opzioniUnita(unita, conversioni))
+                              DropdownMenuItem<String?>(
+                                value: u,
+                                child: Text(switch (conversioni.inUnitaBase(
+                                  1,
+                                  conversioni.fattore(u),
+                                )) {
+                                  final uno? => '$u (= $uno)',
+                                  null => u,
+                                }),
+                              ),
                           ],
                           onChanged: (v) => setState(() => _uom = v),
                         ),
