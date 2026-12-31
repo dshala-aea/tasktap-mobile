@@ -205,6 +205,8 @@ void main() {
       String? unita,
       bool converti = false,
       double? mostrato,
+      double? salvato,
+      String? expectedVersion,
     }) async {
       await db
           .into(db.draftReports)
@@ -216,6 +218,7 @@ void main() {
               title: 'Bozza',
               insertedUserId: 'u1',
               locationId: 'loc1',
+              expectedVersion: Value(expectedVersion),
             ),
           );
       await db
@@ -232,14 +235,18 @@ void main() {
               unitOfMeasure: Value(unita),
               convertiUnita: Value(converti),
               fattoreMostrato: Value(mostrato),
+              fattoreConversione: Value(salvato),
             ),
           );
     }
 
-    for (final (name, converti, mostrato, netto) in [
-      ('a converting draft row nets the converted quantity', true, null, 300.0),
-      ('a confirmed factor nets what was shown', true, 50.0, 400.0),
-      ('a row that will not convert nets the typed quantity', false, null, 498.0),
+    for (final (name, converti, mostrato, salvato, expectedVersion, netto) in [
+      ('a converting draft row nets the converted quantity', true, null, null, null, 300.0),
+      ('a confirmed factor nets what was shown', true, 50.0, null, null, 400.0),
+      ('a row that will not convert nets the typed quantity', false, null, null, null, 498.0),
+      // A cantiere draft exists on the server before the AI adds its lines to it.
+      ('a row written here on a server report nets converted', true, null, null, 'v1', 300.0),
+      ('a row the server already holds converted nets as typed', true, null, 100.0, 'v1', 498.0),
     ]) {
       test('offline, $name', () async {
         await stockLine('art', 'Viti', 500);
@@ -260,7 +267,15 @@ void main() {
                 unitOfMeasure: const Value('pz'),
               ),
             );
-        await unsentScarico('art', 2, unita: 'box', converti: converti, mostrato: mostrato);
+        await unsentScarico(
+          'art',
+          2,
+          unita: 'box',
+          converti: converti,
+          mostrato: mostrato,
+          salvato: salvato,
+          expectedVersion: expectedVersion,
+        );
         final container = buildContainer(online: false, api: _FakeApiClient());
         addTearDown(container.dispose);
 

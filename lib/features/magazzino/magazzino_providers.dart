@@ -170,12 +170,8 @@ Future<Map<String, double>> _pendingScarichi(Ref ref) async {
       .get();
 
   // A converting line takes its article's units from stock, not the typed ones: 2 box of 100 pz is
-  // 200. The factor confirmed on this phone, else the mirrored one for a report the server has
-  // never seen; an imported row already left the server's stock and is netted as typed.
-  final maiSulServer = {
-    for (final d in drafts)
-      if (d.expectedVersion == null) d.id,
-  };
+  // 200, at the factor confirmed on this phone, else the mirrored one. A line carrying the server's
+  // own factor was mirrored from there and is netted as typed.
   final articoli = {
     for (final m in await db.select(db.materiali).get()) m.id: m.unitOfMeasure,
   };
@@ -185,10 +181,7 @@ Future<Map<String, double>> _pendingScarichi(Ref ref) async {
   }
   double inBase(ReportMaterialiData line) {
     final id = line.materialeId!;
-    if (!line.convertiUnita ||
-        (line.fattoreMostrato == null && !maiSulServer.contains(line.reportId))) {
-      return line.quantity;
-    }
+    if (!line.convertiUnita || line.fattoreConversione != null) return line.quantity;
     final fattore =
         line.fattoreMostrato ??
         ConversioniArticolo(
