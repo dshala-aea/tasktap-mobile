@@ -1,9 +1,11 @@
 // dart format width=100
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../data/ai/ai_api_client.dart';
+import '../../materiali/conversioni.dart';
 import '../ai_draft_feed.dart';
 import '../draft_provenance_badge.dart';
 import 'ai_card.dart';
@@ -330,10 +332,12 @@ class AiReviewStep extends StatelessWidget {
     final accept = m.state == AiResolutionState.needsConfirmation
         ? AiEditSyncer.acceptMaterial(m)
         : null;
-    return AiKvRow(
+    Widget row(String? equivalente) => AiKvRow(
       first: first,
       label: m.name.isEmpty ? '—' : m.name,
-      value: '${_number(m.quantity)}${unit.isEmpty ? '' : ' $unit'}',
+      value:
+          '${_number(m.quantity)}${unit.isEmpty ? '' : ' $unit'}'
+          '${equivalente == null ? '' : ' = $equivalente'}',
       note: m.isFreeText || m.materialId.isEmpty ? "Non in anagrafica · scegli l'articolo" : null,
       noteIsError: m.isFreeText || m.materialId.isEmpty,
       trailing: accept != null
@@ -343,6 +347,19 @@ class AiReviewStep extends StatelessWidget {
               child: const Text('Accetta'),
             )
           : (unconfirmed ? DraftProvenanceBadge(source: m.source, state: m.state) : null),
+    );
+    if (m.isFreeText || m.materialId.isEmpty || unit.isEmpty) return row(null);
+    // What the draft will move once confirmed: the confirmed row converts.
+    return Consumer(
+      builder: (context, ref, _) {
+        final conversioni =
+            ref.watch(conversioniArticoloProvider(m.materialId)).value ??
+            ConversioniArticolo.nessuna;
+        final fattore = conversioni.fattore(unit);
+        if (conversioni.inUnitaBase(m.quantity, fattore) == null) return row(null);
+        final quantita = (m.quantity * fattore! * 1000).round() / 1000;
+        return row('${_number(quantita)} ${conversioni.unitaBase}');
+      },
     );
   }
 }

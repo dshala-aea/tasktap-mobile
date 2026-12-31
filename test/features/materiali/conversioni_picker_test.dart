@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:tasktap_mobile/data/ai/ai_api_client.dart';
 import 'package:tasktap_mobile/data/api/dio_client.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/reports/draft_report_repository.dart';
@@ -16,6 +17,7 @@ import 'package:tasktap_mobile/data/sync/connectivity_provider.dart';
 import 'package:tasktap_mobile/data/sync/sync_freshness_provider.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart';
 import 'package:tasktap_mobile/features/materiali/materiale_picker_dialog.dart';
+import 'package:tasktap_mobile/features/rapportino/ai_report/ai_review_step.dart';
 import 'package:tasktap_mobile/features/rapportino/steps/step_materiali_fold.dart';
 import 'package:tasktap_mobile/presentation/providers/report_editor_providers.dart';
 
@@ -244,6 +246,46 @@ void main() {
 
     expect(find.text('box'), findsOneWidget);
     expect(find.textContaining(' = '), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('the AI draft review shows the conversion before the draft is confirmed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [...overrides().cast()],
+        child: MaterialApp(
+          home: Scaffold(
+            body: AiReviewStep(
+                draft: const AiCopilotDraftDto(
+                  workers: [],
+                  materials: [
+                    AiDraftMaterialUsage(
+                      materialId: 'mat-1',
+                      name: 'Vite',
+                      quantity: 2.5,
+                      unit: 'box',
+                      state: AiResolutionState.operatorConfirmed,
+                    ),
+                  ],
+                  controlli: [],
+                  strumenti: [],
+                  activities: [],
+                  openItems: [],
+                ),
+                busy: false,
+                onAccept: (_) {},
+                onResolveHeld: (_, {required reAdd}) {},
+              ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('2,5 box = 250 pz'), findsOneWidget);
     await unmount(tester);
   });
 
