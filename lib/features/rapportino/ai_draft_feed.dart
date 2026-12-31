@@ -1031,6 +1031,10 @@ class AiDraftFeed {
                 : const Value.absent(),
             // The factor somebody confirmed belongs to the unit being replaced.
             fattoreMostrato: u.containsKey('unit') ? const Value(null) : const Value.absent(),
+            // The server computes a changed row anew: what it held no longer describes this one.
+            fattoreConversione: u.containsKey('unit') || u.containsKey('quantity')
+                ? const Value(null)
+                : const Value.absent(),
             updatedAt: Value(now),
           ),
         );

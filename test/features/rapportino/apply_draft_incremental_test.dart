@@ -285,12 +285,13 @@ void main() {
 
     // The technician confirms the unit in the editor; a later turn only changes the quantity.
     await (h.db.update(h.db.reportMateriali)..where((r) => r.id.equals(row.id))).write(
-      const ReportMaterialiCompanion(fattoreMostrato: Value(100)),
+      const ReportMaterialiCompanion(fattoreMostrato: Value(100), fattoreConversione: Value(1)),
     );
     await h.feed.apply(_session, _draft(materials: [_material(_mat, 3, unit: 'box')]));
     row = (await h.materials()).single;
     expect(row.quantity, 3);
     expect(row.fattoreMostrato, 100);
+    expect(row.fattoreConversione, isNull, reason: 'the server computes a changed row anew');
 
     await h.feed.apply(_session, _draft(materials: [_material(_mat, 3, unit: 'cf')]));
     row = (await h.materials()).single;

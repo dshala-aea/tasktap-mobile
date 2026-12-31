@@ -1092,6 +1092,12 @@ class ReportMateriali extends Table {
   /// server holds unconverted, sending it asks for the row to be converted and the stock moved.
   RealColumn get fattoreMostrato => real().nullable()();
 
+  /// The factor the server holds this row with, as mirrored or imported. For display only, never
+  /// sent: an unchanged row keeps it on the server whatever the article converts by today. Null on
+  /// a row written here, and cleared once the quantity, unit or article changes, because the
+  /// server then computes the row anew.
+  RealColumn get fattoreConversione => real().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -2855,7 +2861,7 @@ class AppDatabase extends _$AppDatabase {
           await m.createTable(unitaMisuraLocali);
         }
         if (from < 71) {
-          // Unit conversions. Additive: a new table and two columns whose defaults leave every row
+          // Unit conversions. Additive: a new table and three columns whose defaults leave every row
           // already on the phone, queued ones included, not converting. Guarded like 68.
           await m.createTable(conversioniLocali);
           if (!await _columnExists(m.database, 'report_materiali', 'converti_unita')) {
@@ -2863,6 +2869,9 @@ class AppDatabase extends _$AppDatabase {
           }
           if (!await _columnExists(m.database, 'report_materiali', 'fattore_mostrato')) {
             await m.addColumn(reportMateriali, reportMateriali.fattoreMostrato);
+          }
+          if (!await _columnExists(m.database, 'report_materiali', 'fattore_conversione')) {
+            await m.addColumn(reportMateriali, reportMateriali.fattoreConversione);
           }
         }
       },

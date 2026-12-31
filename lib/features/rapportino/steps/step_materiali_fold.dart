@@ -466,10 +466,13 @@ class _MaterialeQtyStepperState extends ConsumerState<_MaterialeQtyStepper> {
       final conversioni =
           ref.watch(conversioniArticoloProvider(row.materialeId!)).value ??
           ConversioniArticolo.nessuna;
-      equivalente = conversioni.inUnitaBase(
-        row.quantity,
-        row.fattoreMostrato ?? conversioni.fattore(row.unitOfMeasure),
-      );
+      // What the server holds the row with wins over what the article converts by today. A stored
+      // 1 moved the typed quantity, so there is nothing to show.
+      final fattore =
+          row.fattoreConversione ??
+          row.fattoreMostrato ??
+          conversioni.fattore(row.unitOfMeasure);
+      if (fattore != 1) equivalente = conversioni.inUnitaBase(row.quantity, fattore);
     }
 
     return AppCard(

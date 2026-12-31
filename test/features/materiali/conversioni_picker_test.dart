@@ -13,6 +13,9 @@ import 'package:tasktap_mobile/data/ai/ai_api_client.dart';
 import 'package:tasktap_mobile/data/api/dio_client.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
 import 'package:tasktap_mobile/data/reports/draft_report_repository.dart';
+import 'package:tasktap_mobile/data/reports/import_server_report.dart';
+import 'package:tasktap_mobile/data/reports/server_report_api_client.dart';
+import 'package:tasktap_mobile/data/reports/server_report_dto.dart';
 import 'package:tasktap_mobile/data/sync/connectivity_provider.dart';
 import 'package:tasktap_mobile/data/sync/sync_freshness_provider.dart';
 import 'package:tasktap_mobile/data/sync/sync_service.dart';
@@ -21,9 +24,26 @@ import 'package:tasktap_mobile/features/rapportino/ai_report/ai_review_step.dart
 import 'package:tasktap_mobile/features/rapportino/steps/step_materiali_fold.dart';
 import 'package:tasktap_mobile/presentation/providers/report_editor_providers.dart';
 
+import '../../data/reports/server_report_dto_test.dart' show backendFixture;
+
 class MockDio extends Mock implements Dio {}
 
 const _rid = 'r1';
+const _serverRid = '11111111-1111-1111-1111-111111111111';
+
+/// A report on the server holding one row: 2 box, stored with [fattore].
+class _Server extends ServerReportApiClient {
+  _Server(this.fattore) : super(Dio());
+  final num fattore;
+
+  @override
+  Future<ServerReportDto> fetchReport(String id) async => ServerReportDto.fromJson({
+    ...backendFixture(),
+    'materiali': [
+      {'materialeId': 'mat-1', 'quantity': 2, 'unitOfMeasure': 'box', 'fattoreConversione': fattore},
+    ],
+  });
+}
 
 void main() {
   late AppDatabase db;
@@ -246,6 +266,65 @@ void main() {
 
     expect(find.text('box'), findsOneWidget);
     expect(find.textContaining(' = '), findsNothing);
+    await unmount(tester);
+  });
+
+  /// The editor over what importing the server's report wrote, loaded as the app loads it.
+  Future<ProviderContainer> pumpImported(WidgetTester tester, num fattore) async {
+    await importServerReport(db: db, api: _Server(fattore), reportId: _serverRid);
+    final container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        ...overrides().cast(),
+        reportEditorProvider(_serverRid).overrideWith(
+          (ref) => ReportEditorNotifier(
+            initialState: const ReportEditorState(reportId: _serverRid),
+            repo: DraftReportRepository(db),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: Scaffold(body: SingleChildScrollView(child: StepMaterialiFold(reportId: _serverRid))),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  Future<void> typeQuantity(WidgetTester tester, String text) async {
+    await tester.enterText(find.byKey(const Key('materiale-qty-field')), text);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('an old box row the server holds with factor 1 shows no conversion, until edited', (
+    tester,
+  ) async {
+    await pumpImported(tester, 1);
+
+    expect(find.text('box'), findsOneWidget);
+    expect(find.textContaining(' = '), findsNothing);
+
+    // A changed row is computed again by the server, with the factor of today.
+    await typeQuantity(tester, '3');
+    expect(find.text('box · = 300 pz'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('an imported row shows the factor the server stored, not the current one', (
+    tester,
+  ) async {
+    await pumpImported(tester, 50);
+
+    expect(find.text('box · = 100 pz'), findsOneWidget);
+    // Typing the same quantity again changes nothing on the row.
+    await typeQuantity(tester, '2');
+    expect(find.text('box · = 100 pz'), findsOneWidget);
     await unmount(tester);
   });
 

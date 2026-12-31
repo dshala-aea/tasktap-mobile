@@ -139,5 +139,8 @@ void main() {
     expect(rows['unconverted']!.convertiUnita, isFalse);
     expect(rows['old-server']!.convertiUnita, isFalse);
     expect(rows.values.map((r) => r.fattoreMostrato), everyElement(isNull));
+    expect(rows['converted']!.fattoreConversione, 100);
+    expect(rows['unconverted']!.fattoreConversione, isNull);
+    expect(rows['old-server']!.fattoreConversione, isNull);
   });
 }

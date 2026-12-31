@@ -67,6 +67,7 @@ void main() {
               raw.execute('DROP TABLE conversioni_locali');
               raw.execute('ALTER TABLE report_materiali DROP COLUMN converti_unita');
               raw.execute('ALTER TABLE report_materiali DROP COLUMN fattore_mostrato');
+              raw.execute('ALTER TABLE report_materiali DROP COLUMN fattore_conversione');
             }
             raw.execute('PRAGMA user_version = 70');
           },
@@ -81,6 +82,7 @@ void main() {
       expect(row.magazzinoId, 'mag-1');
       expect(row.convertiUnita, isFalse);
       expect(row.fattoreMostrato, isNull);
+      expect(row.fattoreConversione, isNull);
 
       final draft = (await db.select(db.draftReports).get()).single;
       expect(draft.submissionState, 'readyToSubmit');

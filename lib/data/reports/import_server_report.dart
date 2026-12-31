@@ -301,6 +301,7 @@ Future<void> importServerReport({
               // A converted row stays converted when this phone sends it back. No shown factor:
               // nobody picked or confirmed it here.
               convertiUnita: Value(m.fattoreConversione != null),
+              fattoreConversione: Value(m.fattoreConversione),
             ),
           );
     }
