@@ -139,7 +139,9 @@ void main() {
           ],
         ),
       ],
-      materiali: const [SubmitReportMaterialeDto(quantity: 2)],
+      materiali: const [
+        SubmitReportMaterialeDto(quantity: 2, convertiUnita: true, fattoreMostrato: 100),
+      ],
       controlli: const [
         SubmitReportControlloDto(
           ticketControlId: 'ctrl-1',

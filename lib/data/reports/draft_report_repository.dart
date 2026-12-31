@@ -440,6 +440,11 @@ class DraftReportRepository {
         updatedAt: Value(DateTime.now().toUtc()),
       ),
     );
+    // The server has seen the factor the person confirmed. Sent again, it would ask for a row the
+    // server holds unconverted to be computed again, and move stock on a submit that changes nothing.
+    await (_db.update(_db.reportMateriali)..where((m) => m.reportId.equals(reportId))).write(
+      const ReportMaterialiCompanion(fattoreMostrato: Value(null)),
+    );
   }
 
   // ── Signature helpers ──────────────────────────────────────────────────────

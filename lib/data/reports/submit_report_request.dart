@@ -296,6 +296,8 @@ class SubmitReportMaterialeDto {
     this.unitPrice,
     this.notes,
     this.magazzinoId,
+    this.convertiUnita = false,
+    this.fattoreMostrato,
   });
 
   final String? materialeId;
@@ -306,6 +308,12 @@ class SubmitReportMaterialeDto {
   final String? notes;
   final String? magazzinoId;
 
+  /// The unit was set by a version that shows what it converts to.
+  final bool convertiUnita;
+
+  /// The factor the person was shown. Means nothing without [convertiUnita].
+  final double? fattoreMostrato;
+
   Map<String, dynamic> toJson() => {
     if (materialeId != null) 'materialeId': materialeId,
     if (freeTextName != null) 'freeTextName': freeTextName,
@@ -314,6 +322,10 @@ class SubmitReportMaterialeDto {
     if (unitPrice != null) 'unitPrice': unitPrice,
     if (notes != null) 'notes': notes,
     if (magazzinoId != null) 'magazzinoId': magazzinoId,
+    // Left out when false, which the server reads the same: a row queued before the update goes
+    // out byte for byte as it would have.
+    if (convertiUnita) 'convertiUnita': true,
+    if (convertiUnita && fattoreMostrato != null) 'fattoreMostrato': fattoreMostrato,
   };
 }
 

@@ -298,6 +298,9 @@ Future<void> importServerReport({
               unitPrice: Value(m.unitPrice),
               notes: Value(m.notes),
               magazzinoId: Value(m.magazzinoId),
+              // A converted row stays converted when this phone sends it back. No shown factor:
+              // nobody picked or confirmed it here.
+              convertiUnita: Value(m.fattoreConversione != null),
             ),
           );
     }
