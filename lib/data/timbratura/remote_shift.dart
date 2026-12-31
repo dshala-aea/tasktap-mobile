@@ -39,6 +39,9 @@ const batchConflictMessage =
 /// Any other permanent refusal of the batch (403/400/404/413/422...): the events are HELD, not lost.
 const serverErrorMessage = 'Timbratura non sincronizzata (errore del server). Contatta l\'ufficio.';
 
+/// The company has no active service (402, or 403 `TenantSuspended`): the events stay pending.
+const serviceInactiveMessage = 'Timbrature in attesa: il servizio non è attivo per l\'azienda.';
+
 const payrollLockedMessage =
     'Periodo paghe chiuso: la timbratura non è stata inviata. Contatta l\'ufficio.';
 

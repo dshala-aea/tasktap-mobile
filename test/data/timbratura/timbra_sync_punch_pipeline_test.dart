@@ -100,12 +100,13 @@ WorkSession _ws(String id, String type, DateTime time, {String? notes, double? l
   latitude: lat,
 );
 
-DioException _http(int status) => DioException(
+DioException _http(int status, [Object? data]) => DioException(
   requestOptions: RequestOptions(path: '/api/worklog/punches'),
   type: DioExceptionType.badResponse,
   response: Response<dynamic>(
     requestOptions: RequestOptions(path: '/api/worklog/punches'),
     statusCode: status,
+    data: data,
   ),
 );
 
@@ -312,6 +313,57 @@ void main() {
       await svc.syncNow(manual: true);
       expect(api.punchCalls.single.map((e) => e.clientEventId), ['a', 'b']);
       expect(repo.synced, ['a', 'b']);
+    });
+  });
+
+  group('service not active: the punches are kept', () {
+    final refusals = {
+      '402': _http(402, {'error': 'ModuleNotEntitled', 'code': 'module_not_entitled'}),
+      '403 TenantSuspended': _http(403, {'error': 'TenantSuspended'}),
+    };
+
+    for (final MapEntry(key: name, value: refusal) in refusals.entries) {
+      test('$name leaves the taps pending, and a later sync sends them in order', () async {
+        final repo = _Repo([_ws('a', 'ingresso', _t)]);
+        final api = _Api()..failWith = refusal;
+        final notices = <String>[];
+        var now = DateTime.utc(2026, 11, 19, 18);
+        final svc = TimbraSyncService(
+          repo: repo,
+          apiClient: api,
+          punchPipelineEnabled: () async => true,
+          onNotice: notices.add,
+          clock: () => now,
+        );
+
+        await svc.syncNow();
+
+        expect(repo.failed, isEmpty);
+        expect(repo.synced, isEmpty);
+        expect(notices, ['Timbrature in attesa: il servizio non è attivo per l\'azienda.']);
+
+        // A later tap inside the backoff: nothing is sent, so it cannot overtake.
+        repo.sessions.add(_ws('b', 'fine', _t.add(const Duration(hours: 8))));
+        api.failWith = null;
+        await svc.syncNow();
+        expect(api.punchCalls, isEmpty);
+
+        now = now.add(const Duration(minutes: 1));
+        await svc.syncNow();
+
+        expect(api.punchCalls.single.map((e) => e.clientEventId), ['a', 'b']);
+        expect(repo.synced, ['a', 'b']);
+        expect(repo.failed, isEmpty);
+      });
+    }
+
+    test('a 403 without TenantSuspended still retires', () async {
+      final repo = _Repo([_ws('a', 'ingresso', _t)]);
+      final api = _Api()..failWith = _http(403, {'error': 'Forbidden'});
+
+      await _svc(repo, api).syncNow();
+
+      expect(repo.failed, ['a']);
     });
   });
 

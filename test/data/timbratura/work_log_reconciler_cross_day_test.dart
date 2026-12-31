@@ -99,6 +99,18 @@ void main() {
       expect(deriveShiftState(all).isOnShift, isFalse);
     });
 
+    // Punches are kept pending while the company's service is not active, and the server still
+    // answers reads: an empty server view must not retire a shift it never received.
+    test('a shift from an earlier day that was never sent is not closed', () async {
+      await seed('held-i', 'ingresso', lastNightAt2200(), synced: false);
+
+      await reconcileClosed();
+
+      final all = await repo.getAllSessions();
+      expect(all, hasLength(1), reason: 'no fine appended');
+      expect(all.single.notes, isNull, reason: 'still due for upload');
+    });
+
     test('a pending event on TODAY still freezes the correction', () async {
       await seed('today-i', 'ingresso', earlierToday(const Duration(minutes: 30)), synced: false);
 

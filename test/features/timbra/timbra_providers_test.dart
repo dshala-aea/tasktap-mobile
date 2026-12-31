@@ -400,6 +400,46 @@ void main() {
       expect(container.read(hasPendingSyncProvider), isTrue);
     });
 
+    test('a held punch of an earlier day keeps Fine turno and pausa usable', () async {
+      // Kept pending while the company's service was not active: the server has never seen the
+      // shift, so its "not clocked in" must not disable the only controls that can finish it.
+      const refused = GiornataDto(
+        status: 'ClockedOut',
+        workedMinutes: 0,
+        breakMinutes: 0,
+        isPayrollLocked: false,
+        actions: [
+          GiornataActionDto(action: 'ClockOut', enabled: false, reasonCode: 'not_clocked_in'),
+          GiornataActionDto(action: 'StartBreak', enabled: false, reasonCode: 'not_clocked_in'),
+        ],
+      );
+      final held = ProviderContainer(
+        retry: (_, _) => null,
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          timbraSyncServiceProvider.overrideWithValue(_noopSyncService()),
+          giornataProvider.overrideWith((ref) async => refused),
+        ],
+      );
+      addTearDown(held.dispose);
+      await held
+          .read(workSessionRepositoryProvider)
+          .addEvent(
+            id: 'held-opener',
+            eventTime: DateTime.now().toUtc().subtract(const Duration(days: 2)),
+            eventType: 'ingresso',
+          );
+
+      held.listen(punchGuardProvider, (_, _) {});
+      held.listen(pauseGuardProvider, (_, _) {});
+      await held.read(allSessionsProvider.future);
+      await held.read(giornataProvider.future);
+
+      expect(held.read(hasPendingSyncProvider), isTrue);
+      expect(held.read(punchGuardProvider).blocked, isFalse);
+      expect(held.read(pauseGuardProvider).blocked, isFalse);
+    });
+
     test('PunchNotifier: punch-in creates ingresso event', () async {
       final notifier = container.read(punchNotifierProvider.notifier);
       const initialState = TimbraState();

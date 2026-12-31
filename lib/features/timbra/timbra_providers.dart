@@ -92,9 +92,14 @@ final dayRailProvider = Provider.autoDispose<DayRail>((ref) {
   return buildDayRail(localEvents: local, serverRows: server, now: DateTime.now());
 });
 
-/// True when at least one of today's events has not yet been synced.
+/// True when at least one of this phone's own punches, on ANY day, has not yet been synced.
+///
+/// Not day-scoped: a punch held from yesterday (service not active) is one the server has never
+/// seen, and its "not clocked in" must not disable the control that finishes that shift.
 final hasPendingSyncProvider = Provider.autoDispose<bool>((ref) {
-  final sessions = ref.watch(todaySessionsProvider).value ?? [];
+  // Today's view until the whole log has delivered, as [actionableShiftStateProvider] does.
+  final sessions =
+      ref.watch(allSessionsProvider).value ?? ref.watch(todaySessionsProvider).value ?? [];
   // Reconciler-mirrored events are pending by construction but are never uploaded — the server
   // already holds them. Counting them left a permanent "Non sincronizzato" state and a punch/pause
   // guard stuck on hasPendingSync. Same filter as the sync, the reconciler and the work counter.

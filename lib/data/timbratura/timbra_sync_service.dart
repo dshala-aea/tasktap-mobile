@@ -175,12 +175,11 @@ class TimbraSyncService {
   bool _sentAny = false;
   static const _freshTap = Duration(seconds: 3);
 
-  // ── Batch refusal hold (non-conflict 4xx) ───────────────────────────────────
-  // A refused batch is atomic and may carry the technician's only record of the day, so it is never
-  // discarded: the events stay pending. To avoid hammering the server we back off in memory and
-  // give up after [_maxBatchAttempts] until the next app start or a manual sync.
-  static const _maxBatchAttempts = 5;
-  int _batchFailures = 0;
+  // ── Service-not-active hold (402, 403 TenantSuspended) ──────────────────────
+  // Not a verdict on the punches: they stay pending and nothing newer is sent. To avoid hammering
+  // the server the retries back off in memory, up to 32 minutes apart. They never stop for good: the
+  // service can come back while the app stays open. A manual sync does not wait.
+  int _inactiveRefusals = 0;
   DateTime? _batchRetryAt;
   final Set<String> _noticeKinds = {};
 
@@ -202,18 +201,18 @@ class TimbraSyncService {
   ///   multi-day backlog arrives as the days it actually happened on.
   /// - On success marks every event of that day as isPendingSync = false.
   /// - A transient failure is swallowed: offline use is unaffected and the events stay pending.
-  ///   A PERMANENT batch refusal (4xx, e.g. 409 active_session_exists because another device
+  ///   So is "the company has no active service" (402, 403 `TenantSuspended`), with a backoff.
+  ///   Any other PERMANENT batch refusal (4xx, e.g. 409 active_session_exists because another device
   ///   already has an open row) retires the dead events instead of retrying forever, because
   ///   pending events also freeze the reconciler (local unsynced events always win).
   ///
   /// Reentrancy: overlapping calls (punch + reconnect + poll) must not execute the same REST
   /// command twice, so a call arriving mid-run schedules one more pass instead of running beside.
   ///
-  /// [manual] (a user-initiated sync) clears the refusal hold so a held batch is tried again.
+  /// [manual] (a user-initiated sync) clears the hold so held events are tried again.
   Future<void> syncNow({bool manual = false}) async {
     if (manual) {
-      _batchFailures = 0;
-      _batchRetryAt = null;
+      _releaseHold();
       _updateLatch.release();
     } else if (_updateLatch.blocked) {
       return;
@@ -235,8 +234,8 @@ class TimbraSyncService {
 
   /// Everything this device has to show the server about, in chronological order: today's visible
   /// events (the display day, which the interval state and the remote-shift analysis need in full)
-  /// plus every still-pending event from ANY day (the upload backlog). Deduplicated by id —
-  /// today's pending rows appear in both reads.
+  /// plus every still-pending event from ANY day (the upload backlog), plus the already-sent events
+  /// of the shifts those belong to (see [_addSentContext]). Deduplicated by id.
   Future<List<WorkSession>> _openUploadQueue() async {
     final byId = <String, WorkSession>{};
     for (final s in await _repo.getTodaySessions()) {
@@ -245,7 +244,33 @@ class TimbraSyncService {
     for (final s in await _repo.getPendingSessions()) {
       byId[s.id] = s;
     }
+    if (byId.values.any(_isUnsent)) await _addSentContext(byId);
     return byId.values.toList()..sort((a, b) => a.eventTime.compareTo(b.eventTime));
+  }
+
+  static bool _isUnsent(WorkSession s) => s.isPendingSync && s.notes != reconciledOrphanMarker;
+
+  /// A pausa, ripresa or fine can only be sent with the events before it: the interval batch is
+  /// keyed by the opener. When the ingresso was sent on an EARLIER day (the service stopped being
+  /// active, or the signal went, during the shift and came back after midnight) neither read above
+  /// returns it, and the closing tap would be drained as unsendable. So bring back the whole shift
+  /// from its ingresso; re-sending is idempotent. A shift whose ingresso is a reconciler correction
+  /// is left out: it is not ours to re-send.
+  Future<void> _addSentContext(Map<String, WorkSession> byId) async {
+    final shift = <WorkSession>[];
+    for (final s in await _repo.getAllSessions()) {
+      if (s.eventType == 'ingresso') shift.clear();
+      shift.add(s);
+      final opener = shift.first;
+      if (_isUnsent(s) &&
+          opener.eventType == 'ingresso' &&
+          opener.notes != reconciledOrphanMarker) {
+        for (final e in shift) {
+          byId.putIfAbsent(e.id, () => e);
+        }
+      }
+      if (s.eventType == 'fine') shift.clear();
+    }
   }
 
   /// [sessions] (chronological) grouped by the business day the interval they belong to STARTED
@@ -376,8 +401,7 @@ class TimbraSyncService {
           break;
         }
       }
-      _batchFailures = 0;
-      _batchRetryAt = null;
+      _releaseHold();
     } catch (e) {
       if (_updateLatch.trip(e)) {
         // A 426 refuses the build, not these events: they stay pending, nothing is retired.
@@ -416,14 +440,42 @@ class TimbraSyncService {
   }
 
   bool _batchHeld() {
-    if (_batchFailures >= _maxBatchAttempts) return true;
     final at = _batchRetryAt;
     return at != null && _clock().isBefore(at);
   }
 
+  void _releaseHold() {
+    _inactiveRefusals = 0;
+    _batchRetryAt = null;
+  }
+
+  void _noticeServiceInactive() {
+    if (_noticeKinds.add('inactive')) _onNotice?.call(serviceInactiveMessage);
+  }
+
+  /// A 402 (module not in the plan) or a 403 `TenantSuspended` (subscription not active) is about
+  /// the company, not about the punches in the request.
+  static bool _isServiceInactive(DioException e) {
+    final status = e.response?.statusCode;
+    final data = e.response?.data;
+    return status == 402 || (status == 403 && data is Map && data['error'] == 'TenantSuspended');
+  }
+
+  void _holdForInactiveService(int? status, int events) {
+    final wait = Duration(seconds: 30 * (1 << _inactiveRefusals.clamp(0, 6)));
+    _inactiveRefusals++;
+    _batchRetryAt = _clock().add(wait);
+    _noticeServiceInactive();
+    CrashReporter.instance.addBreadcrumb(
+      'timbra sync held, service not active: status=$status events=$events',
+      category: 'sync',
+    );
+  }
+
   /// The batch endpoint is whole-batch atomic. A PERMANENT refusal (any 4xx that is not transient:
   /// 409 `active_session_exists`, `payroll_period_locked`, 400/403/404/413/422 ...) means the
-  /// server has looked at this data and decided.
+  /// server has looked at this data and decided. The exception is [_isServiceInactive]: those
+  /// events are held, not retired.
   ///
   /// The server is the authority and the phone only suggests: the events are retired from the
   /// queue — kept on the device under [syncFailedMarker] for support, never uploaded again, no
@@ -432,7 +484,7 @@ class TimbraSyncService {
   /// retried until the backoff gave up, the "in coda" banner never cleared, and pending events
   /// froze the reconciler so the phone kept showing a day the office had already settled.
   ///
-  /// The queue always drains. Resolving a disagreement is the office's job, on the server, not a
+  /// A refused queue always drains. Resolving a disagreement is the office's job, on the server, not a
   /// state the phone sits in. The technician is told once per failure kind.
   ///
   /// Every permanent refusal is also reported to the crash reporter (status, stable code and
@@ -445,13 +497,17 @@ class TimbraSyncService {
     final pending = sessions.where((s) => s.isPendingSync).toList();
     if (pending.isEmpty) return;
 
+    final status = e.response?.statusCode;
+    if (_isServiceInactive(e)) {
+      _holdForInactiveService(status, pending.length);
+      return;
+    }
+
     for (final s in pending) {
       await _repo.markSyncFailed(s.id);
     }
-    _batchFailures = 0;
-    _batchRetryAt = null;
+    _releaseHold();
 
-    final status = e.response?.statusCode;
     final conflict = status == 409 && code == 'active_session_exists';
     final kind = conflict ? 'conflict' : (code == 'payroll_period_locked' ? 'payroll' : 'server');
 
@@ -502,7 +558,8 @@ class TimbraSyncService {
   ///   (kept for support under [syncFailedMarker], no longer pending, hidden from the derived state)
   ///   and the technician is told once per reason. The rest of the batch is unaffected.
   ///
-  /// A transient failure leaves everything pending for the next trigger; a permanent refusal of the
+  /// A transient failure leaves everything pending for the next trigger, and so does a company with
+  /// no active service (with a backoff); any other permanent refusal of the
   /// whole request (4xx other than a per-event rejection) goes through [_handleRefusedBatch].
   /// Reconciler corrections ([reconciledOrphanMarker]) are never sent: they only mirror what the
   /// server already holds.
@@ -553,11 +610,10 @@ class TimbraSyncService {
             category: 'sync',
           );
         }
-        return; // events stay pending (transient) or were retired (refused)
+        return; // events stay pending (transient, service not active) or were retired (refused)
       }
 
-      _batchFailures = 0;
-      _batchRetryAt = null;
+      _releaseHold();
       if (result.state != null) _onPunchState?.call(result.state!.toSnapshot());
       final byId = {for (final r in result.results) r.clientEventId: r};
       final done = <String>[];
@@ -615,7 +671,7 @@ class TimbraSyncService {
   ///   3s old, or not the first send of this instance is re-validated against
   ///   `GET /worklog/active` before sending — see [_verdict]. If that read fails it stays queued.
   /// - Transient failure (no response, 5xx, 401, 408, 429): stop, keep queued (later taps must not
-  ///   overtake it). Any other 4xx: the server already disagrees, retire and reconcile — no loop.
+  ///   overtake it). The same for a 402 or a 403 `TenantSuspended`, with a notice. Any other 4xx: the server already disagrees, retire and reconcile — no loop.
   Future<void> _runRemoteCommands(RemoteShiftAnalysis remote) async {
     final commands = remote.commands;
     if (commands.isEmpty) return;
@@ -681,6 +737,12 @@ class TimbraSyncService {
       } catch (err) {
         // A 426 is not a refusal of this tap: keep it queued (and later taps behind it).
         if (_updateLatch.trip(err)) break;
+        // Nor is "the company has no active service": keep it queued too. [remoteCommandTtl] still
+        // applies, and drops it with its own message.
+        if (err is DioException && _isServiceInactive(err)) {
+          _noticeServiceInactive();
+          break;
+        }
         if (_isTransient(err)) {
           CrashReporter.instance.addBreadcrumb(
             'timbra remote command transient: ${e.eventType} '
