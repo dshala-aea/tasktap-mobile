@@ -206,6 +206,10 @@ void main() {
         // `schedule_assignees` too: schema 65 adds its crew provenance columns, and every v33 device
         // has carried that table since schema 6. Same fixture gap as `schedules` above.
         'schedule_assignees',
+        // `report_materiali` too: schema 71 adds its unit marker columns, and every device has
+        // carried that table since its first release. Same fixture gap; the current DDL already
+        // declares both, and migration_v71_test.dart covers the add path itself.
+        'report_materiali',
       ]);
     });
 
