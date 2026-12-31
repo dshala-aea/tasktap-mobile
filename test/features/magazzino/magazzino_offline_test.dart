@@ -199,7 +199,13 @@ void main() {
         );
 
     /// An unsent report that takes [quantita] of a material from the van.
-    Future<void> unsentScarico(String materialeId, double quantita) async {
+    Future<void> unsentScarico(
+      String materialeId,
+      double quantita, {
+      String? unita,
+      bool converti = false,
+      double? mostrato,
+    }) async {
       await db
           .into(db.draftReports)
           .insert(
@@ -223,8 +229,45 @@ void main() {
               materialeId: Value(materialeId),
               magazzinoId: const Value('w-van'),
               quantity: quantita,
+              unitOfMeasure: Value(unita),
+              convertiUnita: Value(converti),
+              fattoreMostrato: Value(mostrato),
             ),
           );
+    }
+
+    for (final (name, converti, mostrato, netto) in [
+      ('a converting draft row nets the converted quantity', true, null, 300.0),
+      ('a confirmed factor nets what was shown', true, 50.0, 400.0),
+      ('a row that will not convert nets the typed quantity', false, null, 498.0),
+    ]) {
+      test('offline, $name', () async {
+        await stockLine('art', 'Viti', 500);
+        await db
+            .into(db.conversioniLocali)
+            .insert(
+              ConversioniLocaliCompanion.insert(materialeId: 'art', unita: 'box', fattore: 100),
+            );
+        await db
+            .into(db.materiali)
+            .insert(
+              MaterialiCompanion.insert(
+                id: 'art',
+                tenantId: 'ten1',
+                createdAt: DateTime.utc(2026, 12, 16),
+                code: 'A',
+                name: 'Viti',
+                unitOfMeasure: const Value('pz'),
+              ),
+            );
+        await unsentScarico('art', 2, unita: 'box', converti: converti, mostrato: mostrato);
+        final container = buildContainer(online: false, api: _FakeApiClient());
+        addTearDown(container.dispose);
+
+        final page = await container.read(giacenzeProvider(const GiacenzeQuery()).future);
+
+        expect(page.elementi.single.quantita, netto);
+      });
     }
 
     test('offline finds a shortage past the first page of the warehouse', () async {
