@@ -14,8 +14,11 @@
 //   event can never re-open or extend a worklog the server has already closed.
 
 import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasktap_mobile/data/local/app_database.dart';
+import 'package:tasktap_mobile/data/timbratura/remote_shift.dart' show serverErrorMessage;
 import 'package:tasktap_mobile/data/timbratura/timbra_sync_service.dart';
 import 'package:tasktap_mobile/data/timbratura/work_session_repository.dart';
 import 'package:tasktap_mobile/data/timbratura/worklog_api_client.dart';
@@ -95,6 +98,10 @@ class _FakeApiClient extends WorklogApiClient {
   final List<List<MobileSessionDto>> breakCalls = [];
   bool shouldThrow = false;
 
+  /// The refusal (or any other error) every send answers with, until set back to null.
+  Object? failWith;
+  int attempts = 0;
+
   /// What the server would echo per session: the gap it judged a disagreement, or null.
   int? clockDisagreementSeconds;
 
@@ -103,6 +110,8 @@ class _FakeApiClient extends WorklogApiClient {
     List<MobileSessionDto> sessions, {
     List<MobileSessionDto> breaks = const [],
   }) async {
+    attempts++;
+    if (failWith != null) throw failWith!;
     if (shouldThrow) throw Exception('Network error');
     calls.add(List.of(sessions));
     if (breaks.isNotEmpty) breakCalls.add(List.of(breaks));
@@ -140,6 +149,22 @@ WorkSession _ws(
   isPendingSync: true,
   gpsAccuracyMeters: gpsAccuracyMeters,
 );
+
+DioException _refusal(int status, [Object? data]) => DioException(
+  requestOptions: RequestOptions(path: '/api/worklog/mobile/sessions'),
+  type: DioExceptionType.badResponse,
+  response: Response<dynamic>(
+    requestOptions: RequestOptions(path: '/api/worklog/mobile/sessions'),
+    statusCode: status,
+    data: data,
+  ),
+);
+
+/// The two answers that mean "the company has no active service", as the API writes them.
+final _inactive = <String, DioException>{
+  '402': _refusal(402, {'error': 'ModuleNotEntitled', 'code': 'module_not_entitled'}),
+  '403 TenantSuspended': _refusal(403, {'error': 'TenantSuspended'}),
+};
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
@@ -503,6 +528,153 @@ void main() {
         expect(repo.markedSynced, containsAll(['n-1', 'n-2']));
       },
     );
+  });
+
+  group('service not active: the punches are kept', () {
+    // The real Drift repository, so "still pending" and "sent later" are what the queue really does.
+    late AppDatabase db;
+    late WorkSessionRepository repo;
+    late _FakeApiClient api;
+    late List<String> notices;
+    late DateTime now;
+    late TimbraSyncService svc;
+
+    final day1In = DateTime.utc(2026, 6, 22, 8);
+    final day1Out = DateTime.utc(2026, 6, 22, 17);
+    final day2In = DateTime.utc(2026, 6, 23, 8);
+
+    Future<void> punch(String id, String type, DateTime t) =>
+        repo.addEvent(id: id, eventTime: t, eventType: type);
+    Future<List<String>> pending() async =>
+        (await repo.getPendingSessions()).map((s) => s.id).toList();
+    Future<List<String>> visible() async => (await repo.getAllSessions()).map((s) => s.id).toList();
+
+    setUp(() {
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      db = AppDatabase(NativeDatabase.memory());
+      repo = WorkSessionRepository(db);
+      api = _FakeApiClient();
+      notices = [];
+      now = DateTime.utc(2026, 6, 23, 12);
+      svc = TimbraSyncService(
+        repo: repo,
+        apiClient: api,
+        onNotice: notices.add,
+        clock: () => now,
+      );
+    });
+
+    tearDown(() => db.close());
+
+    for (final MapEntry(key: name, value: refusal) in _inactive.entries) {
+      test('$name leaves the events pending and a later sync sends them', () async {
+        await punch('in', 'ingresso', day1In);
+        await punch('out', 'fine', day1Out);
+        api.failWith = refusal;
+
+        await svc.syncNow();
+
+        expect(await pending(), ['in', 'out']);
+        expect(await visible(), ['in', 'out'], reason: 'not retired');
+        expect(notices, ['Timbrature in attesa: il servizio non è attivo per l\'azienda.']);
+
+        api.failWith = null;
+        now = now.add(const Duration(minutes: 1));
+        await svc.syncNow();
+
+        expect(api.calls.single.single.clientId, 'in');
+        expect(await pending(), isEmpty);
+      });
+    }
+
+    test('it backs off, tells the user once and never gives up', () async {
+      await punch('in', 'ingresso', day1In);
+      api.failWith = _inactive['402'];
+
+      await svc.syncNow();
+      await svc.syncNow();
+      now = now.add(const Duration(seconds: 29));
+      await svc.syncNow();
+      expect(api.attempts, 1, reason: 'held: nothing is sent inside the backoff');
+
+      for (var i = 0; i < 10; i++) {
+        now = now.add(const Duration(hours: 1));
+        await svc.syncNow();
+      }
+      expect(api.attempts, 11);
+      expect(notices, hasLength(1));
+      expect(await pending(), ['in']);
+    });
+
+    test('a manual sync does not wait for the backoff', () async {
+      await punch('in', 'ingresso', day1In);
+      api.failWith = _inactive['403 TenantSuspended'];
+      await svc.syncNow();
+
+      api.failWith = null;
+      await svc.syncNow(manual: true);
+
+      expect(await pending(), isEmpty);
+    });
+
+    test('later punches wait behind the held ones and go out in order', () async {
+      await punch('d1-in', 'ingresso', day1In);
+      await punch('d1-out', 'fine', day1Out);
+      api.failWith = _inactive['402'];
+      await svc.syncNow();
+
+      await punch('d2-in', 'ingresso', day2In);
+      await svc.syncNow();
+      expect(api.attempts, 1, reason: 'the newer day must not overtake the held one');
+
+      api.failWith = null;
+      await svc.syncNow(manual: true);
+
+      expect(api.calls.map((c) => c.single.clientId), ['d1-in', 'd2-in']);
+      expect(await pending(), isEmpty);
+    });
+
+    test('a held fine whose ingresso was already sent on an earlier day closes that shift', () async {
+      await punch('in', 'ingresso', day1In);
+      await svc.syncNow();
+
+      await punch('out', 'fine', day1Out);
+      api.failWith = _inactive['403 TenantSuspended'];
+      await svc.syncNow();
+      expect(await pending(), ['out']);
+
+      api.failWith = null;
+      await svc.syncNow(manual: true);
+
+      final sent = api.calls.last.single;
+      expect(sent.clientId, 'in');
+      expect(sent.endTime!.isAtSameMomentAs(day1Out), isTrue);
+      expect(await pending(), isEmpty);
+    });
+
+    test('a held pausa and ripresa keep their break when the ingresso was already sent', () async {
+      await punch('in', 'ingresso', day1In);
+      await svc.syncNow();
+
+      await punch('pause', 'pausa', DateTime.utc(2026, 6, 22, 12));
+      await punch('resume', 'ripresa', DateTime.utc(2026, 6, 22, 13));
+      await svc.syncNow();
+
+      expect(api.calls.last.map((d) => d.clientId), ['in', 'resume']);
+      expect(api.breakCalls.single.single.clientId, 'pause');
+      expect(await pending(), isEmpty);
+    });
+
+    test('a 403 without TenantSuspended still retires the events', () async {
+      await punch('in', 'ingresso', day1In);
+      api.failWith = _refusal(403, {'error': 'Forbidden'});
+
+      await svc.syncNow();
+
+      expect(await pending(), isEmpty);
+      expect(await visible(), isEmpty, reason: 'retired, hidden from the log');
+      expect(notices, [serverErrorMessage]);
+    });
   });
 
   group('events that can never form an interval', () {

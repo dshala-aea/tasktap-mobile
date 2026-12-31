@@ -34,12 +34,12 @@
 // is still pending (and is not one of our own marked corrections) the reconciler does nothing
 // this round; the next pass, after the push, converges.
 //
-// That guard is deliberately DAY-SCOPED, unlike every other judgement in this file. A day the
-// server refused is held with `isPendingSync = true` until it is accepted (timbra_sync_service's
-// `_syncOnce`), and today's events are in every run. Judged on the whole log, one permanently held
-// event would silently disable reconciliation on every later day too. Day-scoped, it blocks its own
-// day and ages out; the day-independent part is the shift verdict, which is what the punch control
-// acts on. See `_reconcileWithSessions`.
+// That guard is DAY-SCOPED, unlike every other judgement in this file. Judged on the whole log,
+// one event stuck pending would silently disable reconciliation on every later day too. The one
+// addition: when the NEWEST of the phone's own events is still pending, on any day, the server has
+// never seen how the local log ends (timbra_sync_service holds punches while the company's service
+// is not active, and the reads still answer), so there is nothing to correct against. An older
+// stuck event with newer sent ones behind it still ages out. See `_reconcileWithSessions`.
 //
 // Resurrection guard: every event written here is marked with `reconciledOrphanMarker` (an
 // existing, previously-unused `notes` column — no schema migration needed); TimbraSyncService
@@ -200,7 +200,10 @@ class WorkLogReconciler {
     // Local unsynced events win — see header. Our own marked corrections are excluded: they are
     // pending by construction but never pushed, and must not freeze reconciliation forever.
     final hasUnsynced = today.any((s) => s.isPendingSync && s.notes != reconciledOrphanMarker);
-    if (hasUnsynced) return;
+    // Same for a log that ENDS in an unsent event of an earlier day: closing that shift would mark
+    // its opener as a correction, and a correction is never uploaded.
+    final newestOwn = all.where((s) => s.notes != reconciledOrphanMarker).lastOrNull;
+    if (hasUnsynced || (newestOwn?.isPendingSync ?? false)) return;
 
     final local = deriveShiftState(all);
     final last = all.isEmpty ? null : all.last.eventTime;
