@@ -392,4 +392,32 @@ void main() {
     final row = await (db.select(db.draftReports)..where((r) => r.id.equals(id!))).getSingle();
     expect(row.locationId, 'loc-server');
   });
+
+  testWidgets('a dictated catalogue line with a unit converts, with no factor shown', (
+    tester,
+  ) async {
+    final db = _makeDb();
+    addTearDown(db.close);
+    final container = _container(db);
+    addTearDown(container.dispose);
+
+    await _callApply(
+      tester,
+      container,
+      const AiConversationConfirmResponse(
+        title: 'Viti',
+        details: '',
+        materials: [
+          AiResolvedMaterial(materialeId: 'art-1', quantity: 2, unitOfMeasure: 'box'),
+          AiResolvedMaterial(freeTextName: 'Nastro', quantity: 1, unitOfMeasure: 'mt'),
+        ],
+      ),
+    );
+
+    final rows = await db.select(db.reportMateriali).get();
+    final art = rows.firstWhere((m) => m.materialeId == 'art-1');
+    expect(art.convertiUnita, isTrue);
+    expect(art.fattoreMostrato, isNull);
+    expect(rows.firstWhere((m) => m.materialeId == null).convertiUnita, isFalse);
+  });
 }
