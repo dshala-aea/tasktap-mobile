@@ -13,6 +13,7 @@ import '../../presentation/providers/report_editor_providers.dart'
 import 'ai_draft_feed.dart' show AiFeedReportLockedException, aiDraftFeedProvider;
 import 'ai_strumenti_write.dart' show AiStrumentoLine, writeAiStrumenti;
 import 'create_draft.dart';
+import '../materiali/conversioni.dart' show convertiUnitaDi;
 
 const _uuid = Uuid();
 
@@ -130,6 +131,8 @@ Future<String?> applyConfirmedDraft(
         freeTextName: Value(m.freeTextName),
         quantity: m.quantity,
         unitOfMeasure: Value(m.unitOfMeasure),
+        // The materials step shows what it converts to; no factor was confirmed by anybody.
+        convertiUnita: Value(convertiUnitaDi(m.materialeId, m.unitOfMeasure)),
         notes: Value(m.notes),
         // magazzinoId intentionally absent: nothing resolved a warehouse, and a magazzino is what
         // turns a material line into a stock scarico. Guessing one would move stock nobody asked for.

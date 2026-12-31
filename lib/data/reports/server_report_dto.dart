@@ -70,6 +70,7 @@ class ServerReportMaterialeDto {
     this.unitPrice,
     this.notes,
     this.magazzinoId,
+    this.fattoreConversione,
   });
 
   final String? materialeId;
@@ -80,6 +81,9 @@ class ServerReportMaterialeDto {
   final String? notes;
   final String? magazzinoId;
 
+  /// The factor the server stored the row with; null = the typed quantity was taken.
+  final double? fattoreConversione;
+
   factory ServerReportMaterialeDto.fromJson(Map<String, dynamic> j) => ServerReportMaterialeDto(
     materialeId: j['materialeId'] as String?,
     freeTextName: j['freeTextName'] as String?,
@@ -88,6 +92,7 @@ class ServerReportMaterialeDto {
     unitPrice: _num(j['unitPrice']),
     notes: j['notes'] as String?,
     magazzinoId: j['magazzinoId'] as String?,
+    fattoreConversione: _num(j['fattoreConversione']),
   );
 }
 

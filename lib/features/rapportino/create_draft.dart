@@ -279,6 +279,8 @@ Future<String?> createReworkDraft(WidgetRef ref, DraftReport source) async {
         unitOfMeasure: Value(m.unitOfMeasure),
         notes: Value(m.notes),
         magazzinoId: Value(m.magazzinoId),
+        // Converts like its source. No shown factor: nobody confirmed one on this report.
+        convertiUnita: Value(m.convertiUnita),
       ),
     );
   }

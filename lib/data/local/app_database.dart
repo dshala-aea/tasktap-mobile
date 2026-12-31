@@ -741,6 +741,18 @@ class UnitaMisuraLocali extends Table {
   Set<Column> get primaryKey => {codice};
 }
 
+// ── conversioni di unità ─────────────────────────────────────────────────────
+// 1 [unita] of the article = [fattore] of its base unit (article units and company pairs, already
+// resolved by the server). Replaced whole by any sync that carries the list, even an empty one.
+class ConversioniLocali extends Table {
+  TextColumn get materialeId => text()();
+  TextColumn get unita => text()();
+  RealColumn get fattore => real()();
+
+  @override
+  Set<Column> get primaryKey => {materialeId, unita};
+}
+
 // ── giacenze ─────────────────────────────────────────────────────────────────
 // EPIC 25 M0-8: the last server-known stock per warehouse × material, for offline reads.
 // Replaced whole on every sync (no delta): a movement changes the quantity, and a row absent from
@@ -1069,6 +1081,22 @@ class ReportMateriali extends Table {
   RealColumn get unitPrice => real().nullable()();
   TextColumn get notes => text().nullable()();
   TextColumn get magazzinoId => text().nullable()();
+
+  /// The unit on this row was set by a version of the app that shows what it converts to. Sent as
+  /// `convertiUnita`: without it the server takes the typed quantity and flags a secondary unit
+  /// for the office. False on every row written before schema 71.
+  BoolColumn get convertiUnita => boolean().withDefault(const Constant(false))();
+
+  /// The factor the person was shown when they picked or confirmed the unit (1 [unitOfMeasure] =
+  /// this many of the article's unit). Sent once: cleared when the submit succeeds. On a row the
+  /// server holds unconverted, sending it asks for the row to be converted and the stock moved.
+  RealColumn get fattoreMostrato => real().nullable()();
+
+  /// The factor the server holds this row with, as mirrored or imported. For display only, never
+  /// sent: an unchanged row keeps it on the server whatever the article converts by today. Null on
+  /// a row written here, and cleared once the quantity, unit or article changes, because the
+  /// server then computes the row anew.
+  RealColumn get fattoreConversione => real().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -1922,13 +1950,14 @@ class ChecklistOmittedTickets extends Table {
     CantiereWorkLogs,
     AbsenceRequests,
     UnitaMisuraLocali,
+    ConversioniLocali,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 70;
+  int get schemaVersion => 71;
 
   @override
   MigrationStrategy get migration {
@@ -2830,6 +2859,20 @@ class AppDatabase extends _$AppDatabase {
           // The company's units of measure. Additive table only; `IF NOT EXISTS` keeps rewind
           // fixtures safe.
           await m.createTable(unitaMisuraLocali);
+        }
+        if (from < 71) {
+          // Unit conversions. Additive: a new table and three columns whose defaults leave every row
+          // already on the phone, queued ones included, not converting. Guarded like 68.
+          await m.createTable(conversioniLocali);
+          if (!await _columnExists(m.database, 'report_materiali', 'converti_unita')) {
+            await m.addColumn(reportMateriali, reportMateriali.convertiUnita);
+          }
+          if (!await _columnExists(m.database, 'report_materiali', 'fattore_mostrato')) {
+            await m.addColumn(reportMateriali, reportMateriali.fattoreMostrato);
+          }
+          if (!await _columnExists(m.database, 'report_materiali', 'fattore_conversione')) {
+            await m.addColumn(reportMateriali, reportMateriali.fattoreConversione);
+          }
         }
       },
     );

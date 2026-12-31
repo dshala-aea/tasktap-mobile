@@ -14,6 +14,7 @@ import '../../data/reports/draft_report_repository.dart';
 import '../../data/sync/draft_submission_state.dart';
 import '../../data/sync/sync_service.dart' show appDatabaseProvider;
 import 'ai_strumenti_write.dart' show AiStrumentoLine, writeAiStrumenti;
+import '../materiali/conversioni.dart' show convertiUnitaDi;
 
 // ══════════════════════════════════════════════════════════════════════════════
 // The AI draft as a LIVE FEED into the ordinary rapportino (AI report builder MVP, Task 12).
@@ -958,6 +959,7 @@ class AiDraftFeed {
                 freeTextName: Value(l.id == null ? l.name?.trim() : null),
                 quantity: (v['quantity'] as num).toDouble(),
                 unitOfMeasure: Value(v['unit'] as String?),
+                convertiUnita: Value(convertiUnitaDi(l.id, v['unit'] as String?)),
                 notes: Value(l.notes),
                 // No magazzino: guessing one would move stock nobody asked for.
               ),
@@ -1023,6 +1025,15 @@ class AiDraftFeed {
                 : const Value.absent(),
             unitOfMeasure: u.containsKey('unit')
                 ? Value(u['unit'] as String?)
+                : const Value.absent(),
+            convertiUnita: u.containsKey('unit')
+                ? Value(convertiUnitaDi(row.id, u['unit'] as String?))
+                : const Value.absent(),
+            // The factor somebody confirmed belongs to the unit being replaced.
+            fattoreMostrato: u.containsKey('unit') ? const Value(null) : const Value.absent(),
+            // The server computes a changed row anew: what it held no longer describes this one.
+            fattoreConversione: u.containsKey('unit') || u.containsKey('quantity')
+                ? const Value(null)
                 : const Value.absent(),
             updatedAt: Value(now),
           ),

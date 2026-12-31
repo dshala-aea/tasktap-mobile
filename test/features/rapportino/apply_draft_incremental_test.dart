@@ -277,6 +277,29 @@ void main() {
     expect(after.kmTraveled, 20, reason: 'a field the technician did not touch still updates');
   });
 
+  test('A_line_with_a_unit_converts_and_a_new_unit_drops_the_shown_factor', () async {
+    await h.feed.apply(_session, _draft(materials: [_material(_mat, 2, unit: 'box')]));
+    var row = (await h.materials()).single;
+    expect(row.convertiUnita, isTrue);
+    expect(row.fattoreMostrato, isNull);
+
+    // The technician confirms the unit in the editor; a later turn only changes the quantity.
+    await (h.db.update(h.db.reportMateriali)..where((r) => r.id.equals(row.id))).write(
+      const ReportMaterialiCompanion(fattoreMostrato: Value(100), fattoreConversione: Value(1)),
+    );
+    await h.feed.apply(_session, _draft(materials: [_material(_mat, 3, unit: 'box')]));
+    row = (await h.materials()).single;
+    expect(row.quantity, 3);
+    expect(row.fattoreMostrato, 100);
+    expect(row.fattoreConversione, isNull, reason: 'the server computes a changed row anew');
+
+    await h.feed.apply(_session, _draft(materials: [_material(_mat, 3, unit: 'cf')]));
+    row = (await h.materials()).single;
+    expect(row.unitOfMeasure, 'cf');
+    expect(row.convertiUnita, isTrue);
+    expect(row.fattoreMostrato, isNull);
+  });
+
   test('Applying_never_signs_or_submits', () async {
     await h.feed.apply(
       _session,

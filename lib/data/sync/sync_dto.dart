@@ -34,6 +34,10 @@ class SyncResultDto {
   /// them and from a checklist-only answer, so an empty list says nothing.
   final List<SyncUnitaMisuraDto> unitaMisura;
 
+  /// Every usable conversion, whole on every full sync. Null when the payload carries none (an older
+  /// server, or a checklist-only answer), so the device keeps its table; empty means "none".
+  final List<SyncConversioneArticoloDto>? conversioniArticoli;
+
   /// Stock rows for those warehouses (EPIC 25 M0-8). Re-sent whole; the device replaces its
   /// mirror, and `lastSyncedAt` is stamped locally when applied.
   final List<SyncGiacenzaDto> giacenze;
@@ -251,6 +255,7 @@ class SyncResultDto {
     'extensionFieldDefinitions',
     'magazzini',
     'unitaMisura',
+    'conversioniArticoli',
   };
 
   /// The sync-v2 additions that travel beside the row lists: the authoritative scope and the
@@ -288,6 +293,7 @@ class SyncResultDto {
     this.materialiBarcodes = const [],
     this.magazzini = const [],
     this.unitaMisura = const [],
+    this.conversioniArticoli,
     this.giacenze = const [],
     required this.cantieri,
     this.cantiereCrewAssignments = const [],
@@ -360,6 +366,9 @@ class SyncResultDto {
       ),
       magazzini: _list(j['magazzini'], SyncMagazzinoDto.fromJson),
       unitaMisura: _list(j['unitaMisura'], SyncUnitaMisuraDto.fromJson),
+      conversioniArticoli: j['conversioniArticoli'] == null
+          ? null
+          : _list(j['conversioniArticoli'], SyncConversioneArticoloDto.fromJson),
       giacenze: _list(j['giacenze'], SyncGiacenzaDto.fromJson),
       cantieri: _list(j['cantieri'], CantiereDto.fromJson),
       cantiereCrewAssignments: _list(
@@ -1087,6 +1096,30 @@ class SyncUnitaMisuraDto {
     codice: j['codice'] as String? ?? '',
     descrizione: j['descrizione'] as String? ?? '',
   );
+}
+
+/// 1 [unita] of the article = [fattore] of its base unit.
+class SyncConversioneArticoloDto {
+  final String materialeId;
+  final String unita;
+  final double fattore;
+
+  const SyncConversioneArticoloDto({
+    required this.materialeId,
+    required this.unita,
+    required this.fattore,
+  });
+
+  /// The exact keys `fromJson` reads — compared with the OpenAPI snapshot by the inbound
+  /// contract gate.
+  static const Set<String> wireKeys = {'materialeId', 'unita', 'fattore'};
+
+  factory SyncConversioneArticoloDto.fromJson(Map<String, dynamic> j) =>
+      SyncConversioneArticoloDto(
+        materialeId: j['materialeId'] as String? ?? '',
+        unita: j['unita'] as String? ?? '',
+        fattore: _dbl(j['fattore']) ?? 0,
+      );
 }
 
 // ── Magazzino ────────────────────────────────────────────────────────────────
@@ -2327,6 +2360,10 @@ class SyncReportMaterialeDto {
   final String? notes;
   final String? magazzinoId;
 
+  /// The factor the server stored the row with; null = the typed quantity was taken (or the server
+  /// predates conversions).
+  final double? fattoreConversione;
+
   static const Set<String> wireKeys = {
     'id',
     'tenantId',
@@ -2340,6 +2377,7 @@ class SyncReportMaterialeDto {
     'unitPrice',
     'notes',
     'magazzinoId',
+    'fattoreConversione',
   };
 
   const SyncReportMaterialeDto({
@@ -2355,6 +2393,7 @@ class SyncReportMaterialeDto {
     this.unitPrice,
     this.notes,
     this.magazzinoId,
+    this.fattoreConversione,
   });
 
   factory SyncReportMaterialeDto.fromJson(Map<String, dynamic> j) =>
@@ -2371,6 +2410,7 @@ class SyncReportMaterialeDto {
         unitPrice: _dbl(j['unitPrice']),
         notes: j['notes'] as String?,
         magazzinoId: j['magazzinoId'] as String?,
+        fattoreConversione: _dbl(j['fattoreConversione']),
       );
 }
 

@@ -483,6 +483,19 @@ void main() {
           quantity: 2.0,
         ),
       );
+      await repo.upsertMateriale(
+        ReportMaterialiCompanion.insert(
+          id: 'm-2',
+          tenantId: 'tenant-1',
+          createdAt: DateTime.utc(2026, 6, 1),
+          reportId: 'report-1',
+          materialeId: const Value('art-1'),
+          quantity: 2.0,
+          unitOfMeasure: const Value('box'),
+          convertiUnita: const Value(true),
+          fattoreMostrato: const Value(100),
+        ),
+      );
       await repo.upsertControllo(
         ReportControlliCompanion.insert(
           id: 'c-1',
@@ -511,9 +524,15 @@ void main() {
       expect(newStaff.single.id, isNot('s-1'), reason: 'a new row id, not reusing the source one');
 
       final newMateriali = await repo.getMateriali(newId);
-      expect(newMateriali, hasLength(1));
-      expect(newMateriali.single.freeTextName, 'Guarnizione');
-      expect(newMateriali.single.quantity, 2.0);
+      expect(newMateriali, hasLength(2));
+      final free = newMateriali.firstWhere((m) => m.materialeId == null);
+      expect(free.freeTextName, 'Guarnizione');
+      expect(free.quantity, 2.0);
+      expect(free.convertiUnita, isFalse);
+      // The copy converts like its source, but nobody confirmed a factor on it.
+      final art = newMateriali.firstWhere((m) => m.materialeId == 'art-1');
+      expect(art.convertiUnita, isTrue);
+      expect(art.fattoreMostrato, isNull);
 
       final newControlli = await repo.getControlli(newId);
       expect(newControlli, hasLength(1));

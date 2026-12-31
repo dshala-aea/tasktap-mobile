@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../../core/widgets/widgets.dart';
+import '../../materiali/conversioni.dart';
 import '../../materiali/materiale_picker_dialog.dart';
 import '../../materiali/materiale_qty_field.dart';
 
@@ -239,6 +240,8 @@ class StepMaterialiFold extends ConsumerWidget {
         quantity: result.quantity,
         unitOfMeasure: result.unitOfMeasure,
         magazzinoId: result.magazzinoId,
+        convertiUnita: result.convertiUnita,
+        fattoreMostrato: result.fattoreMostrato,
       ),
     );
   }
@@ -457,6 +460,20 @@ class _MaterialeQtyStepperState extends ConsumerState<_MaterialeQtyStepper> {
         row.freeTextName ??
         resolvedName ??
         (row.materialeId != null ? 'Materiale non ancora sincronizzato' : '');
+    // Only a row the server will convert says what it converts to.
+    String? equivalente;
+    if (row.convertiUnita && row.materialeId != null) {
+      final conversioni =
+          ref.watch(conversioniArticoloProvider(row.materialeId!)).value ??
+          ConversioniArticolo.nessuna;
+      // What the server holds the row with wins over what the article converts by today. A stored
+      // 1 moved the typed quantity, so there is nothing to show.
+      final fattore =
+          row.fattoreConversione ??
+          row.fattoreMostrato ??
+          conversioni.fattore(row.unitOfMeasure);
+      if (fattore != 1) equivalente = conversioni.inUnitaBase(row.quantity, fattore);
+    }
 
     return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.base, vertical: 10),
@@ -483,7 +500,9 @@ class _MaterialeQtyStepperState extends ConsumerState<_MaterialeQtyStepper> {
                     ),
                     if (row.unitOfMeasure != null)
                       Text(
-                        row.unitOfMeasure!,
+                        equivalente == null
+                            ? row.unitOfMeasure!
+                            : '${row.unitOfMeasure} · = $equivalente',
                         style: TextStyle(color: context.colors.inkMuted, fontSize: 11),
                       ),
                     if (row.notes?.isNotEmpty ?? false)

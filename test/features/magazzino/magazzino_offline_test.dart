@@ -199,7 +199,15 @@ void main() {
         );
 
     /// An unsent report that takes [quantita] of a material from the van.
-    Future<void> unsentScarico(String materialeId, double quantita) async {
+    Future<void> unsentScarico(
+      String materialeId,
+      double quantita, {
+      String? unita,
+      bool converti = false,
+      double? mostrato,
+      double? salvato,
+      String? expectedVersion,
+    }) async {
       await db
           .into(db.draftReports)
           .insert(
@@ -210,6 +218,7 @@ void main() {
               title: 'Bozza',
               insertedUserId: 'u1',
               locationId: 'loc1',
+              expectedVersion: Value(expectedVersion),
             ),
           );
       await db
@@ -223,8 +232,57 @@ void main() {
               materialeId: Value(materialeId),
               magazzinoId: const Value('w-van'),
               quantity: quantita,
+              unitOfMeasure: Value(unita),
+              convertiUnita: Value(converti),
+              fattoreMostrato: Value(mostrato),
+              fattoreConversione: Value(salvato),
             ),
           );
+    }
+
+    for (final (name, converti, mostrato, salvato, expectedVersion, netto) in [
+      ('a converting draft row nets the converted quantity', true, null, null, null, 300.0),
+      ('a confirmed factor nets what was shown', true, 50.0, null, null, 400.0),
+      ('a row that will not convert nets the typed quantity', false, null, null, null, 498.0),
+      // A cantiere draft exists on the server before the AI adds its lines to it.
+      ('a row written here on a server report nets converted', true, null, null, 'v1', 300.0),
+      ('a row the server already holds converted nets as typed', true, null, 100.0, 'v1', 498.0),
+    ]) {
+      test('offline, $name', () async {
+        await stockLine('art', 'Viti', 500);
+        await db
+            .into(db.conversioniLocali)
+            .insert(
+              ConversioniLocaliCompanion.insert(materialeId: 'art', unita: 'box', fattore: 100),
+            );
+        await db
+            .into(db.materiali)
+            .insert(
+              MaterialiCompanion.insert(
+                id: 'art',
+                tenantId: 'ten1',
+                createdAt: DateTime.utc(2026, 12, 16),
+                code: 'A',
+                name: 'Viti',
+                unitOfMeasure: const Value('pz'),
+              ),
+            );
+        await unsentScarico(
+          'art',
+          2,
+          unita: 'box',
+          converti: converti,
+          mostrato: mostrato,
+          salvato: salvato,
+          expectedVersion: expectedVersion,
+        );
+        final container = buildContainer(online: false, api: _FakeApiClient());
+        addTearDown(container.dispose);
+
+        final page = await container.read(giacenzeProvider(const GiacenzeQuery()).future);
+
+        expect(page.elementi.single.quantita, netto);
+      });
     }
 
     test('offline finds a shortage past the first page of the warehouse', () async {

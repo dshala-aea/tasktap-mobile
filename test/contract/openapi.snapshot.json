@@ -17959,6 +17959,165 @@
         }
       }
     },
+    "/api/Materiali/{id}/conversioni": {
+      "get": {
+        "tags": [
+          "Materiali"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversioniArticoloDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversioniArticoloDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversioniArticoloDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Materiali"
+        ],
+        "summary": "Replaces the manual conversions. Allowed on ERP articles: the ERP\u0027s own rows stay as they are.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalvaConversioniRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalvaConversioniRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SalvaConversioniRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversioniArticoloDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversioniArticoloDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversioniArticoloDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Materiali/{id}/conversioni/sblocca": {
+      "post": {
+        "tags": [
+          "Materiali"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SbloccaConversioniRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SbloccaConversioniRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SbloccaConversioniRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversioniArticoloDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversioniArticoloDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversioniArticoloDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/Materiali/{id}/aggiorna-costo-acquisto": {
       "post": {
         "tags": [
@@ -48097,6 +48256,46 @@
         ],
         "description": "Defines how a Control renders its input and stores its value in a \u003Csee cref=\u0022!:Entities.TicketControl\u0022 /\u003E/\nReportControlObservation row."
       },
+      "ConversioniArticoloDto": {
+        "required": [
+          "unitaBase",
+          "sospese",
+          "motivoSospensione",
+          "righe",
+          "aziendali"
+        ],
+        "type": "object",
+        "properties": {
+          "unitaBase": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sospese": {
+            "type": "boolean"
+          },
+          "motivoSospensione": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "righe": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RigaConversione"
+            }
+          },
+          "aziendali": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FattoreAziendale"
+            }
+          }
+        },
+        "description": "The conversions of one article. A row written for another base unit is listed with \u0060Attiva\u0060 false and never applies."
+      },
       "CorreggiRigaDdtRequest": {
         "required": [
           "materialeId",
@@ -54283,6 +54482,26 @@
         },
         "description": "Open amounts by due date. The four buckets do not overlap and add up to the total."
       },
+      "FattoreAziendale": {
+        "required": [
+          "unita",
+          "fattore"
+        ],
+        "type": "object",
+        "properties": {
+          "unita": {
+            "type": "string"
+          },
+          "fattore": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "FatturaBozzaRequest": {
         "required": [
           "versione",
@@ -55470,7 +55689,9 @@
           "fattoreConversione",
           "costoEccedenzaAttuale",
           "movimentoGiaRiconciliato",
-          "eccedenzaGiaRiconciliata"
+          "eccedenzaGiaRiconciliata",
+          "unitaRicevuta",
+          "fattoreRicevuto"
         ],
         "type": "object",
         "properties": {
@@ -55567,6 +55788,7 @@
           "fattoreConversione": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
+              "null",
               "number",
               "string"
             ],
@@ -55586,6 +55808,21 @@
           },
           "eccedenzaGiaRiconciliata": {
             "type": "boolean"
+          },
+          "unitaRicevuta": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fattoreRicevuto": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -59648,6 +59885,16 @@
             },
             "description": "Every active unit of measure of the company, in picker order. Sent whole on every full sync, whatever DateTime? MobileUserSyncResult.Since\nsays; empty in a checklist-only answer, so the device replaces its list only with a non-empty one."
           },
+          "conversioniArticoli": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SyncConversioneArticoloDto"
+            },
+            "description": "Every usable conversion (article units and applicable company pairs; suspended articles left out), whole on every full\nsync. Null in a checklist-only answer, so the device keeps its table; an empty list means \u0022none\u0022."
+          },
           "draftReports": {
             "type": "array",
             "items": {
@@ -60446,6 +60693,12 @@
               "null",
               "string"
             ]
+          },
+          "unitaDiMisura": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -60899,6 +61152,29 @@
           }
         },
         "description": "The number the next invoice of the current series takes in a year."
+      },
+      "NuovaConversione": {
+        "required": [
+          "unita",
+          "fattore"
+        ],
+        "type": "object",
+        "properties": {
+          "unita": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fattore": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
       },
       "NuovaDichiarazioneIntentoRequest": {
         "required": [
@@ -66255,6 +66531,16 @@
             "description": "Source warehouse for automatic stock depletion on save.\nWhen set, saving this record creates a MovimentoMagazzino (Scarico).",
             "format": "uuid"
           },
+          "fattoreConversione": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Article units per string? ReportMateriale.UnitOfMeasure, as used for stock and price: 1 for a row in the article\u0027s own unit,\nnull for one that could not be converted (the typed quantity was moved and there is no price).",
+            "format": "double"
+          },
           "tenantId": {
             "type": "string",
             "description": "Tenant identifier for schema-per-tenant isolation.",
@@ -66993,6 +67279,12 @@
               "null",
               "string"
             ]
+          },
+          "unitaDiMisura": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -67021,6 +67313,12 @@
             "$ref": "#/components/schemas/MotivoRettificaEnum"
           },
           "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitaDiMisura": {
             "type": [
               "null",
               "string"
@@ -67446,6 +67744,12 @@
               "null",
               "string"
             ]
+          },
+          "unitaDiMisura": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -67577,6 +67881,34 @@
           }
         },
         "description": "One line of a draft."
+      },
+      "RigaConversione": {
+        "required": [
+          "unita",
+          "fattore",
+          "origine",
+          "attiva"
+        ],
+        "type": "object",
+        "properties": {
+          "unita": {
+            "type": "string"
+          },
+          "fattore": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "origine": {
+            "type": "string"
+          },
+          "attiva": {
+            "type": "boolean"
+          }
+        }
       },
       "RigaFatturaDto": {
         "required": [
@@ -67803,6 +68135,27 @@
         },
         "description": "Mode is one of \u0022Nearest\u0022/\u0022Floor\u0022/\u0022Ceil\u0022 \u2014 RoundingMode\u0027s names, as a string so the\n    JSON contract doesn\u0027t depend on the enum\u0027s underlying int values. \u0060TimeFormat\u0060 likewise\n    carries \u0022Decimal\u0022 or \u0022HoursMinutes\u0022."
       },
+      "SalvaConversioniRequest": {
+        "type": "object",
+        "properties": {
+          "unitaBase": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The article\u0027s unit the factors were typed against, as the GET returned it."
+          },
+          "righe": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/NuovaConversione"
+            }
+          }
+        }
+      },
       "SaveAiCreditPackageRequest": {
         "type": "object",
         "properties": {
@@ -67838,6 +68191,14 @@
         "properties": {
           "document": {
             "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "SbloccaConversioniRequest": {
+        "type": "object",
+        "properties": {
+          "confezioniConfermate": {
+            "type": "boolean"
           }
         }
       },
@@ -70917,6 +71278,23 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "convertiUnita": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Sent by a client that knows conversions: the unit was chosen knowing what it converts to."
+          },
+          "fattoreMostrato": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The factor the person was shown; a different one today is flagged for the office.",
+            "format": "double"
           }
         },
         "description": "One material line consumed during the intervention."
@@ -72463,6 +72841,32 @@
         },
         "description": "A node of the template group tree used by the synced rows (the groups of every version referenced, plus their ancestors)."
       },
+      "SyncConversioneArticoloDto": {
+        "required": [
+          "materialeId",
+          "unita",
+          "fattore"
+        ],
+        "type": "object",
+        "properties": {
+          "materialeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unita": {
+            "type": "string"
+          },
+          "fattore": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "1 Unita of the article = Fattore of its base unit."
+      },
       "SyncExtensionFieldDefinitionDto": {
         "required": [
           "id",
@@ -73141,7 +73545,8 @@
           "unitOfMeasure",
           "unitPrice",
           "notes",
-          "magazzinoId"
+          "magazzinoId",
+          "fattoreConversione"
         ],
         "type": "object",
         "properties": {
@@ -73216,6 +73621,15 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "fattoreConversione": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         },
         "description": "One material actually consumed / installed on a report in scope (not the ticket\u0027s fabbisogno,\nwhich travels as TicketMateriale), so a submitted rapportino\u0027s\nmaterials section is readable offline.\n\nA DTO rather than ReportMateriale for the same reason\nSyncMaterialeBarcodeDto is one: this payload serialises \u0060Report\u0060 and\n\u0060Materiale\u0060 as entities, and a navigation added between either and this row would be filled\nby EF fixup because all of them are tracked in this request \u2014 a serialisation cycle. A SQL\nprojection tracks nothing and pins the wire shape the phone already parses.\n\nGuid SyncReportMaterialeDto.TenantId, DateTime SyncReportMaterialeDto.CreatedAt and DateTime? SyncReportMaterialeDto.UpdatedAt are carried because\nthe device\u0027s mirror row parses them unconditionally; a missing member throws on the device and\nkills the whole sync, it does not merely blank a column."
@@ -76317,6 +76731,12 @@
             "format": "uuid"
           },
           "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitaDiMisura": {
             "type": [
               "null",
               "string"
@@ -79654,6 +80074,23 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "convertiUnita": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Sent by a client that knows conversions: the unit was chosen knowing what it converts to."
+          },
+          "fattoreMostrato": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The factor the person was shown; a different one today is flagged for the office.",
+            "format": "double"
           }
         },
         "description": "Request model for creating/updating a single report materiale line. Relocated from\n\u0060ReportMaterialeController\u0060 (W3 Task 3 thinning)."

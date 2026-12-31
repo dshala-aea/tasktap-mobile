@@ -602,6 +602,8 @@ class SubmissionQueue {
               unitPrice: m.unitPrice,
               notes: m.notes,
               magazzinoId: m.magazzinoId,
+              convertiUnita: m.convertiUnita,
+              fattoreMostrato: m.fattoreMostrato,
             ),
           )
           .toList(),

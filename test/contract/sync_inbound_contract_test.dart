@@ -128,6 +128,8 @@ void main() {
     'SyncCantiereCrewAssignmentDto': SyncCantiereCrewAssignmentDto.wireKeys,
     // The company's units of measure, mirrored for the offline pickers.
     'SyncUnitaMisuraDto': SyncUnitaMisuraDto.wireKeys,
+    // Unit conversions, mirrored so a picker can show "2 box = 200 pz" offline.
+    'SyncConversioneArticoloDto': SyncConversioneArticoloDto.wireKeys,
     // P2-7: the tenant's custom-field definitions ("campi aggiuntivi"), mirrored so the section
     // renders offline instead of silently disappearing.
     'SyncExtensionFieldDefinitionDto': SyncExtensionFieldDefinitionDto.wireKeys,
@@ -310,6 +312,10 @@ void main() {
     expect(mt.id, isNotEmpty);
     expect(mt.origin, 'System', reason: 'first enum value of MaintenanceTemplateOrigin');
     expect(mt.latestPublishedVersion, 1);
+
+    final cv = SyncConversioneArticoloDto.fromJson(instance('SyncConversioneArticoloDto'));
+    expect(cv.materialeId, isNotEmpty);
+    expect(cv.fattore, greaterThan(0));
 
     final xf = SyncExtensionFieldDefinitionDto.fromJson(
       instance('SyncExtensionFieldDefinitionDto'),

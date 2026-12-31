@@ -6,6 +6,7 @@ import '../../data/local/app_database.dart';
 import '../../data/magazzino/magazzino_api_client.dart';
 import '../../data/sync/connectivity_provider.dart';
 import '../../data/sync/sync_service.dart';
+import '../materiali/conversioni.dart' show ConversioniArticolo;
 
 /// All active materiali, alphabetical by name.
 ///
@@ -168,13 +169,35 @@ Future<Map<String, double>> _pendingScarichi(Ref ref) async {
         ))
       .get();
 
+  // A converting line takes its article's units from stock, not the typed ones: 2 box of 100 pz is
+  // 200, at the factor confirmed on this phone, else the mirrored one. A line carrying the server's
+  // own factor was mirrored from there and is netted as typed.
+  final articoli = {
+    for (final m in await db.select(db.materiali).get()) m.id: m.unitOfMeasure,
+  };
+  final conversioni = <String, List<ConversioniLocaliData>>{};
+  for (final c in await db.select(db.conversioniLocali).get()) {
+    (conversioni[c.materialeId] ??= []).add(c);
+  }
+  double inBase(ReportMaterialiData line) {
+    final id = line.materialeId!;
+    if (!line.convertiUnita || line.fattoreConversione != null) return line.quantity;
+    final fattore =
+        line.fattoreMostrato ??
+        ConversioniArticolo(
+          unitaBase: articoli[id],
+          secondarie: conversioni[id] ?? const [],
+        ).fattore(line.unitOfMeasure);
+    return line.quantity * (fattore ?? 1);
+  }
+
   final pending = <String, double>{};
   for (final line in lines) {
     final magazzinoId = line.magazzinoId;
     final materialeId = line.materialeId;
     if (magazzinoId == null || materialeId == null) continue;
     final key = _lineKey(magazzinoId, materialeId);
-    pending[key] = (pending[key] ?? 0) + line.quantity;
+    pending[key] = (pending[key] ?? 0) + inBase(line);
   }
   return pending;
 }

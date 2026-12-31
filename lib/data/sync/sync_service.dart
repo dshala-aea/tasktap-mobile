@@ -94,6 +94,9 @@ class SyncService {
       if (payload.carriesMagazzini) await _replaceMagazzini(payload.magazzini);
       if (payload.carriesGiacenze) await _replaceGiacenze(payload.giacenze);
       await _replaceUnitaMisura(payload.unitaMisura);
+      if (payload.conversioniArticoli case final conversioni?) {
+        await _replaceConversioni(conversioni);
+      }
       await _upsertCantieri(payload.cantieri);
       await _replaceCantiereCrewAssignments(payload);
       await _replaceColleagues(payload.colleagues);
@@ -740,6 +743,31 @@ class SyncService {
             ),
         ]),
       );
+    });
+  }
+
+  /// The unit conversions, replaced whole. Unlike [_replaceUnitaMisura] an empty list clears: the
+  /// caller only comes here when the server stated the list, and "none" is one of its answers.
+  Future<void> _replaceConversioni(List<SyncConversioneArticoloDto> list) async {
+    // A blank, repeated or factorless row is skipped: the pair is the key, and one bad row must
+    // not roll back the whole sync.
+    final keys = <(String, String)>{};
+    final rows = [
+      for (final c in list)
+        if (c.materialeId.isNotEmpty &&
+            c.unita.trim().isNotEmpty &&
+            c.fattore > 0 &&
+            keys.add((c.materialeId, c.unita)))
+          ConversioniLocaliCompanion.insert(
+            materialeId: c.materialeId,
+            unita: c.unita,
+            fattore: c.fattore,
+          ),
+    ];
+
+    await db.transaction(() async {
+      await db.delete(db.conversioniLocali).go();
+      await db.batch((b) => b.insertAll(db.conversioniLocali, rows));
     });
   }
 
@@ -1394,6 +1422,10 @@ class SyncService {
                     unitPrice: Value(m.unitPrice),
                     notes: Value(m.notes),
                     magazzinoId: Value(m.magazzinoId),
+                    // A converted row stays converted when this phone sends it back. No shown
+                    // factor: nobody picked or confirmed it here.
+                    convertiUnita: Value(m.fattoreConversione != null),
+                    fattoreConversione: Value(m.fattoreConversione),
                   ),
                 );
           }

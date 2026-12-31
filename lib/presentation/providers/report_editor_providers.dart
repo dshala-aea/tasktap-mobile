@@ -161,6 +161,9 @@ class MaterialeRow {
     this.unitOfMeasure,
     this.notes,
     this.magazzinoId,
+    this.convertiUnita = false,
+    this.fattoreMostrato,
+    this.fattoreConversione,
   });
 
   final String id;
@@ -177,6 +180,11 @@ class MaterialeRow {
   /// furgone; see `_showAddMaterialeDialog` in step_materiali_fold.dart.
   final String? magazzinoId;
 
+  /// See the columns of the same name on `ReportMateriali`.
+  final bool convertiUnita;
+  final double? fattoreMostrato;
+  final double? fattoreConversione;
+
   String get displayName => freeTextName ?? materialeId ?? '';
 
   MaterialeRow copyWith({
@@ -187,6 +195,10 @@ class MaterialeRow {
     String? notes,
     String? magazzinoId,
   }) {
+    // The factor was shown for that article in that unit: another of either drops it.
+    final stessaUnita =
+        (materialeId ?? this.materialeId) == this.materialeId &&
+        (unitOfMeasure ?? this.unitOfMeasure) == this.unitOfMeasure;
     return MaterialeRow(
       id: id,
       reportId: reportId,
@@ -196,6 +208,12 @@ class MaterialeRow {
       unitOfMeasure: unitOfMeasure ?? this.unitOfMeasure,
       notes: notes ?? this.notes,
       magazzinoId: magazzinoId ?? this.magazzinoId,
+      convertiUnita: convertiUnita,
+      fattoreMostrato: stessaUnita ? fattoreMostrato : null,
+      // What the server holds stays true only of the row as it holds it.
+      fattoreConversione: stessaUnita && (quantity ?? this.quantity) == this.quantity
+          ? fattoreConversione
+          : null,
     );
   }
 }
@@ -770,6 +788,9 @@ class ReportEditorNotifier extends StateNotifier<ReportEditorState> {
             unitOfMeasure: m.unitOfMeasure,
             notes: m.notes,
             magazzinoId: m.magazzinoId,
+            convertiUnita: m.convertiUnita,
+            fattoreMostrato: m.fattoreMostrato,
+            fattoreConversione: m.fattoreConversione,
           ),
       ],
       controlloRows: [
@@ -1617,6 +1638,9 @@ class ReportEditorNotifier extends StateNotifier<ReportEditorState> {
       unitOfMeasure: Value(row.unitOfMeasure),
       notes: Value(row.notes),
       magazzinoId: Value(row.magazzinoId),
+      convertiUnita: Value(row.convertiUnita),
+      fattoreMostrato: Value(row.fattoreMostrato),
+      fattoreConversione: Value(row.fattoreConversione),
     );
   }
 
