@@ -589,6 +589,42 @@ void main() {
     });
   });
 
+  group('service not active on a shift started elsewhere', () {
+    final refusals = <String, DioException>{
+      '402': _problem(402, 'module_not_entitled'),
+      '403 TenantSuspended': DioException(
+        requestOptions: RequestOptions(),
+        type: DioExceptionType.badResponse,
+        response: Response(
+          requestOptions: RequestOptions(),
+          statusCode: 403,
+          data: {'error': 'TenantSuspended'},
+        ),
+      ),
+    };
+
+    for (final MapEntry(key: name, value: refusal) in refusals.entries) {
+      test('$name: the tap stays queued and the user is told once', () async {
+        api.error = refusal;
+        final repo = _Repo([_remoteIngresso(), _cmd('f', 'fine', _ago(2))]);
+        final service = svc(repo);
+
+        await service.syncNow();
+        await service.syncNow();
+
+        expect(repo.isPending('f'), isTrue, reason: 'not a verdict on the tap');
+        expect(notices, [serviceInactiveMessage]);
+        expect(applied, 0);
+
+        api.error = null;
+        await service.syncNow();
+
+        expect(api.calls.last, 'end');
+        expect(repo.isPending('f'), isFalse);
+      });
+    }
+  });
+
   group('a 426 (build below the minimum) is not a refusal of the taps', () {
     test('batch: events stay pending and unmarked, no notice, sending stops until a manual '
         'sync', () async {

@@ -449,6 +449,10 @@ class TimbraSyncService {
     _batchRetryAt = null;
   }
 
+  void _noticeServiceInactive() {
+    if (_noticeKinds.add('inactive')) _onNotice?.call(serviceInactiveMessage);
+  }
+
   /// A 402 (module not in the plan) or a 403 `TenantSuspended` (subscription not active) is about
   /// the company, not about the punches in the request.
   static bool _isServiceInactive(DioException e) {
@@ -461,7 +465,7 @@ class TimbraSyncService {
     final wait = Duration(seconds: 30 * (1 << _inactiveRefusals.clamp(0, 6)));
     _inactiveRefusals++;
     _batchRetryAt = _clock().add(wait);
-    if (_noticeKinds.add('inactive')) _onNotice?.call(serviceInactiveMessage);
+    _noticeServiceInactive();
     CrashReporter.instance.addBreadcrumb(
       'timbra sync held, service not active: status=$status events=$events',
       category: 'sync',
@@ -667,7 +671,7 @@ class TimbraSyncService {
   ///   3s old, or not the first send of this instance is re-validated against
   ///   `GET /worklog/active` before sending — see [_verdict]. If that read fails it stays queued.
   /// - Transient failure (no response, 5xx, 401, 408, 429): stop, keep queued (later taps must not
-  ///   overtake it). Any other 4xx: the server already disagrees, retire and reconcile — no loop.
+  ///   overtake it). The same for a 402 or a 403 `TenantSuspended`, with a notice. Any other 4xx: the server already disagrees, retire and reconcile — no loop.
   Future<void> _runRemoteCommands(RemoteShiftAnalysis remote) async {
     final commands = remote.commands;
     if (commands.isEmpty) return;
@@ -733,6 +737,12 @@ class TimbraSyncService {
       } catch (err) {
         // A 426 is not a refusal of this tap: keep it queued (and later taps behind it).
         if (_updateLatch.trip(err)) break;
+        // Nor is "the company has no active service": keep it queued too. [remoteCommandTtl] still
+        // applies, and drops it with its own message.
+        if (err is DioException && _isServiceInactive(err)) {
+          _noticeServiceInactive();
+          break;
+        }
         if (_isTransient(err)) {
           CrashReporter.instance.addBreadcrumb(
             'timbra remote command transient: ${e.eventType} '
